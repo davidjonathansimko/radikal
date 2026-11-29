@@ -36,6 +36,7 @@ export const EDITABLE_PAGES = [
   { id: 'andacht', label: 'Tägliche Andacht', path: '/andacht' },
   { id: 'copii', label: 'Pentru copii', path: '/copii' },
   { id: 'verset', label: 'Un verset zilnic', path: '/verset' },
+  { id: 'reels', label: 'Reels (lista cu reels)', path: '/reels' },
   { id: 'impressum', label: 'Impressum', path: '/impressum' },
   { id: 'datenschutz', label: 'Confidențialitate (Datenschutz)', path: '/datenschutz' },
   { id: 'news', label: 'Neuigkeiten (News)', path: '/news' },

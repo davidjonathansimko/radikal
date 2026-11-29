@@ -14,7 +14,47 @@ const join = (...parts: (Txt | false | null | undefined)[]): Txt => {
 };
 
 /** Identificatorii tutorialelor (cheia salvata e `radikalTour:<id>`). */
-export const TOUR_IDS = { blogs: 'blogs-2', article: 'article-1' } as const;
+export const TOUR_IDS = { blogs: 'blogs-2', article: 'article-1', reels: 'reels-1' } as const;
+
+/** Prezentarea paginii Reels (lista cu reels). */
+export function getReelsTour(): TourStep[] {
+  return [
+    {
+      target: '[data-tour="reels-sort"]',
+      gesture: 'tap',
+      title: { de: 'Sortieren', en: 'Sort', ro: 'Sortare', ru: 'Сортировка' },
+      text: {
+        de: 'Wähle, ob du die neuesten, die beliebtesten oder die ältesten Reels zuerst sehen möchtest.',
+        en: 'Choose whether you want to see the newest, the most popular or the oldest reels first.',
+        ro: 'Alege dacă vrei să vezi mai întâi cele mai noi, cele mai populare sau cele mai vechi reels.',
+        ru: 'Выберите, какие reels показывать первыми: новые, популярные или старые.',
+      },
+    },
+    {
+      target: '[data-tour="reels-cats"]',
+      gesture: 'swipe',
+      optional: true,
+      title: { de: 'Kategorien', en: 'Categories', ro: 'Categorii', ru: 'Категории' },
+      text: {
+        de: 'Wische nach links und rechts und tippe auf eine Kategorie, um nur diese Reels zu zeigen. Es sind dieselben Kategorien wie bei den Blogs.',
+        en: 'Swipe left and right and tap a category to show only those reels. They are the same categories as for the blogs.',
+        ro: 'Glisează la stânga și la dreapta și atinge o categorie ca să vezi doar reels-urile ei. Sunt aceleași categorii ca la bloguri.',
+        ru: 'Листайте влево и вправо и нажмите на категорию, чтобы показать только её reels. Это те же категории, что и у блогов.',
+      },
+    },
+    {
+      target: '[data-tour="reels-tile"]',
+      gesture: 'tap',
+      title: { de: 'Reel öffnen', en: 'Open a reel', ro: 'Deschide un reel', ru: 'Открыть reel' },
+      text: {
+        de: 'Tippe auf ein Bild, um das Reel zu öffnen. Wische nach oben für das nächste, nach unten für das vorige. Mit dem X schließt du es. Das Reels-Symbol unten startet eine gemischte Auswahl.',
+        en: 'Tap a picture to open the reel. Swipe up for the next one, down for the previous one. Close it with the X. The Reels icon at the bottom starts a shuffled selection.',
+        ro: 'Atinge o imagine ca să deschizi reel-ul. Glisează în sus pentru următorul, în jos pentru precedentul. Îl închizi cu X. Iconița Reels de jos pornește o selecție amestecată.',
+        ru: 'Нажмите на картинку, чтобы открыть reel. Проведите вверх — следующий, вниз — предыдущий. Закройте крестиком. Значок Reels внизу запускает случайную подборку.',
+      },
+    },
+  ];
+}
 
 export function getBlogsTour(ui: Pick<UiSettings, 'miniPlayer' | 'queue' | 'miniPlayerSheet'>): TourStep[] {
   const mini = ui.miniPlayer !== 'off';

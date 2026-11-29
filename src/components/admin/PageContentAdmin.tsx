@@ -21,11 +21,12 @@ import UiSettingsAdmin from '@/components/admin/UiSettingsAdmin';
 import { TOUR_IDS } from '@/lib/tours';
 import { getSupabaseClient } from '@/lib/supabase';
 
-type TourPick = 'onboarding' | 'blogs' | 'article' | 'all';
+type TourPick = 'onboarding' | 'blogs' | 'article' | 'reels' | 'all';
 const TOUR_CHOICES: { id: TourPick; title: string; text: string }[] = [
   { id: 'onboarding', title: 'Tutorialul de la început', text: 'Cel cu logo, meniu și bara de jos; te duce la pagina principală.' },
   { id: 'blogs', title: 'Tutorialul din pagina Blogs', text: 'Categorii, rânduri de carduri, playerul mic, arhivă și serii.' },
   { id: 'article', title: 'Tutorialul din articol', text: 'Play blog, marcat ca citit, instrumente de citit, ascultare, săgeata sus, MP3 și distribuire; te duce la cel mai nou articol.' },
+  { id: 'reels', title: 'Tutorialul din pagina Reels', text: 'Sortare, categorii și deschiderea unui reel; te duce la pagina Reels (trebuie să fie pornită).' },
   { id: 'all', title: 'Toate tutorialele', text: 'Le resetează pe toate, apoi pornește de la început.' },
 ];
 import ErrorLogAdmin from '@/components/admin/ErrorLogAdmin';
@@ -159,6 +160,9 @@ export default function PageContentAdmin() {
         const { data } = await getSupabaseClient().from('blog_posts').select('slug').eq('published', true).order('created_at', { ascending: false }).limit(1);
         const slug = (data?.[0] as { slug?: string } | undefined)?.slug;
         to = slug ? `/blogs/${slug}` : '/blogs';
+      } else if (tourPick === 'reels') {
+        localStorage.removeItem(`radikalTour:${TOUR_IDS.reels}`);
+        to = '/reels';
       } else {
         localStorage.removeItem('radikalOnboardingDone');
         Object.keys(localStorage)
@@ -407,7 +411,7 @@ export default function PageContentAdmin() {
   const hasOverride = Boolean(overrides[pageId]?.[lang]);
 
   // Paginile care se pot porni și opri. Restul sunt mereu vizibile.
-  const TOGGLABLE: TogglablePage[] = ['andacht', 'copii', 'verset', 'news'];
+  const TOGGLABLE: TogglablePage[] = ['andacht', 'copii', 'verset', 'news', 'reels'];
   const isTogglable = (TOGGLABLE as string[]).includes(pageId);
   const pageOn = enabledPages.has(pageId);
 

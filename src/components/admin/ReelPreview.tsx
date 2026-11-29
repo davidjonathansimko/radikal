@@ -26,6 +26,11 @@ interface ReelPreviewProps {
   effectBloom?: boolean;
   effectLetterbox?: boolean;
   effectLightLeak?: boolean;
+  /** Pasul 2911000 — aspectul textului */
+  textSize?: 's' | 'm' | 'l';
+  textAlign?: 'center' | 'left';
+  textPosition?: 'top' | 'center' | 'bottom';
+  textFont?: 'cinzel' | 'garamond' | 'montserrat';
 }
 
 export default function ReelPreview({
@@ -44,6 +49,10 @@ export default function ReelPreview({
   effectBloom = false,
   effectLetterbox = false,
   effectLightLeak = false,
+  textSize = 'm',
+  textAlign = 'center',
+  textPosition = 'center',
+  textFont = 'cinzel',
 }: ReelPreviewProps) {
   // Pasul 2308005 (E): filtrul imaginii combina alb-negru + sepia
   const previewFilter = (() => {
@@ -109,10 +118,17 @@ export default function ReelPreview({
         )}
 
         {/* Textul */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center px-4 text-center">
+        <div
+          className={`absolute inset-0 flex flex-col px-4 ${textAlign === 'left' ? 'items-start text-left' : 'items-center text-center'} ${
+            textPosition === 'top' ? 'justify-start pt-10' : textPosition === 'bottom' ? 'justify-end pb-12' : 'justify-center'
+          }`}
+        >
           <p
-            className="font-cinzel text-[11px] leading-relaxed text-white"
-            style={{ textShadow: '0 1px 6px rgba(0,0,0,0.85)' }}
+            className={`${textFont === 'cinzel' ? 'font-cinzel' : ''} ${textSize === 's' ? 'text-[9px]' : textSize === 'l' ? 'text-[14px]' : 'text-[11px]'} leading-relaxed text-white`}
+            style={{
+              textShadow: '0 1px 6px rgba(0,0,0,0.85)',
+              fontFamily: textFont === 'garamond' ? "'EB Garamond', Georgia, serif" : textFont === 'montserrat' ? "'Montserrat', sans-serif" : undefined,
+            }}
           >
             {content.trim() ? content.slice(0, 180) : 'Textul reel-ului apare aici…'}
           </p>

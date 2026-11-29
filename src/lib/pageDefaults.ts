@@ -49,6 +49,7 @@ export function ensurePageDefaultsLoaded(): Promise<void> {
         registerPageDefaults('copii', m.COPII_TEXTS);
       }),
       import('@/lib/pageTexts/onboarding').then((m) => registerPageDefaults('onboarding', m.ONBOARDING_TEXTS)),
+      import('@/lib/pageTexts/reels').then((m) => registerPageDefaults('reels', m.REELS_TEXTS)),
     ]).then(() => undefined);
   }
   return loaded;

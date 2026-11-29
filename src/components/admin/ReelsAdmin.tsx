@@ -19,6 +19,8 @@ import { useFormDraft } from '@/hooks/useFormDraft';
 import MediaUpload from './MediaUpload';
 import { cleanupReplaced, cleanupDeleted, storageFolder } from '@/lib/storageCleanup';
 import ReelPreview from './ReelPreview';
+import CategoryField from './CategoryField';
+import type { ReelTextAnimation } from '@/components/ReelsModal';
 import ImageEffectsEditor from './ImageEffectsEditor';
 import { DEFAULT_IMAGE_EFFECTS, type ImageEffectSettings } from '@/components/ImageEffectLayers';
 import AdminListFilterBar from './AdminListFilterBar';
@@ -39,6 +41,42 @@ interface ReelRow {
   created_at: string | null;
   /** Pasul 2308000 — titlu intern, vizibil doar in admin */
   title?: string | null;
+}
+
+/** Cum intra textul in reel (Pasul 2911000). „Cuvant cu cuvant" este cel de pana acum. */
+const TEXT_ANIMATION_OPTIONS: { id: ReelTextAnimation; label: string }[] = [
+  { id: 'words', label: 'Cuvânt cu cuvânt (ca până acum)' },
+  { id: 'letters', label: 'Literă cu literă' },
+  { id: 'fade', label: 'Tot odată, estompat' },
+  { id: 'rise', label: 'Cuvintele urcă' },
+  { id: 'blur', label: 'Din ceață' },
+  { id: 'zoom', label: 'Zoom' },
+];
+
+/** Un rand de pastile, din care alegi una. */
+function OptionRow<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <div>
+      <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-black/60 dark:text-white/60">{label}</label>
+      <div className="flex flex-wrap gap-2">
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            onClick={() => onChange(o.id)}
+            aria-pressed={value === o.id}
+            className={`btn-solid rounded-full border px-4 py-1.5 text-sm transition-colors ${
+              value === o.id
+                ? 'border-transparent bg-black text-white dark:bg-white dark:text-black'
+                : 'border-black/15 text-black/70 hover:bg-black/5 dark:border-white/15 dark:text-white/70 dark:hover:bg-white/10'
+            }`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 interface PostOption {
@@ -102,6 +140,15 @@ export default function ReelsAdmin() {
   const [useManualPages, setUseManualPages] = useState(false);
   const [manualPages, setManualPages] = useState<string[]>([]);
 
+  // Pasul 2911000 — categoriile reel-ului (aceleasi ca la bloguri) si aspectul textului.
+  // Necesita STEP_2911000_REELS_PAGINA.sql pentru aspectul textului; fara el, reel-ul se salveaza ca pana acum.
+  const [categoryIds, setCategoryIds] = useState<string[]>([]);
+  const [textAnimation, setTextAnimation] = useState<ReelTextAnimation>('words');
+  const [textSize, setTextSize] = useState<'s' | 'm' | 'l'>('m');
+  const [textAlign, setTextAlign] = useState<'center' | 'left'>('center');
+  const [textPosition, setTextPosition] = useState<'top' | 'center' | 'bottom'>('center');
+  const [textFont, setTextFont] = useState<'cinzel' | 'garamond' | 'montserrat'>('cinzel');
+
   // Pasul 2308005 (E) — starea exportului video (doar unul o data)
   const [exportingId, setExportingId] = useState<string | null>(null);
   const [exportProgress, setExportProgress] = useState(0);
@@ -151,6 +198,12 @@ export default function ReelsAdmin() {
     setUppercaseText(false);
     setUseManualPages(false);
     setManualPages([]);
+    setCategoryIds([]);
+    setTextAnimation('words');
+    setTextSize('m');
+    setTextAlign('center');
+    setTextPosition('center');
+    setTextFont('cinzel');
   }, []);
 
   // Pasul 2108002 — cautare + filtrare an/luna, separat de cel al articolelor
@@ -365,6 +418,13 @@ export default function ReelsAdmin() {
         // Daca nu ai bifat „aleg singur randurile", trimitem null si
         // aplicatia imparte textul singura, la capat de frază.
         manual_pages: usePages ? cleanPages : null,
+        // Pasul 2911000 — categorii (ca la bloguri) si aspectul textului
+        category_ids: categoryIds,
+        text_animation: textAnimation,
+        text_size: textSize,
+        text_align: textAlign,
+        text_position: textPosition,
+        text_font: textFont,
       };
 
       // Pasul 2208001: acelasi formular si creeaza, si modifica.
@@ -387,6 +447,12 @@ export default function ReelsAdmin() {
           bloom_intensity: _omitBloom,
           letterbox_size: _omitBox,
           light_leak_intensity: _omitLeak,
+          text_animation: _omitAnim,
+          text_size: _omitSize,
+          text_align: _omitAlign,
+          text_position: _omitPos,
+          text_font: _omitFont,
+          category_ids: _omitCats,
           ...withoutNew
         } = payload;
         ({ error } = await send(withoutNew));
@@ -476,6 +542,13 @@ export default function ReelsAdmin() {
       const savedPages = Array.isArray(r.manual_pages) ? (r.manual_pages as string[]) : [];
       setUseManualPages(savedPages.length > 0);
       setManualPages(savedPages);
+      // Pasul 2911000
+      setCategoryIds(Array.isArray(r.category_ids) ? (r.category_ids as string[]) : []);
+      setTextAnimation((TEXT_ANIMATION_OPTIONS.find((o) => o.id === r.text_animation)?.id) ?? 'words');
+      setTextSize(r.text_size === 's' || r.text_size === 'l' ? r.text_size : 'm');
+      setTextAlign(r.text_align === 'left' ? 'left' : 'center');
+      setTextPosition(r.text_position === 'top' || r.text_position === 'bottom' ? r.text_position : 'center');
+      setTextFont(r.text_font === 'garamond' || r.text_font === 'montserrat' ? r.text_font : 'cinzel');
 
       // Ducem utilizatorul sus, la formular
       if (typeof window !== 'undefined') {
@@ -779,6 +852,42 @@ export default function ReelsAdmin() {
           )}
         </div>
 
+        {/* Pasul 2911000 — categoriile reel-ului: aceleasi ca la bloguri; una noua se adauga aici si apare peste tot */}
+        <CategoryField value={categoryIds} onChange={setCategoryIds} allowCreate />
+
+        {/* Pasul 2911000 — aspectul textului. Valorile implicite sunt cele de pana acum. */}
+        <div className="grid gap-4 rounded-xl border border-black/10 p-4 dark:border-white/10">
+          <p className="text-xs font-semibold uppercase tracking-wide text-black/60 dark:text-white/60">Aspectul textului</p>
+          <OptionRow label="Cum apare textul" value={textAnimation} onChange={setTextAnimation} options={TEXT_ANIMATION_OPTIONS} />
+          <OptionRow
+            label="Mărimea literelor"
+            value={textSize}
+            onChange={setTextSize}
+            options={[{ id: 's', label: 'Mică' }, { id: 'm', label: 'Normală' }, { id: 'l', label: 'Mare' }]}
+          />
+          <OptionRow
+            label="Alinierea"
+            value={textAlign}
+            onChange={setTextAlign}
+            options={[{ id: 'center', label: 'La mijloc' }, { id: 'left', label: 'La stânga' }]}
+          />
+          <OptionRow
+            label="Locul pe ecran"
+            value={textPosition}
+            onChange={setTextPosition}
+            options={[{ id: 'top', label: 'Sus' }, { id: 'center', label: 'La mijloc' }, { id: 'bottom', label: 'Jos' }]}
+          />
+          <OptionRow
+            label="Fontul"
+            value={textFont}
+            onChange={setTextFont}
+            options={[{ id: 'cinzel', label: 'Cinzel (ca până acum)' }, { id: 'garamond', label: 'Garamond' }, { id: 'montserrat', label: 'Montserrat' }]}
+          />
+          <p className="text-[11px] text-black/45 dark:text-white/45">
+            Se vede în reel imediat după salvare. Dacă nu ai rulat încă STEP_2911000_REELS_PAGINA.sql, reel-ul se salvează fără aceste alegeri (rămâne ca până acum).
+          </p>
+        </div>
+
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wide text-black/60 dark:text-white/60 mb-1">
@@ -973,6 +1082,10 @@ export default function ReelsAdmin() {
                 effectBloom={effectBloom}
                 effectLetterbox={effectLetterbox}
                 effectLightLeak={effectLightLeak}
+                textSize={textSize}
+                textAlign={textAlign}
+                textPosition={textPosition}
+                textFont={textFont}
               />
             </div>
           </div>

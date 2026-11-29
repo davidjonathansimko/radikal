@@ -9,6 +9,7 @@ import React, { Suspense, lazy, useState, useEffect, useMemo, useRef } from 'rea
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import Image from 'next/image';
+import ReelsIcon from '@/components/ReelsIcon';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useTheme } from '@/hooks/useTheme';
 import { createClient } from '@/lib/supabase';
@@ -59,6 +60,9 @@ const translations = {
     versetTitle: 'Vers des Tages',
     versetText: 'Ein Vers für heute.',
     versetButton: 'Lesen',
+    reelsTitle: 'Reels',
+    reelsText: 'Kurze Worte, die bleiben.',
+    reelsButton: 'Alle Reels ansehen',
     contactTitle: 'Kontakt',
     contactText: 'Fragen?',
     contactButton: 'Kontaktiere uns',
@@ -87,6 +91,9 @@ const translations = {
     versetTitle: 'Verse of the Day',
     versetText: 'One verse for today.',
     versetButton: 'Read',
+    reelsTitle: 'Reels',
+    reelsText: 'Short words that stay with you.',
+    reelsButton: 'Watch all reels',
     contactTitle: 'Contact',
     contactText: 'Questions?',
     contactButton: 'Contact Us',
@@ -115,6 +122,9 @@ const translations = {
     versetTitle: 'Versetul zilei',
     versetText: 'Un verset pentru azi.',
     versetButton: 'Citește',
+    reelsTitle: 'Reels',
+    reelsText: 'Cuvinte scurte care rămân.',
+    reelsButton: 'Vezi toate reels-urile',
     contactTitle: 'Contact',
     contactText: 'Întrebări?',
     contactButton: 'Contactează-ne',
@@ -143,6 +153,9 @@ const translations = {
     versetTitle: 'Стих дня',
     versetText: 'Один стих на сегодня.',
     versetButton: 'Читать',
+    reelsTitle: 'Reels',
+    reelsText: 'Короткие слова, которые остаются.',
+    reelsButton: 'Смотреть все reels',
     contactTitle: 'Контакт',
     contactText: 'Вопросы?',
     contactButton: 'Свяжитесь с нами',
@@ -758,6 +771,32 @@ export default function HomePage() {
               style={{ animationDelay: '0.6s' }}
             >
               {t.versetButton}
+            </Link>
+          </div>
+        </section>
+      )}
+
+      {/* Pasul 2911000 — Reels: apare doar daca ai pornit pagina din Setari -> Pagini. */}
+      {enabledPages.has('reels') && (
+        <section id="reels" className="min-h-screen flex flex-col justify-center items-center px-4 sm:px-6 lg:px-8 py-20">
+          <div className="max-w-4xl mx-auto w-full text-center">
+            <h2 className="font-cinzel text-4xl sm:text-5xl md:text-6xl font-bold text-black dark:text-white mb-8 animate-fadeIn">
+              {t.reelsTitle}
+            </h2>
+            <br />
+            <p className="text-xl sm:text-2xl text-black/80 dark:text-white/80 leading-relaxed mb-12 animate-fadeIn" style={{ animationDelay: '0.2s' }}>
+              {t.reelsText}
+            </p>
+            <br />
+            <div className="mb-8 animate-fadeIn flex justify-center text-black dark:text-white" style={{ animationDelay: '0.4s' }}>
+              <ReelsIcon className="w-20 h-20" />
+            </div>
+            <Link
+              href="/reels"
+              className="inline-flex items-center px-2 py-1.5 bg-black/10 dark:bg-white/10 hover:bg-black/20 dark:hover:bg-white/20 text-black dark:text-white font-semibold text-lg rounded-xl transition-all duration-300 border border-black/20 dark:border-white/20 hover:scale-105 animate-fadeIn"
+              style={{ animationDelay: '0.6s' }}
+            >
+              {t.reelsButton}
             </Link>
           </div>
         </section>

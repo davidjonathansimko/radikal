@@ -97,7 +97,34 @@ export interface Reel {
   manual_pages?: string[] | null;
   /** Pasul 2708007 — bifa „Scrie textul doar cu MAJUSCULE" din admin. */
   uppercase_text?: boolean | null;
+  /** Pasul 2911000: cum arata textul. Lipsesc pana rulezi STEP_2911000_REELS_PAGINA.sql; atunci ramane ca pana acum. */
+  text_animation?: ReelTextAnimation | null;
+  text_size?: 's' | 'm' | 'l' | null;
+  text_align?: 'center' | 'left' | null;
+  text_position?: 'top' | 'center' | 'bottom' | null;
+  text_font?: 'cinzel' | 'garamond' | 'montserrat' | null;
 }
+
+export type ReelTextAnimation = 'words' | 'letters' | 'fade' | 'rise' | 'blur' | 'zoom';
+
+const TEXT_ANIMATIONS: ReelTextAnimation[] = ['words', 'letters', 'fade', 'rise', 'blur', 'zoom'];
+
+/** Cum intra textul: starea de pornire, cat dureaza un element si decalajul dintre ele. `words` = ca pana acum. */
+const TEXT_ANIM_CONFIG: Record<ReelTextAnimation, { from: gsap.TweenVars; duration: number; stagger: gsap.TweenVars['stagger'] }> = {
+  words: { from: { opacity: 0, filter: 'blur(10px)', y: 8, x: -15, scale: 1 }, duration: 1.1, stagger: { each: 0.2, ease: 'sine.inOut' } },
+  letters: { from: { opacity: 0, filter: 'blur(4px)', y: 6, x: 0, scale: 1 }, duration: 0.5, stagger: { each: 0.03 } },
+  fade: { from: { opacity: 0, filter: 'blur(0px)', y: 0, x: 0, scale: 1 }, duration: 1.4, stagger: 0 },
+  rise: { from: { opacity: 0, filter: 'blur(0px)', y: 28, x: 0, scale: 1 }, duration: 0.9, stagger: { each: 0.12 } },
+  blur: { from: { opacity: 0, filter: 'blur(16px)', y: 0, x: 0, scale: 1 }, duration: 1.3, stagger: { each: 0.1 } },
+  zoom: { from: { opacity: 0, filter: 'blur(0px)', y: 0, x: 0, scale: 0.55 }, duration: 0.9, stagger: { each: 0.12 } },
+};
+
+const TEXT_SIZE_CLASS = { s: 'text-xl md:text-2xl lg:text-3xl', m: 'text-2xl md:text-3xl lg:text-4xl', l: 'text-3xl md:text-4xl lg:text-5xl' } as const;
+const TEXT_FONT_STYLE = {
+  cinzel: undefined,
+  garamond: "'EB Garamond', Georgia, 'Times New Roman', serif",
+  montserrat: "'Montserrat', -apple-system, 'Segoe UI', sans-serif",
+} as const;
 
 /** R00 … R99, apoi automat R100, R101 … (padStart nu taie cifrele in plus) */
 function buildReelTag(n: number | null | undefined): string {
@@ -114,6 +141,10 @@ function buildReelTag(n: number | null | undefined): string {
 interface ReelsModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Pagina Reels: deschide direct acest reel (următoarele vin după el, în ordinea listei). */
+  startReelId?: string;
+  /** Pagina Reels: doar aceste reels, în această ordine (după sortare și categorie). Fără ele: toate, amestecate ca în bara de jos. */
+  reelIds?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -418,6 +449,11 @@ export const ReelSlide = React.memo(function ReelSlide({
 
   const isLastPage = pageIndex >= pages.length - 1;
   const currentText = pages[pageIndex] || '';
+  const anim: ReelTextAnimation = reel.text_animation && TEXT_ANIM_CONFIG[reel.text_animation] ? reel.text_animation : 'words';
+  const textSize = reel.text_size ?? 'm';
+  const textFont = reel.text_font ?? 'cinzel';
+  const leftAlign = reel.text_align === 'left';
+  const positionClass = reel.text_position === 'top' ? 'self-start pt-24' : reel.text_position === 'bottom' ? 'self-end pb-32' : '';
 
   // Animatia porneste doar cand reel-ul devine vizibil
   useEffect(() => {
@@ -428,7 +464,9 @@ export const ReelSlide = React.memo(function ReelSlide({
     // catre cuvinte care nu mai sunt pe ecran. Animate degeaba, ele produceau
     // sclipiri. `isConnected` le lasa deoparte.
     const liveWords = () =>
-      wordsRef.current.filter((w): w is HTMLSpanElement => Boolean(w?.isConnected));
+      anim === 'letters'
+        ? Array.from(el.querySelectorAll<HTMLElement>('.reel-ch'))
+        : wordsRef.current.filter((w): w is HTMLSpanElement => Boolean(w?.isConnected));
 
     const play = () => {
       const words = liveWords();
@@ -439,7 +477,7 @@ export const ReelSlide = React.memo(function ReelSlide({
       // Animatii reduse (doar daca utilizatorul a cerut asta din setari):
       // aratam textul instant, fara sa stricam nimic din restul aplicatiei.
       if (reduceMotion) {
-        gsap.set(words, { opacity: 1, filter: 'blur(0px)', y: 0, x: 0 });
+        gsap.set(words, { opacity: 1, filter: 'blur(0px)', y: 0, x: 0, scale: 1 });
         if (citeRef.current) gsap.set(citeRef.current, { opacity: 1, y: 0, x: 0 });
         const tl = gsap.timeline();
         tl.to({}, { duration: isLastPage ? 5 : 3.5 }).call(() => {
@@ -451,7 +489,8 @@ export const ReelSlide = React.memo(function ReelSlide({
         return;
       }
 
-      gsap.set(words, { opacity: 0, filter: 'blur(10px)', y: 8, x: -15 });
+      const cfg = TEXT_ANIM_CONFIG[anim];
+      gsap.set(words, cfg.from);
       if (citeRef.current) gsap.set(citeRef.current, { opacity: 0, y: 15, x: -10 });
 
       const tl = gsap.timeline();
@@ -460,8 +499,9 @@ export const ReelSlide = React.memo(function ReelSlide({
         filter: 'blur(0px)',
         y: 0,
         x: 0,
-        duration: 1.1,
-        stagger: { each: 0.2, ease: 'sine.inOut' },
+        scale: 1,
+        duration: cfg.duration,
+        stagger: cfg.stagger,
         ease: 'power2.out',
       });
 
@@ -566,7 +606,7 @@ export const ReelSlide = React.memo(function ReelSlide({
       tlRef.current?.kill();
       tlRef.current = null;
     };
-    // `pageIndex` face ca fiecare pagina de text sa fie animata din nou,
+    // `pageIndex` face ca fiecare pagina de text sa fie animata din nou,, anim
     // iar `loopCount` face ca bucla sa reporneasca si la reel-urile cu o singura pagina
   }, [reel.id, onActive, pageIndex, loopCount, isLastPage, reduceMotion, forceActive, currentText]);
 
@@ -665,10 +705,10 @@ export const ReelSlide = React.memo(function ReelSlide({
           De aceea apasarea fix pe mijlocul lor nu raspundea, dar mai spre
           dreapta mergea. Textul nu se apasa oricum, deci lasa atingerea sa
           treaca mai departe. */}
-      <div className="reel-flow pointer-events-none relative z-10 w-full max-w-2xl mx-auto text-center px-14 sm:px-20">
+      <div className={`reel-flow pointer-events-none relative z-10 w-full max-w-2xl mx-auto ${leftAlign ? 'text-left' : 'text-center'} px-14 sm:px-20 ${positionClass}`}>
         <blockquote
-          className="font-cinzel text-2xl md:text-3xl lg:text-4xl italic leading-relaxed flex items-center justify-center flex-wrap"
-          style={{ color: textColor, borderLeft: 'none', paddingLeft: 0 }}
+          className={`${textFont === 'cinzel' ? 'font-cinzel italic' : textFont === 'garamond' ? 'italic' : 'font-light'} ${TEXT_SIZE_CLASS[textSize]} leading-relaxed flex items-center ${leftAlign ? 'justify-start' : 'justify-center'} flex-wrap`}
+          style={{ color: textColor, borderLeft: 'none', paddingLeft: 0, fontFamily: TEXT_FONT_STYLE[textFont], fontStyle: textFont === 'montserrat' ? 'normal' : undefined }}
         >
           {words.map((word, index) => (
             <span
@@ -680,9 +720,15 @@ export const ReelSlide = React.memo(function ReelSlide({
               // `willChange` tine fiecare cuvant pe placa video tot timpul.
               // Fara el, browserul crea si arunca stratul la fiecare estompare,
               // iar aruncarea aceea se vedea ca o sclipire.
-              style={{ opacity: 0, willChange: 'opacity, filter, transform' }}
+              style={{ opacity: anim === 'letters' ? 1 : 0, willChange: 'opacity, filter, transform' }}
             >
-              {word}
+              {anim === 'letters'
+                ? Array.from(word).map((ch, ci) => (
+                    <span key={ci} className="reel-ch inline-block" style={{ opacity: 0, willChange: 'opacity, filter, transform' }}>
+                      {ch}
+                    </span>
+                  ))
+                : word}
             </span>
           ))}
         </blockquote>
@@ -931,7 +977,7 @@ export const ReelSlide = React.memo(function ReelSlide({
 // ---------------------------------------------------------------------------
 // Modalul principal
 // ---------------------------------------------------------------------------
-export default function ReelsModal({ isOpen, onClose }: ReelsModalProps) {
+export default function ReelsModal({ isOpen, onClose, startReelId, reelIds }: ReelsModalProps) {
   const router = useRouter();
   const { language } = useLanguage();
   const { tapLight } = useHaptic();
@@ -1077,6 +1123,9 @@ export default function ReelsModal({ isOpen, onClose }: ReelsModalProps) {
         const LEVEL_COLUMNS =
           'noise_intensity, bw_intensity, bloom_intensity, letterbox_size, light_leak_intensity, ';
 
+        // Pasul 2911000 — aspectul textului (STEP_2911000_REELS_PAGINA.sql). Aceeași grijă.
+        const STYLE_COLUMNS = 'text_animation, text_size, text_align, text_position, text_font, ';
+
         const runQuery = (columns: string) =>
           supabase
             .from('reels')
@@ -1087,8 +1136,13 @@ export default function ReelsModal({ isOpen, onClose }: ReelsModalProps) {
 
         // Incercam pe rand, de la „tot" spre „minimul sigur".
         let { data, error } = await runQuery(
-          LEVEL_COLUMNS + TEXT_MARTURIE_COLUMNS + LIGHT_COLUMN + MANUAL_PAGES_COLUMN + NEW_EFFECT_COLUMNS + BASE_COLUMNS,
+          STYLE_COLUMNS + LEVEL_COLUMNS + TEXT_MARTURIE_COLUMNS + LIGHT_COLUMN + MANUAL_PAGES_COLUMN + NEW_EFFECT_COLUMNS + BASE_COLUMNS,
         );
+        if (error?.code === '42703' || error?.code === 'PGRST200') {
+          ({ data, error } = await runQuery(
+            LEVEL_COLUMNS + TEXT_MARTURIE_COLUMNS + LIGHT_COLUMN + MANUAL_PAGES_COLUMN + NEW_EFFECT_COLUMNS + BASE_COLUMNS,
+          ));
+        }
         if (error?.code === '42703' || error?.code === 'PGRST200') {
           ({ data, error } = await runQuery(
             TEXT_MARTURIE_COLUMNS + LIGHT_COLUMN + MANUAL_PAGES_COLUMN + NEW_EFFECT_COLUMNS + BASE_COLUMNS,
@@ -1189,13 +1243,31 @@ export default function ReelsModal({ isOpen, onClose }: ReelsModalProps) {
                 return parts.length === manualRo.length ? parts : null;
               })(),
               uppercase_text: Boolean(row.uppercase_text),
+              text_animation: TEXT_ANIMATIONS.includes(row.text_animation as ReelTextAnimation) ? (row.text_animation as ReelTextAnimation) : 'words',
+              text_size: (['s', 'm', 'l'] as const).find((v) => v === row.text_size) ?? 'm',
+              text_align: row.text_align === 'left' ? 'left' : 'center',
+              text_position: (['top', 'bottom'] as const).find((v) => v === row.text_position) ?? 'center',
+              text_font: (['garamond', 'montserrat'] as const).find((v) => v === row.text_font) ?? 'cinzel',
             };
           });
 
           // ROTATIE: la fiecare redeschidere lista incepe din alt punct.
           // Ordinea relativa ramane aceeasi (1,2,3… la scroll down),
           // doar punctul de plecare se roteste.
-          const rotated = rotateFromStoredOffset(mapped);
+          // Din pagina Reels: ordinea listei (sortare + categorie) si pornire de la reel-ul apasat.
+          // Din bara de jos: ca pana acum, amestecat.
+          const byId = new Map(mapped.map((r) => [r.id, r]));
+          const fromList = reelIds && reelIds.length > 0
+            ? (reelIds.map((id) => byId.get(id)).filter(Boolean) as Reel[])
+            : null;
+          const base = fromList && fromList.length > 0 ? fromList : mapped;
+          const startAt = startReelId ? base.findIndex((r) => r.id === startReelId) : -1;
+          const rotated =
+            startAt >= 0
+              ? [...base.slice(startAt), ...base.slice(0, startAt)]
+              : fromList && fromList.length > 0
+                ? base
+                : rotateFromStoredOffset(base);
 
           setReels(rotated);
           setLikeCounts(

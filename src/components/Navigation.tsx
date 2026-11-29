@@ -73,6 +73,7 @@ export default function Navigation() {
     { id: 'hero', title: { de: 'RADIKAL.', en: 'RADIKAL.', ro: 'RADIKAL.', ru: 'РАДИКАЛ.' } },
     { id: 'about', title: { de: 'Über', en: 'About', ro: 'Despre', ru: 'О нас' } },
     { id: 'blogs', title: { de: 'Blogs', en: 'Blogs', ro: 'Bloguri', ru: 'Блоги' } },
+    { id: 'reels', title: { de: 'Reels', en: 'Reels', ro: 'Reels', ru: 'Reels' } },
     // Pasul 2708023 — pastila de sus rămânea la „Blogs" pe secțiunile noi,
     // pentru că nu le cunoștea deloc.
     { id: 'marturii', title: { de: 'Zeugnisse', en: 'Testimonies', ro: 'Mărturii', ru: 'Свидетельства' } },
@@ -215,6 +216,7 @@ export default function Navigation() {
     if (pathname.startsWith('/about')) {
       return language === 'de' ? 'Über' : language === 'ro' ? 'Despre' : language === 'ru' ? 'О нас' : 'About';
     }
+    if (pathname.startsWith('/reels')) return 'Reels';
     if (pathname.startsWith('/contact')) {
       return language === 'ro' ? 'Contact'
         : language === 'en' ? 'Contact'
@@ -698,6 +700,7 @@ export default function Navigation() {
             language === 'ro' ? 'Versetul zilei' : 'Стих дня',
         }]
       : []),
+    ...(enabledPages.has('reels') ? [{ href: '/reels', label: 'Reels' }] : []),
     { href: '/about', label: language === 'de' ? 'Über' : language === 'en' ? 'About' : language === 'ro' ? 'Despre' : 'О нас' },
     { href: '/contact', label: language === 'de' ? 'Kontakt' : language === 'en' ? 'Contact' : language === 'ro' ? 'Contact' : 'Контакт' },
     ...(newsMenu.visible
