@@ -222,31 +222,33 @@ export default function ReelsPage() {
 
         <h1 className="sr-only">{t.heading}</h1>
 
-        <div data-tour="reels-sort" className="mb-2 flex flex-wrap items-center gap-2">
-          {sorts.map((s) => (
-            <button key={s.id} type="button" onClick={() => setSort(s.id)} aria-pressed={sort === s.id} className={`${pill} ${sort === s.id ? pillOn : pillOff}`} style={{ minHeight: 32 }}>
-              {s.label}
-            </button>
-          ))}
-        </div>
-
-        {usedCategories.length > 0 && (
-          <div
-            data-tour="reels-cats"
-            className="scrollbar-hide -mx-3 mb-3 flex snap-x gap-1.5 overflow-x-auto px-3 pb-0.5 sm:-mx-4 sm:px-4"
-            style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
-            aria-label={t.categories}
-          >
-            <button type="button" onClick={() => setCategory(null)} aria-pressed={category === null} className={`${pill} snap-start ${category === null ? pillOn : pillOff}`} style={{ minHeight: 32 }}>
-              {t.all}
-            </button>
-            {usedCategories.map((c) => (
-              <button key={c.id} type="button" onClick={() => setCategory(category === c.id ? null : c.id)} aria-pressed={category === c.id} className={`${pill} snap-start ${category === c.id ? pillOn : pillOff}`} style={{ minHeight: 32 }}>
-                {categoryName(c, lang)}
+        {/* Sortarea si categoriile pe acelasi rand, care se gliseaza stanga-dreapta. */}
+        <div
+          className="scrollbar-hide -mx-3 mb-3 flex snap-x items-center gap-1.5 overflow-x-auto px-3 pb-0.5 sm:-mx-4 sm:px-4"
+          style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
+        >
+          <div data-tour="reels-sort" className="flex shrink-0 items-center gap-1.5">
+            {sorts.map((s) => (
+              <button key={s.id} type="button" onClick={() => setSort(s.id)} aria-pressed={sort === s.id} className={`${pill} snap-start ${sort === s.id ? pillOn : pillOff}`} style={{ minHeight: 32 }}>
+                {s.label}
               </button>
             ))}
           </div>
-        )}
+
+          {usedCategories.length > 0 && (
+            <div data-tour="reels-cats" className="flex shrink-0 items-center gap-1.5" aria-label={t.categories}>
+              <span className="mx-0.5 h-4 w-px shrink-0 bg-black/20 dark:bg-white/20" aria-hidden="true" />
+              <button type="button" onClick={() => setCategory(null)} aria-pressed={category === null} className={`${pill} snap-start ${category === null ? pillOn : pillOff}`} style={{ minHeight: 32 }}>
+                {t.all}
+              </button>
+              {usedCategories.map((c) => (
+                <button key={c.id} type="button" onClick={() => setCategory(category === c.id ? null : c.id)} aria-pressed={category === c.id} className={`${pill} snap-start ${category === c.id ? pillOn : pillOff}`} style={{ minHeight: 32 }}>
+                  {categoryName(c, lang)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         {loading ? (
           <div className="grid grid-cols-3 gap-1" aria-busy="true">
@@ -258,7 +260,7 @@ export default function ReelsPage() {
           <p className="py-16 text-center text-sm text-black/55 dark:text-white/55">{category ? t.emptyCategory : t.empty}</p>
         ) : (
           <>
-            <ul data-tour="reels-grid" className="grid grid-cols-3 gap-1">
+            <ul data-tour="reels-grid" className="grid select-none grid-cols-3 gap-1" style={{ WebkitTouchCallout: 'none' }}>
               {shown.map((r, i) => {
                 const text = excerptOf(r);
                 const opacity = Math.min(1, Math.max(0.45, (r.background_opacity ?? 15) / 100));

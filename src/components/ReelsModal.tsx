@@ -587,7 +587,9 @@ export const ReelSlide = React.memo(function ReelSlide({
             el.dataset.active = '1';
             onActive(reel);
             play();
-          } else {
+          } else if (entry.intersectionRatio < 0.3) {
+            // Sub 0.3, nu sub 0.6: la deschidere, trecerea in ecran complet redimensioneaza
+            // ecranul, iar raportul scade o clipa sub 0.6 si textul pornea de doua ori.
             started = false;
             isActiveRef.current = false;
             delete el.dataset.active;
@@ -597,7 +599,7 @@ export const ReelSlide = React.memo(function ReelSlide({
           }
         });
       },
-      { threshold: [0, 0.6, 1] }
+      { threshold: [0, 0.3, 0.6, 1] }
     );
 
     observer.observe(el);
@@ -617,7 +619,7 @@ export const ReelSlide = React.memo(function ReelSlide({
     };
   }, []);
 
-  const words = currentText.split(' ');
+  const words = currentText ? currentText.split(' ') : [];
 
   // Pasul 2508001 — aceeasi poza arata altfel pe alb decat pe negru.
   // Daca ai ales o valoare separata pentru tema luminoasa, o folosim; altfel
@@ -733,7 +735,7 @@ export const ReelSlide = React.memo(function ReelSlide({
           ))}
         </blockquote>
 
-        {reel.reference && isLastPage && (
+        {reel.reference && isLastPage && currentText && (
           <cite
             ref={citeRef}
             className="block font-cinzel text-lg md:text-xl font-medium mt-8 not-italic"
@@ -1175,6 +1177,7 @@ export default function ReelsModal({ isOpen, onClose, startReelId, reelIds }: Re
           // Supabase nu poate deduce tipul cu join-ul de mai sus -> normalizam
           const rows = (data || []) as unknown as Record<string, unknown>[];
 
+          const staleFallback = new Map<string, string>();
           const mapped: Reel[] = rows.map((row: Record<string, unknown>) => {
             const bp = row.blog_posts as { slug?: string } | { slug?: string }[] | null;
             const slug = Array.isArray(bp) ? bp[0]?.slug ?? null : bp?.slug ?? null;
@@ -1186,10 +1189,15 @@ export default function ReelsModal({ isOpen, onClose, startReelId, reelIds }: Re
             const translated = row[`content_${language}`] as string | null;
             const translatedRef = row[`reference_${language}`] as string | null;
             const isRo = language === 'ro';
+            // Traducere veche, cu alt numar de randuri decat cele alese manual: ea se retraduce imediat.
+            // O aratam acum, textul ar aparea o data in pagini automate si a doua oara pe randurile corecte.
+            const manualCount = manualPagesOf(row).length;
+            const stale = !isRo && manualCount > 0 && Boolean(translated) && splitPages(translated).length !== manualCount && ((row.source_language as string) || 'ro') !== language;
+            if (stale) staleFallback.set(row.id as string, translated as string);
 
             return {
               id: row.id as string,
-              content: (translated || (isRo ? (row.content as string) : '')) ?? '',
+              content: stale ? '' : (translated || (isRo ? (row.content as string) : '')) ?? '',
               reference: translatedRef || (isRo ? ((row.reference as string) ?? null) : null),
               blog_post_id: (row.blog_post_id as string) ?? null,
               likes_count: (row.likes_count as number) ?? 0,
@@ -1289,6 +1297,10 @@ export default function ReelsModal({ isOpen, onClose, startReelId, reelIds }: Re
                   : r
               )
             );
+          }).then(() => {
+            // Retraducerea a esuat: ramane traducerea veche, mai bine decat un ecran gol.
+            if (cancelled || staleFallback.size === 0) return;
+            setReels((prev) => prev.map((r) => (!r.content && staleFallback.has(r.id) ? { ...r, content: staleFallback.get(r.id) as string } : r)));
           });
 
           // Ce a apreciat deja utilizatorul curent
@@ -1517,8 +1529,8 @@ export default function ReelsModal({ isOpen, onClose, startReelId, reelIds }: Re
   return (
     <div
       ref={containerRef}
-      className="force-white-text fixed inset-0 z-[9998] flex flex-col"
-      style={{ backgroundColor: bgColor, color: textColor }}
+      className="force-white-text fixed inset-0 z-[9998] flex select-none flex-col"
+      style={{ backgroundColor: bgColor, color: textColor, WebkitTouchCallout: 'none' }}
       role="dialog"
       aria-modal="true"
       aria-label="Reels"

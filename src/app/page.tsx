@@ -777,7 +777,7 @@ export default function HomePage() {
       )}
 
       {/* Pasul 2911000 — Reels: apare doar daca ai pornit pagina din Setari -> Pagini. */}
-      {enabledPages.has('reels') && (
+      {enabledPages.has('reels') && featureFlags.homeReelsSection && (
         <section id="reels" className="min-h-screen flex flex-col justify-center items-center px-4 sm:px-6 lg:px-8 py-20">
           <div className="max-w-4xl mx-auto w-full text-center">
             <h2 className="font-cinzel text-4xl sm:text-5xl md:text-6xl font-bold text-black dark:text-white mb-8 animate-fadeIn">

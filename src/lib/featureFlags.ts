@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { getSupabaseClient } from '@/lib/supabase';
 
-export type FeatureKey = 'resume' | 'swipe' | 'shareSelection' | 'fontControls' | 'scrollReveal' | 'todayCard' | 'listenPill' | 'eveningMode' | 'remainingTime' | 'kidsParentMode' | 'protectText' | 'legacyBrowse' | 'homeButton' | 'archiveStacked' | 'heroDailyVerse' | 'homeVerseSection' | 'bottomBarAutoHide' | 'homeThankyouSection';
+export type FeatureKey = 'resume' | 'swipe' | 'shareSelection' | 'fontControls' | 'scrollReveal' | 'todayCard' | 'listenPill' | 'eveningMode' | 'remainingTime' | 'kidsParentMode' | 'protectText' | 'legacyBrowse' | 'homeButton' | 'archiveStacked' | 'heroDailyVerse' | 'homeVerseSection' | 'bottomBarAutoHide' | 'homeThankyouSection' | 'homeReelsSection';
 
 const ROW_ID: Record<FeatureKey, string> = {
   resume: 'feat_resume',
@@ -25,6 +25,7 @@ const ROW_ID: Record<FeatureKey, string> = {
   homeVerseSection: 'feat_home_verse_section',
   bottomBarAutoHide: 'feat_bottom_bar_autohide',
   homeThankyouSection: 'feat_home_thankyou_section',
+  homeReelsSection: 'feat_home_reels_section',
 };
 
 export const FEATURE_DEFAULTS: Record<FeatureKey, boolean> = {
@@ -50,6 +51,8 @@ export const FEATURE_DEFAULTS: Record<FeatureKey, boolean> = {
   // Oprit = bara de jos ramane mereu vizibila.
   bottomBarAutoHide: false,
   homeThankyouSection: true,
+  // Pornit = cu pagina Reels activata, apare si sectiunea de pe prima pagina.
+  homeReelsSection: true,
 };
 
 let cache: Promise<Record<FeatureKey, boolean>> | null = null;

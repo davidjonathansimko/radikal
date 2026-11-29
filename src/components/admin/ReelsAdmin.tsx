@@ -752,7 +752,7 @@ export default function ReelsAdmin() {
               </button>
             </div>
           )}
-      <form onSubmit={handleCreate} className="grid gap-4 mb-8">
+      <form onSubmit={handleCreate} className="grid grid-cols-[minmax(0,1fr)] gap-4 mb-8">
         {/* Pasul 2308000 — titlu intern, doar pentru tine */}
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wide text-black/60 dark:text-white/60 mb-1">
@@ -811,7 +811,7 @@ export default function ReelsAdmin() {
               Momentan textul se împarte automat, cu grijă să nu rupă o frază la mijloc.
             </p>
           ) : (
-            <div className="grid gap-2">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
               <p className="text-[11px] text-black/45 dark:text-white/45">
                 Fiecare rând de mai jos apare ca o pagină separată în reel.
               </p>
@@ -888,7 +888,7 @@ export default function ReelsAdmin() {
           </p>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-[minmax(0,1fr)] sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wide text-black/60 dark:text-white/60 mb-1">
               Referință (opțional)
@@ -971,9 +971,9 @@ export default function ReelsAdmin() {
             Textul se scrie în <strong>română</strong> și este tradus automat prin DeepL.
           </p>
 
-          <div className="grid gap-5 lg:grid-cols-[1fr_auto]">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_auto]">
             {/* Coloana cu setări */}
-            <div className="grid gap-4 sm:grid-cols-2 min-w-0">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 min-w-0">
               <MediaUpload
                 label="Muzică de fundal (opțional)"
                 kind="audio"
