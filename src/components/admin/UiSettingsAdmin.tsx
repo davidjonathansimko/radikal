@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTheme } from '@/hooks/useTheme';
 import { runLangFx } from '@/lib/glitchEffects';
 import {
+  APP_LAYOUTS,
   BAR_BEHAVIORS,
   BAR_STYLES,
   LANG_FX,
@@ -148,6 +149,11 @@ export default function UiSettingsAdmin() {
       </p>
 
       {saveBar}
+
+      <Sect title="Aspectul aplicației pe telefon: Clasic sau Launcher (stil Niagara)">
+        <Choice name="app-layout" value={s.appLayout} options={APP_LAYOUTS} onChange={(v) => update({ ...s, appLayout: v })} />
+        <p className="mt-2 text-xs text-black/55 dark:text-white/55">Se previzualizează imediat, pe un ecran de telefon (sub 1024 px lățime). Animația paginii principale se oprește din grupul „Launcher”, mai jos.</p>
+      </Sect>
 
       <Sect title="Tema aplicației: stil de culoare (hârtie, noapte albastră, sticlă...)">
         <Choice name="theme-style" value={s.themeStyle} options={THEME_STYLES} onChange={(v) => update({ ...s, themeStyle: v })} />

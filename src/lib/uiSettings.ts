@@ -20,9 +20,13 @@ export type MiniSheetStyle = 'classic' | 'modern' | 'cover' | 'compact' | 'vinyl
 export type MiniSheetFx = 'none' | 'rise' | 'fade' | 'zoom' | 'blur' | 'spring' | 'curtain';
 
 /** Functii care se pornesc sau se opresc din admin; oprit = exact ca inainte. */
-export type UiToggleKey = 'queue' | 'resumePos' | 'sleepTimer' | 'offlineAudio' | 'hideInlinePlayer' | 'todayStreak' | 'todayListen' | 'searchSuggest' | 'seriesProgress' | 'calmEffects';
+export type UiToggleKey = 'queue' | 'resumePos' | 'sleepTimer' | 'offlineAudio' | 'hideInlinePlayer' | 'todayStreak' | 'todayListen' | 'searchSuggest' | 'seriesProgress' | 'calmEffects' | 'launcherInstant';
+
+/** Cum arata aplicatia pe telefon: `launcher` schimba doar pagina principala si Blogs. */
+export type AppLayout = 'classic' | 'launcher';
 
 export interface UiSettings extends Record<UiToggleKey, boolean> {
+  appLayout: AppLayout;
   themeStyle: ThemeStyle;
   barBehavior: BarBehavior;
   barStyle: BarStyle;
@@ -38,6 +42,7 @@ export interface UiSettings extends Record<UiToggleKey, boolean> {
 
 export const UI_SETTINGS_KEY = 'ui_settings';
 export const UI_DEFAULTS: UiSettings = {
+  appLayout: 'classic',
   themeStyle: 'classic',
   barBehavior: 'always',
   barStyle: 'pill',
@@ -57,7 +62,17 @@ export const UI_DEFAULTS: UiSettings = {
   searchSuggest: false,
   seriesProgress: false,
   calmEffects: false,
+  launcherInstant: false,
 };
+
+export const APP_LAYOUTS: { id: AppLayout; title: string; text: string }[] = [
+  { id: 'classic', title: 'Clasic (ca până acum)', text: 'Aplicația arată ca până acum, pe telefon și pe desktop.' },
+  {
+    id: 'launcher',
+    title: 'Launcher (stil Niagara), doar pe telefon',
+    text: 'Pagina principală: fără bara de sus, cu versetul zilei (sau Apocalipsa 3:16) și lista rubricilor, ca pe ecranul unui launcher. Pagina Blogs: listă curată, cu alfabetul „val” în dreapta, pe care glisezi ca să sari la litera dorită. Celelalte pagini și bara de jos rămân la fel. Pe desktop nu se schimbă nimic. Ca să revii, alegi din nou „Clasic”.',
+  },
+];
 
 export const THEME_STYLES: { id: ThemeStyle; title: string; text: string; bg: { dark: string; light: string } }[] = [
   { id: 'classic', title: 'Clasic (ca până acum)', text: 'Negru cu text alb și alb cu text negru.', bg: { dark: '#000000', light: '#ffffff' } },
@@ -126,6 +141,7 @@ export const MINI_SHEETS: { id: MiniSheetStyle; title: string; text: string }[] 
 
 export const UI_TOGGLES: { key: UiToggleKey; group: string; title: string; text: string }[] = [
   { key: 'queue', group: 'Ascultare', title: 'Listă de așteptare', text: 'Buton „În lista de ascultare” la blog; la sfârșit pornește următorul (merge cu blogurile care au audio pregenerat).' },
+  { key: 'launcherInstant', group: 'Launcher (doar dacă e ales mai sus)', title: 'Pagina principală apare direct, fără animație', text: 'Oprit = versetul apare lin, apoi rubricile vin rapid, una după alta. Pornit = tot ecranul apare dintr-o dată.' },
   { key: 'resumePos', group: 'Ascultare', title: 'Memorarea locului unde ai rămas (la fiecare blog)', text: 'La Play, audio-ul continuă de unde a fost oprit data trecută, separat pentru fiecare blog.' },
   { key: 'sleepTimer', group: 'Ascultare', title: 'Temporizator de somn', text: 'Din playerul mic: 15 / 30 / 45 / 60 min sau până la sfârșitul blogului.' },
   { key: 'offlineAudio', group: 'Ascultare', title: 'Ascultare offline', text: '„Salvează pe telefon” pentru audio-ul pregenerat, ca să meargă fără internet (se salvează în aplicație).' },
@@ -197,6 +213,7 @@ const ONE_OF = <T extends string>(v: unknown, list: readonly T[], fallback: T): 
 function normalize(v: Partial<UiSettings> | null | undefined): UiSettings {
   const o = v ?? {};
   return {
+    appLayout: ONE_OF(o.appLayout, ['classic', 'launcher'] as const, UI_DEFAULTS.appLayout),
     themeStyle: ONE_OF(o.themeStyle, THEME_STYLES.map((x) => x.id), UI_DEFAULTS.themeStyle),
     barBehavior: ONE_OF(o.barBehavior, BAR_BEHAVIORS.map((x) => x.id), UI_DEFAULTS.barBehavior),
     miniSheetFx: ONE_OF(o.miniSheetFx, MINI_SHEET_FX.map((x) => x.id), UI_DEFAULTS.miniSheetFx),
@@ -216,6 +233,7 @@ function normalize(v: Partial<UiSettings> | null | undefined): UiSettings {
     searchSuggest: o.searchSuggest === true,
     seriesProgress: o.seriesProgress === true,
     calmEffects: o.calmEffects === true,
+    launcherInstant: o.launcherInstant === true,
   };
 }
 

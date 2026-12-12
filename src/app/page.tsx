@@ -22,6 +22,9 @@ import TriangleLoader from '@/components/TriangleLoader';
 import OnboardingTour from '@/components/OnboardingTour';
 import TodayCard from '@/components/TodayCard';
 import { useFeatureFlags } from '@/lib/featureFlags';
+import { useUiSettings } from '@/lib/uiSettings';
+import { useMobileLayout } from '@/hooks/useMobileLayout';
+import LauncherHome from '@/components/launcher/LauncherHome';
 import { useHeroDailyVerse } from '@/hooks/useHeroDailyVerse';
 
 // Dynamic import for WelcomeModal (includes GSAP, loaded only when needed)
@@ -414,6 +417,10 @@ export default function HomePage() {
   // Se poate opri din admin (Setari -> Pagini -> Functii pentru cititori).
   const featureFlags = useFeatureFlags();
   const dailyHero = useHeroDailyVerse(featureFlags.heroDailyVerse, language);
+  const uiSettings = useUiSettings();
+  const uiLayout = uiSettings.appLayout;
+  const isMobileLayout = useMobileLayout();
+  const launcherHome = uiLayout === 'launcher' && isMobileLayout;
   const pageRootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = pageRootRef.current;
@@ -512,6 +519,18 @@ export default function HomePage() {
           />
         </div>
       </div>
+    );
+  }
+
+  // Launcher (admin, doar telefon): pagina principala devine versetul + lista rubricilor.
+  if (launcherHome) {
+    return (
+      <LauncherHome
+        verse={dailyHero?.text ?? t.heroVerse}
+        reference={dailyHero ? dailyHero.reference : t.heroReference}
+        enabledPages={enabledPages}
+        instant={uiSettings.launcherInstant}
+      />
     );
   }
 

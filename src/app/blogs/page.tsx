@@ -22,6 +22,8 @@ import HomeButtonGate from '@/components/HomeButtonGate';
 import PageTour from '@/components/PageTour';
 import { getBlogsTour, TOUR_IDS } from '@/lib/tours';
 import { useUiSettings } from '@/lib/uiSettings';
+import { useMobileLayout } from '@/hooks/useMobileLayout';
+import LauncherBlogs from '@/components/launcher/LauncherBlogs';
 import ContinueReading from '@/components/ContinueReading';
 import NewsletterSubscribe from '@/components/NewsletterSubscribe';
 import { CircularReadingProgress } from '@/components/ReadingProgress';
@@ -41,6 +43,8 @@ function BlogsPageContent() {
   // Get language and theme context / Sprach- und Themenkontext abrufen / Obține contextul limbii și temei
   const { language } = useLanguage();
   const uiSettings = useUiSettings();
+  const isMobileLayout = useMobileLayout();
+  const launcherBlogs = uiSettings.appLayout === 'launcher' && isMobileLayout;
   const blogsTour = useMemo(
     () => getBlogsTour(uiSettings),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -123,6 +127,18 @@ function BlogsPageContent() {
   // Don't render page if access not allowed / Seite nicht rendern wenn Zugriff nicht erlaubt / Nu reda pagina dacă accesul nu este permis
   if (!isAllowed) {
     return null;
+  }
+
+  // Launcher (admin, doar telefon): lista cu alfabet „val", in locul paginii obisnuite.
+  if (launcherBlogs) {
+    return (
+      <div className="px-5 pt-3">
+        <LauncherBlogs filterYear={filterYear} filterMonth={filterMonth} monthLabel={monthLabel} />
+        <HomeButtonGate>
+          <BackToHome className="mb-8 flex justify-center" />
+        </HomeButtonGate>
+      </div>
+    );
   }
 
   return (

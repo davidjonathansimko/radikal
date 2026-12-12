@@ -20,7 +20,7 @@ import { createClient } from '@/lib/supabase';
 import { isAdminUser } from '@/lib/isAdmin';
 import { fetchArchiveYears, type ArchiveYear } from '@/lib/archiveMonths';
 import { fetchEnabledPages } from '@/lib/pageSettings';
-import { CONTENT_KINDS } from '@/lib/contentKinds';
+import { buildMenuItems } from '@/lib/menuItems';
 import { User } from '@supabase/supabase-js';
 import { FaSun, FaMoon, FaSearch } from 'react-icons/fa';
 // FaHeart + FaBookmark commented out - replaced by custom SVG / FaHeart + FaBookmark auskommentiert - ersetzt durch benutzerdefiniertes SVG
@@ -36,7 +36,7 @@ import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 import { useVersionText } from '@/lib/appVersion';
 // Pasul 2308006-F — rubrica News apare doar cand e pornita si are continut
-import { useNewsMenu, newsMenuLabel } from '@/hooks/useNewsMenu';
+import { useNewsMenu } from '@/hooks/useNewsMenu';
 import dynamic from 'next/dynamic';
 
 // PERFORMANTA: ReelsModal aduce cu el GSAP. Il incarcam DOAR cand
@@ -680,33 +680,16 @@ export default function Navigation() {
   // Apare DOAR daca ai pornit-o din admin ȘI exista macar o știre publicată.
   // Dacă toate știrile sunt ciorne, rubrica nu se vede deloc — nici în meniul
   // de sus, nici în hamburger. Semnul roșu (!) arată că e ceva important.
-  const navigationItems = [
-    { href: '/blogs', label: language === 'de' ? 'Blogs' : language === 'en' ? 'Blogs' : language === 'ro' ? 'Bloguri' : 'Блоги' },
-    // Pasul 2608003 — Mărturii
-    { href: '/marturii', label: language === 'de' ? 'Zeugnisse' : language === 'en' ? 'Testimonies' : language === 'ro' ? 'Mărturii' : 'Свидетельства' },
-    // Pasul 2708018 — apar doar dacă le-ai pornit din Setări → Pagini.
-    ...(enabledPages.has('andacht')
-      ? [{ href: '/andacht', label: CONTENT_KINDS.andacht.title[language] || CONTENT_KINDS.andacht.title.de }]
-      : []),
-    ...(enabledPages.has('copii')
-      ? [{ href: '/copii', label: CONTENT_KINDS.copii.title[language] || CONTENT_KINDS.copii.title.de }]
-      : []),
-    ...(enabledPages.has('verset')
-      ? [{
-          href: '/verset',
-          label:
-            language === 'de' ? 'Vers des Tages' :
-            language === 'en' ? 'Verse of the Day' :
-            language === 'ro' ? 'Versetul zilei' : 'Стих дня',
-        }]
-      : []),
-    ...(enabledPages.has('reels') ? [{ href: '/reels', label: 'Reels' }] : []),
-    { href: '/about', label: language === 'de' ? 'Über' : language === 'en' ? 'About' : language === 'ro' ? 'Despre' : 'О нас' },
-    { href: '/contact', label: language === 'de' ? 'Kontakt' : language === 'en' ? 'Contact' : language === 'ro' ? 'Contact' : 'Контакт' },
-    ...(newsMenu.visible
-      ? [{ href: '/news', label: newsMenuLabel(language), important: true }]
-      : []),
-  ];
+  const navigationItems = buildMenuItems(language, enabledPages, newsMenu.visible);
+
+  // Launcher (admin): pe pagina principala, pe telefon, nu apare bara de sus.
+  // Apare doar cat timp e deschis meniul (deschis din ultimul rand al listei), ca sa ai X-ul de inchidere.
+  const launcherHome = pathname === '/' && uiSettings.appLayout === 'launcher';
+  useEffect(() => {
+    const open = () => setIsMobileMenuOpen(true);
+    window.addEventListener('radikal-open-menu', open);
+    return () => window.removeEventListener('radikal-open-menu', open);
+  }, []);
 
   return (
     <>
@@ -716,7 +699,7 @@ export default function Navigation() {
     {/* ═══ MOBILE TOP: Logo (left) + Hamburger/X (right) — with blurred dark bar behind ═══ */}
     {/* Visible for logged-in users AND for guests / Sichtbar für eingeloggte Benutzer UND Gäste */}
     {/* Vizibil pentru utilizatorii logați ȘI pentru vizitatori */}
-    {canSeeNav && (
+    {canSeeNav && (!launcherHome || isMobileMenuOpen) && (
     <div className={`fixed top-0 left-0 right-0 z-[210] lg:hidden transition-[transform,opacity] duration-300 ease-out ${navHidden || (barState === 'hidden' && !isMobileMenuOpen) ? '-translate-y-full' : ''}`} style={{ opacity: barState === 'faded' && !isMobileMenuOpen ? 0.22 : undefined }} data-mobile-nav="top">
       {/* Pasul 2102001: Blurred dark background bar — extends edge-to-edge, thin compact bar */}
       <div className="absolute inset-0 bg-white/70 dark:bg-black/70 backdrop-blur-md border-b border-black/10 dark:border-white/10" />
