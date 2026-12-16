@@ -4,7 +4,8 @@
 // Fara bara de sus; bara de jos ramane. Ultimul rand („Mai mult") deschide meniul complet (juridic, notificari, cont).
 //   launcher  = versetul mare
 //   launcher2 = versetul compact: rubricile raman la vedere cu playerul mic deschis; fara derulare daca incap
-//   launcher3 = ca launcher2, dar pe un panou cu gradient gri, iar dedesubt ultimele bloguri
+//   launcher3 = ca launcher2, cu gradient gri pe fundal, iar dedesubt ultimele bloguri
+//   launcher4..6 = stiluri cu imagine (vezi LauncherHero, LauncherVertical, LauncherWallpaper)
 
 import React, { useState } from 'react';
 import Link from 'next/link';
@@ -14,21 +15,35 @@ import { buildMenuItems } from '@/lib/menuItems';
 import type { AppLayout } from '@/lib/uiSettings';
 import LauncherIcon from '@/components/launcher/LauncherIcon';
 import LauncherLatest from '@/components/launcher/LauncherLatest';
+import LauncherHero from '@/components/launcher/LauncherHero';
+import LauncherVertical from '@/components/launcher/LauncherVertical';
+import LauncherWallpaper from '@/components/launcher/LauncherWallpaper';
 
 const MORE: Record<string, string> = { de: 'Mehr', en: 'More', ro: 'Mai mult', ru: 'Ещё' };
 const NEW_LABEL: Record<string, string> = { de: 'Neu', en: 'New', ro: 'Nou', ru: 'Новое' };
 const EXPAND: Record<string, string> = { de: 'Ganzen Vers zeigen', en: 'Show the whole verse', ro: 'Arată tot versetul', ru: 'Показать весь стих' };
 
-interface Props {
+export interface LauncherHomeProps {
   verse: string;
   reference: string;
   enabledPages: Set<string>;
   /** Fara animatie: tot ecranul apare dintr-o data. */
   instant: boolean;
   variant: Exclude<AppLayout, 'classic'>;
+  /** Blogul mare din „Letzte Blogs" (Launcher 03); gol = cel mai nou. */
+  featuredId: string;
+  /** Imaginea de fundal (1-29 din public); 0 = aleasa automat. */
+  bg: number;
 }
 
-export default function LauncherHome({ verse, reference, enabledPages, instant, variant }: Props) {
+export default function LauncherHome(props: LauncherHomeProps) {
+  if (props.variant === 'launcher4') return <LauncherHero {...props} />;
+  if (props.variant === 'launcher5') return <LauncherVertical {...props} />;
+  if (props.variant === 'launcher6') return <LauncherWallpaper {...props} />;
+  return <LauncherPlain {...props} />;
+}
+
+function LauncherPlain({ verse, reference, enabledPages, instant, variant, featuredId }: LauncherHomeProps) {
   const { language } = useLanguage();
   const lang = ['de', 'en', 'ro', 'ru'].includes(language) ? language : 'de';
   const news = useNewsMenu();
@@ -36,7 +51,7 @@ export default function LauncherHome({ verse, reference, enabledPages, instant, 
   const [expanded, setExpanded] = useState(false);
 
   const compact = variant !== 'launcher';
-  const panel = variant === 'launcher3';
+  const graySoft = variant === 'launcher3';
 
   const n = verse.length;
   const size = compact
@@ -47,13 +62,13 @@ export default function LauncherHome({ verse, reference, enabledPages, instant, 
 
   const rise = (i: number) => (instant ? undefined : { animationDelay: `${0.32 + i * 0.05}s` });
   const riseClass = instant ? '' : 'launcher-rise';
-  const row = compact ? 'min-h-[44px] gap-4 py-1.5' : 'min-h-[54px] gap-5 py-2.5';
+  const row = compact ? 'min-h-[42px] gap-4 py-1' : 'min-h-[54px] gap-5 py-2.5';
   const label = compact ? 'text-[1.08rem]' : 'text-[1.2rem]';
   const icon = compact ? 'h-6 w-6' : 'h-[26px] w-[26px]';
 
   const content = (
     <>
-      <section className={`${riseClass} text-center ${compact ? 'pb-4 pt-8' : 'pb-7 pt-10'}`} aria-label={reference}>
+      <section className={`${riseClass} text-center ${compact ? 'pb-3 pt-3' : 'pb-7 pt-10'}`} aria-label={reference}>
         <p
           className={`font-cinzel ${size} font-medium tracking-wide text-black dark:text-white ${compact ? 'leading-[1.5]' : 'leading-[1.55]'}`}
           style={clamped ? { display: '-webkit-box', WebkitLineClamp: 5, WebkitBoxOrient: 'vertical', overflow: 'hidden' } : undefined}
@@ -108,29 +123,27 @@ export default function LauncherHome({ verse, reference, enabledPages, instant, 
   );
 
   return (
-    <main
+    <div
       id="launcher-home"
-      className={`relative -mt-12 mx-auto flex w-full max-w-md flex-col ${panel ? 'px-3' : 'px-7'}`}
+      className="relative -mt-12 mx-auto flex w-full max-w-md flex-col px-7"
       style={{
-        paddingTop: compact ? 'max(env(safe-area-inset-top, 0px), 14px)' : 'max(env(safe-area-inset-top, 0px), 24px)',
-        paddingBottom: panel ? 'calc(var(--mini-space, 0px) + 28px)' : '12px',
+        paddingTop: compact ? 'max(env(safe-area-inset-top, 0px), 10px)' : 'max(env(safe-area-inset-top, 0px), 24px)',
+        // Cat timp playerul mic e deschis, pagina se poate derula pana sub el, ca ultimul rand („Mehr") sa nu ramana acoperit.
+        paddingBottom: 'calc(var(--mini-space, 0px) + 12px)',
       }}
     >
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-gradient-to-b from-black/[0.05] to-transparent dark:from-white/[0.07]" />
+      {/* Gradient gri pe toata latimea, fara chenar: se vede si pe tema luminoasa (gri deschis pe alb) si pe cea intunecata. */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-x-0 top-0 -z-10 bg-gradient-to-b to-transparent ${
+          graySoft
+            ? 'h-[620px] from-black/[0.15] via-black/[0.06] dark:from-white/[0.2] dark:via-white/[0.07]'
+            : 'h-72 from-black/[0.05] dark:from-white/[0.07]'
+        }`}
+      />
 
-      {panel ? (
-        <>
-          {/* Panou cu gradient gri: se vede si pe tema luminoasa (gri deschis pe alb) si pe cea intunecata (gri pe negru). */}
-          <div className="rounded-[30px] border border-black/10 bg-gradient-to-b from-black/[0.13] via-black/[0.05] to-transparent px-4 pb-3 shadow-[0_22px_50px_-28px_rgba(0,0,0,0.5)] dark:border-white/10 dark:from-white/[0.18] dark:via-white/[0.06] dark:to-white/[0.01]">
-            {content}
-          </div>
-          <div className="px-4">
-            <LauncherLatest lang={lang} instant={instant} />
-          </div>
-        </>
-      ) : (
-        content
-      )}
-    </main>
+      {content}
+      {graySoft && <LauncherLatest lang={lang} instant={instant} featuredId={featuredId} />}
+    </div>
   );
 }

@@ -22,13 +22,18 @@ export type MiniSheetFx = 'none' | 'rise' | 'fade' | 'zoom' | 'blur' | 'spring' 
 /** Functii care se pornesc sau se opresc din admin; oprit = exact ca inainte. */
 export type UiToggleKey = 'queue' | 'resumePos' | 'sleepTimer' | 'offlineAudio' | 'hideInlinePlayer' | 'todayStreak' | 'todayListen' | 'searchSuggest' | 'seriesProgress' | 'calmEffects' | 'launcherInstant';
 
-/** Cum arata aplicatia pe telefon: `launcher` (versetul mare), `launcher2` (versetul compact), `launcher3` (compact, pe panou gri, cu ultimele bloguri dedesubt). */
-export type AppLayout = 'classic' | 'launcher' | 'launcher2' | 'launcher3';
+/** Cum arata aplicatia pe telefon: `classic`, `launcher` .. `launcher6` (vezi APP_LAYOUTS pentru ce face fiecare). */
+export type AppLayout = 'classic' | 'launcher' | 'launcher2' | 'launcher3' | 'launcher4' | 'launcher5' | 'launcher6';
 
-export const isLauncherLayout = (l: AppLayout | undefined): boolean => l === 'launcher' || l === 'launcher2' || l === 'launcher3';
+export const LAUNCHER_LAYOUTS: AppLayout[] = ['launcher', 'launcher2', 'launcher3', 'launcher4', 'launcher5', 'launcher6'];
+export const isLauncherLayout = (l: AppLayout | undefined): boolean => LAUNCHER_LAYOUTS.includes(l as AppLayout);
 
 export interface UiSettings extends Record<UiToggleKey, boolean> {
   appLayout: AppLayout;
+  /** Blogul mare din „Letzte Blogs" (Launcher 03); gol = cel mai nou. */
+  featuredBlogId: string;
+  /** Imaginea de fundal a stilurilor Launcher 04-06: 1-29 (din public), 0 = automat. */
+  launcherBg: number;
   themeStyle: ThemeStyle;
   barBehavior: BarBehavior;
   barStyle: BarStyle;
@@ -45,6 +50,8 @@ export interface UiSettings extends Record<UiToggleKey, boolean> {
 export const UI_SETTINGS_KEY = 'ui_settings';
 export const UI_DEFAULTS: UiSettings = {
   appLayout: 'classic',
+  featuredBlogId: '',
+  launcherBg: 0,
   themeStyle: 'classic',
   barBehavior: 'always',
   barStyle: 'pill',
@@ -82,7 +89,22 @@ export const APP_LAYOUTS: { id: AppLayout; title: string; text: string }[] = [
   {
     id: 'launcher3',
     title: 'Launcher 03 (panou gri + ultimele bloguri), doar pe telefon',
-    text: 'Ca Launcher 02 (verset compact), dar versetul și rubricile stau pe un panou rotunjit cu gradient gri, vizibil și pe tema luminoasă, și pagina principală se derulează: dedesubt apar ultimele bloguri (primul mare, restul pe rânduri), care se arată lin pe măsură ce derulezi.',
+    text: 'Ca Launcher 02 (verset compact), dar cu gradient gri pe fundal, fără chenar, vizibil și pe tema luminoasă (gri deschis pe alb). Pagina principală se derulează: dedesubt apar ultimele bloguri (primul mare, restul pe rânduri), care se arată lin. Blogul mare îl alegi tu, din grupul „Launcher”.',
+  },
+  {
+    id: 'launcher4',
+    title: 'Launcher 04 (imagine pe tot ecranul, „Wednesday"), doar pe telefon',
+    text: 'Primul ecran e o imagine mare de pădure în ceață (alta pe tema luminoasă), cu data, referința mare și versetul scris elegant pe ea, iar jos butonul „Scroll down · Discover more". Derulezi în jos și rubricile curg lin, una după alta. Bara de jos rămâne; bara de sus apare doar pe celelalte pagini sau la „Mehr".',
+  },
+  {
+    id: 'launcher5',
+    title: 'Launcher 05 (text vertical, „It\u2019s Friday"), doar pe telefon',
+    text: 'Imagine întunecată pe tot ecranul, cu referința scrisă mare, pe verticală, în dreapta, iar în stânga versetul scurt și lista rubricilor pe sticlă mată. Nu se derulează dacă totul încape. Pe tema luminoasă folosește o imagine deschisă.',
+  },
+  {
+    id: 'launcher6',
+    title: 'Launcher 06 (fundal pastel, „ceas" mare), doar pe telefon',
+    text: 'Fundal pastel din ceață, cu capitolul și versetul („3:16") mare, subțire, ca un ceas de launcher, versetul dedesubt și rubricile pe o singură coloană, cu pictograme subțiri. Nu se derulează dacă totul încape.',
   },
 ];
 
@@ -226,7 +248,9 @@ const ONE_OF = <T extends string>(v: unknown, list: readonly T[], fallback: T): 
 function normalize(v: Partial<UiSettings> | null | undefined): UiSettings {
   const o = v ?? {};
   return {
-    appLayout: ONE_OF(o.appLayout, ['classic', 'launcher', 'launcher2', 'launcher3'] as const, UI_DEFAULTS.appLayout),
+    appLayout: ONE_OF(o.appLayout, ['classic', ...LAUNCHER_LAYOUTS] as const, UI_DEFAULTS.appLayout),
+    featuredBlogId: typeof o.featuredBlogId === 'string' ? o.featuredBlogId : '',
+    launcherBg: Number.isInteger(o.launcherBg) && (o.launcherBg as number) >= 0 && (o.launcherBg as number) <= 29 ? (o.launcherBg as number) : 0,
     themeStyle: ONE_OF(o.themeStyle, THEME_STYLES.map((x) => x.id), UI_DEFAULTS.themeStyle),
     barBehavior: ONE_OF(o.barBehavior, BAR_BEHAVIORS.map((x) => x.id), UI_DEFAULTS.barBehavior),
     miniSheetFx: ONE_OF(o.miniSheetFx, MINI_SHEET_FX.map((x) => x.id), UI_DEFAULTS.miniSheetFx),

@@ -1,8 +1,11 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { useTheme } from '@/hooks/useTheme';
 import { runLangFx } from '@/lib/glitchEffects';
+import { createClient } from '@/lib/supabase';
+import PostSearchSelect, { type PostOption } from './PostSearchSelect';
 import {
   APP_LAYOUTS,
   BAR_BEHAVIORS,
@@ -72,6 +75,18 @@ export default function UiSettingsAdmin() {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const demoBusy = useRef(false);
+  const [posts, setPosts] = useState<PostOption[]>([]);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const { data } = await createClient().from('blog_posts').select('id, title').eq('published', true).order('created_at', { ascending: false }).limit(300);
+      if (alive && data) setPosts((data as { id: string; title: string }[]).map((r) => ({ id: r.id, title: r.title })));
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -153,6 +168,42 @@ export default function UiSettingsAdmin() {
       <Sect title="Aspectul aplicației pe telefon: Clasic sau Launcher (stil Niagara)">
         <Choice name="app-layout" value={s.appLayout} options={APP_LAYOUTS} onChange={(v) => update({ ...s, appLayout: v })} />
         <p className="mt-2 text-xs text-black/55 dark:text-white/55">Se previzualizează imediat, pe un ecran de telefon (sub 1024 px lățime). Animația paginii principale se oprește din grupul „Launcher”, mai jos.</p>
+      </Sect>
+
+      <Sect title="Launcher 03: blogul mare din „Letzte Blogs”">
+        <PostSearchSelect
+          posts={posts}
+          value={s.featuredBlogId}
+          onChange={(id) => update({ ...s, featuredBlogId: id })}
+          label="Blogul care apare mare, primul"
+          emptyLabel="— Cel mai nou blog (automat) —"
+          showTypeFilter={false}
+        />
+        <p className="mt-2 text-xs text-black/55 dark:text-white/55">Blogul ales apare mereu primul, mare, sub rubricile din pagina principală; după el vin ultimele bloguri. Lași „automat” ca să apară mereu cel mai nou.</p>
+      </Sect>
+
+      <Sect title="Launcher 04, 05, 06: imaginea de fundal">
+        <div className="grid grid-cols-5 gap-2">
+          {[0, ...Array.from({ length: 29 }, (_, i) => i + 1)].map((n) => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => update({ ...s, launcherBg: n })}
+              aria-pressed={s.launcherBg === n}
+              aria-label={n === 0 ? 'Automat' : `Imaginea ${n}`}
+              className={`relative flex h-20 items-center justify-center overflow-hidden rounded-lg border text-xs font-semibold ${s.launcherBg === n ? 'border-black ring-2 ring-black dark:border-white dark:ring-white' : 'border-black/15 dark:border-white/20'}`}
+              style={{ minHeight: 0 }}
+            >
+              {n === 0 ? (
+                <span className="px-1 text-center text-black dark:text-white">Auto</span>
+              ) : (
+                <Image src={`/${n}.jpg`} alt="" fill sizes="80px" loading="lazy" className="object-cover" />
+              )}
+              {n > 0 && <span className="absolute bottom-0.5 right-1 rounded bg-black/60 px-1 text-[10px] text-white">{n}</span>}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-black/55 dark:text-white/55">„Auto” alege singur o imagine potrivită: una întunecată pe tema întunecată, una deschisă pe cea luminoasă. Dacă alegi o imagine, e folosită pe amândouă temele (textul se adaptează automat).</p>
       </Sect>
 
       <Sect title="Tema aplicației: stil de culoare (hârtie, noapte albastră, sticlă...)">

@@ -44,6 +44,13 @@ async function setup(page: Page, layout = 'launcher') {
   );
 }
 
+// Ca in aplicatia instalata: main capata padding-ul lui din CSS global. Se reincearca daca pagina se reincarca o clipa.
+async function pwaMode(page: Page) {
+  await expect(async () => {
+    await page.evaluate(() => document.documentElement.classList.add('pwa-mode'));
+  }).toPass({ timeout: 8000 });
+}
+
 test('launcher: pagina principala fara bara de sus, cu rubrici', async ({ page }) => {
   await setup(page);
   await page.goto('/');
@@ -92,8 +99,12 @@ test('launcher 02: versetul compact lasa toate rubricile la vedere', async ({ pa
   await setup(page, 'launcher2');
   await page.goto('/');
   await expect(page.locator('#launcher-home')).toBeVisible();
+  // Ca in aplicatia instalata (pwa-mode), unde `main` capata padding-ul lui din CSS global.
+  await pwaMode(page);
   await page.waitForTimeout(1500);
-  // Cu playerul mic si bara de jos deschise raman ~540 px liberi: ultimul rand trebuie sa incapa.
+  // Versetul sta sus (putin spatiu de la bara de stare), iar ultimul rand incape deasupra playerului mic.
+  const verse = await page.locator('#launcher-home p').first().boundingBox();
+  expect(verse!.y).toBeLessThan(60);
   const last = await page.locator('#launcher-home li').last().boundingBox();
   expect(last!.y + last!.height).toBeLessThan(560);
   // Daca totul incape, pagina principala nu se derulează.
@@ -110,3 +121,27 @@ test('launcher 03: panou gri si ultimele bloguri sub rubrici', async ({ page }) 
   await expect(latest.getByText('Ana', { exact: true })).toBeVisible();
   await expect(latest.getByRole('link', { name: /Toate blogurile/ })).toBeVisible();
 });
+
+test('launcher 04: imagine pe tot ecranul, rubricile curg la derulare', async ({ page }) => {
+  await setup(page, 'launcher4');
+  await page.goto('/');
+  await expect(page.locator('#launcher-home h1')).toBeVisible();
+  await expect(page.locator('[data-mobile-nav="top"]')).toHaveCount(0);
+  await expect(page.locator('#launcher-home a[href="/blogs"]')).not.toBeInViewport();
+  await page.getByRole('button', { name: /Derulează/ }).click();
+  await expect(page.locator('#launcher-home a[href="/blogs"]')).toBeInViewport();
+});
+
+for (const layout of ['launcher5', 'launcher6']) {
+  test(`${layout}: imagine, fara derulare, toate rubricile la vedere`, async ({ page }) => {
+    await setup(page, layout);
+    await page.goto('/');
+    await expect(page.locator('#launcher-home')).toBeVisible();
+    await pwaMode(page);
+    await page.waitForTimeout(1200);
+    await expect(page.locator('#launcher-home a[href="/blogs"]')).toBeInViewport();
+    await expect(page.locator('#launcher-home button').last()).toBeInViewport();
+    const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    expect(overflow).toBeLessThanOrEqual(2);
+  });
+}

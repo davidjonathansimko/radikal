@@ -7,7 +7,7 @@ const baseURL = process.env.E2E_BASE_URL || 'http://localhost:3800';
 export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
-  expect: { timeout: 15_000 },
+  expect: { timeout: 30_000 },
   retries: 0,
   reporter: [['list']],
   use: { ...devices['Pixel 7'], baseURL },

@@ -63,7 +63,7 @@ function Reveal({ instant, delay = 0, className = '', children }: { instant: boo
   );
 }
 
-export default function LauncherLatest({ lang, instant }: { lang: string; instant: boolean }) {
+export default function LauncherLatest({ lang, instant, featuredId = '' }: { lang: string; instant: boolean; featuredId?: string }) {
   const t = TEXT[lang] ?? TEXT.de;
   const [rows, setRows] = useState<Row[]>([]);
 
@@ -71,15 +71,27 @@ export default function LauncherLatest({ lang, instant }: { lang: string; instan
     let alive = true;
     (async () => {
       const sb = getSupabaseClient();
-      const run = (cols: string) => sb.from('blog_posts').select(cols).eq('published', true).order('created_at', { ascending: false }).limit(COUNT);
+      const run = (cols: string) => sb.from('blog_posts').select(cols).eq('published', true).order('created_at', { ascending: false }).limit(COUNT + 1);
+      const one = (cols: string) => sb.from('blog_posts').select(cols).eq('published', true).eq('id', featuredId).maybeSingle();
       let res = await run(COLUMNS);
       if (res.error) res = await run(FALLBACK);
-      if (alive && !res.error) setRows((res.data ?? []) as unknown as Row[]);
+      if (!alive || res.error) return;
+      const latest = (res.data ?? []) as unknown as Row[];
+      let featured: Row | null = null;
+      if (featuredId) {
+        let f = await one(COLUMNS);
+        if (f.error) f = await one(FALLBACK);
+        featured = (f.data as unknown as Row | null) ?? null;
+      }
+      if (!alive) return;
+      // Blogul ales de tine e mereu primul (cel mare); dupa el, ultimele bloguri, fara el.
+      const rest = latest.filter((r) => r.id !== featured?.id);
+      setRows((featured ? [featured, ...rest] : rest).slice(0, COUNT));
     })();
     return () => {
       alive = false;
     };
-  }, []);
+  }, [featuredId]);
 
   const titleOf = useRowTitles(rows, lang);
   if (rows.length === 0) return null;

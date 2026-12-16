@@ -530,7 +530,9 @@ export default function HomePage() {
         reference={dailyHero ? dailyHero.reference : t.heroReference}
         enabledPages={enabledPages}
         instant={uiSettings.launcherInstant}
-        variant={uiLayout === 'launcher2' ? 'launcher2' : uiLayout === 'launcher3' ? 'launcher3' : 'launcher'}
+        variant={uiLayout === 'classic' ? 'launcher' : uiLayout}
+        featuredId={uiSettings.featuredBlogId}
+        bg={uiSettings.launcherBg}
       />
     );
   }
