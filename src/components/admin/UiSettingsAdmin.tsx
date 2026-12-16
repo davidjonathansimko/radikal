@@ -10,10 +10,13 @@ import {
   APP_LAYOUTS,
   BAR_BEHAVIORS,
   BAR_STYLES,
+  DESKTOP_LAYOUTS,
   LANG_FX,
+  LANG_ICONS,
   MINI_PLAYERS,
   MINI_SHEETS,
   MINI_SHEET_FX,
+  PLAY_BTNS,
   THEME_STYLES,
   THEME_FX,
   UI_DEFAULTS,
@@ -23,6 +26,54 @@ import {
   setUiPreview,
   type UiSettings,
 } from '@/lib/uiSettings';
+import { LAUNCHER_BG_COUNT, type LauncherBgKey } from '@/lib/launcherBg';
+
+const BG_PICKERS: { key: LauncherBgKey; title: string }[] = [
+  { key: 'hero-dark', title: 'Launcher 04, tema întunecată' },
+  { key: 'hero-light', title: 'Launcher 04, tema luminoasă' },
+  { key: 'vertical-dark', title: 'Launcher 05, tema întunecată' },
+  { key: 'vertical-light', title: 'Launcher 05, tema luminoasă' },
+  { key: 'wallpaper-dark', title: 'Launcher 06, tema întunecată' },
+  { key: 'wallpaper-light', title: 'Launcher 06, tema luminoasă' },
+];
+
+/** Imaginea de fundal pentru un stil si o tema: „Auto" sau una din cele 29 de imagini. */
+function BgPicker({ title, value, onChange }: { title: string; value: number; onChange: (n: number) => void }) {
+  return (
+    <details className="group rounded-lg border border-black/10 dark:border-white/15">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-2.5 text-sm text-black dark:text-white [&::-webkit-details-marker]:hidden">
+        <span className="font-semibold">{title}</span>
+        <span className="flex items-center gap-2 text-xs text-black/60 dark:text-white/60">
+          {value > 0 ? (
+            <span className="relative block h-8 w-8 overflow-hidden rounded">
+              <Image src={`/${value}.jpg`} alt="" fill sizes="32px" loading="lazy" className="object-cover" />
+            </span>
+          ) : null}
+          {value > 0 ? `Imaginea ${value}` : 'Auto'}
+          <svg className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+      </summary>
+      <div className="grid grid-cols-5 gap-2 p-2.5 pt-0">
+        {[0, ...Array.from({ length: LAUNCHER_BG_COUNT }, (_, i) => i + 1)].map((n) => (
+          <button
+            key={n}
+            type="button"
+            onClick={() => onChange(n)}
+            aria-pressed={value === n}
+            aria-label={n === 0 ? 'Automat' : `Imaginea ${n}`}
+            className={`relative flex h-20 items-center justify-center overflow-hidden rounded-lg border text-xs font-semibold ${value === n ? 'border-black ring-2 ring-black dark:border-white dark:ring-white' : 'border-black/15 dark:border-white/20'}`}
+            style={{ minHeight: 0 }}
+          >
+            {n === 0 ? <span className="px-1 text-center text-black dark:text-white">Auto</span> : <Image src={`/${n}.jpg`} alt="" fill sizes="80px" loading="lazy" className="object-cover" />}
+            {n > 0 && <span className="absolute bottom-0.5 right-1 rounded bg-black/60 px-1 text-[10px] text-white">{n}</span>}
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
 
 function Choice<T extends string>({
   name,
@@ -182,28 +233,46 @@ export default function UiSettingsAdmin() {
         <p className="mt-2 text-xs text-black/55 dark:text-white/55">Blogul ales apare mereu primul, mare, sub rubricile din pagina principală; după el vin ultimele bloguri. Lași „automat” ca să apară mereu cel mai nou.</p>
       </Sect>
 
-      <Sect title="Launcher 04, 05, 06: imaginea de fundal">
-        <div className="grid grid-cols-5 gap-2">
-          {[0, ...Array.from({ length: 29 }, (_, i) => i + 1)].map((n) => (
-            <button
-              key={n}
-              type="button"
-              onClick={() => update({ ...s, launcherBg: n })}
-              aria-pressed={s.launcherBg === n}
-              aria-label={n === 0 ? 'Automat' : `Imaginea ${n}`}
-              className={`relative flex h-20 items-center justify-center overflow-hidden rounded-lg border text-xs font-semibold ${s.launcherBg === n ? 'border-black ring-2 ring-black dark:border-white dark:ring-white' : 'border-black/15 dark:border-white/20'}`}
-              style={{ minHeight: 0 }}
-            >
-              {n === 0 ? (
-                <span className="px-1 text-center text-black dark:text-white">Auto</span>
-              ) : (
-                <Image src={`/${n}.jpg`} alt="" fill sizes="80px" loading="lazy" className="object-cover" />
-              )}
-              {n > 0 && <span className="absolute bottom-0.5 right-1 rounded bg-black/60 px-1 text-[10px] text-white">{n}</span>}
-            </button>
+      <Sect title="Launcher 04, 05, 06: imaginea de fundal (separat pentru fiecare stil și temă)">
+        <div className="space-y-2">
+          {BG_PICKERS.map((p) => (
+            <BgPicker key={p.key} title={p.title} value={s.launcherBgs[p.key]} onChange={(n) => update({ ...s, launcherBgs: { ...s.launcherBgs, [p.key]: n } })} />
           ))}
         </div>
-        <p className="mt-2 text-xs text-black/55 dark:text-white/55">„Auto” alege singur o imagine potrivită: una întunecată pe tema întunecată, una deschisă pe cea luminoasă. Dacă alegi o imagine, e folosită pe amândouă temele (textul se adaptează automat).</p>
+        <p className="mt-2 text-xs text-black/55 dark:text-white/55">„Auto” alege singur o imagine potrivită: una întunecată pe tema întunecată, una deschisă pe cea luminoasă. Alegi separat imaginea pentru fiecare stil (04, 05, 06) și pentru tema întunecată și cea luminoasă; textul se adaptează automat la imagine. Se previzualizează imediat.</p>
+      </Sect>
+
+      <Sect title="Pagina principală Launcher: ce rubrici se văd în listă">
+        <div className="space-y-2">
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-black/10 p-2.5 dark:border-white/15">
+            <input type="checkbox" checked={s.homeVerseItem} onChange={(e) => update({ ...s, homeVerseItem: e.target.checked })} className="mt-1" />
+            <span>
+              <span className="block text-sm font-semibold text-black dark:text-white">Arată „Vers des Tages” în listă</span>
+              <span className="block text-xs text-black/55 dark:text-white/55">Valabil pentru toate stilurile Launcher. Rubrica apare doar dacă pagina „Vers des Tages” e pornită din Setări → Pagini; în meniul complet („Mehr”) rămâne mereu.</span>
+            </span>
+          </label>
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-black/10 p-2.5 dark:border-white/15">
+            <input type="checkbox" checked={s.homeContact} onChange={(e) => update({ ...s, homeContact: e.target.checked })} className="mt-1" />
+            <span>
+              <span className="block text-sm font-semibold text-black dark:text-white">Arată „Kontakt” în listă</span>
+              <span className="block text-xs text-black/55 dark:text-white/55">Oprit = lista e mai aerisită, iar Kontakt se găsește în „Mehr”, în meniul complet. Valabil pentru toate stilurile Launcher.</span>
+            </span>
+          </label>
+        </div>
+      </Sect>
+
+      <Sect title="Aspectul pe desktop: Clasic sau Split-Screen Editorial">
+        <Choice name="desktop-layout" value={s.desktopLayout} options={DESKTOP_LAYOUTS} onChange={(v) => update({ ...s, desktopLayout: v })} />
+        <p className="mt-2 text-xs text-black/55 dark:text-white/55">Se previzualizează imediat pe un ecran de cel puțin 1024 px lățime. Panoul din stânga preia aspectul stilului Launcher ales pentru telefon.</p>
+      </Sect>
+
+      <Sect title="Bara de jos: pictograma limbii (steag sau monocrom)">
+        <Choice name="lang-icon" value={s.langIcon} options={LANG_ICONS} onChange={(v) => update({ ...s, langIcon: v })} />
+      </Sect>
+
+      <Sect title="Player mic: butonul Play (plin sau transparent)">
+        <Choice name="play-btn" value={s.playBtn} options={PLAY_BTNS} onChange={(v) => update({ ...s, playBtn: v })} />
+        <p className="mt-2 text-xs text-black/55 dark:text-white/55">Se vede doar cât timp se ascultă ceva și playerul mic nu e dezactivat.</p>
       </Sect>
 
       <Sect title="Tema aplicației: stil de culoare (hârtie, noapte albastră, sticlă...)">

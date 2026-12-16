@@ -42,6 +42,9 @@ module.exports = {
         'display': ['Cinzel', 'Georgia', 'Times New Roman', 'serif'],
         'body': ['EB Garamond', 'Georgia', 'Times New Roman', 'serif'],
         'blog': ['Montserrat', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+        // Versetul zilei pe ecranul Launcher (scris elegant) si scrisul de mana din Launcher 09
+        'verse': ['Cormorant Garamond', 'EB Garamond', 'Georgia', 'Times New Roman', 'serif'],
+        'hand': ['Caveat', 'Segoe Print', 'Bradley Hand', 'cursive'],
       },
       // Perfect typography scale (1.25 ratio) / Perfekte Typografie-Skala / Scală tipografie perfectă
       fontSize: {

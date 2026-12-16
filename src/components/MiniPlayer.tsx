@@ -233,13 +233,21 @@ export default function MiniPlayer() {
       ✕
     </button>
   );
+  // „Sticla": buton transparent, cu contur subtire, ca fundalul playerului; „Plin": alb/negru, ca pana acum.
+  const playSkin = dk
+    ? ui.playBtn === 'glass'
+      ? 'border border-white/45 bg-white/15 text-white backdrop-blur-md dark:text-white'
+      : 'bg-white text-black'
+    : ui.playBtn === 'glass'
+      ? 'border border-black/30 bg-black/[0.07] text-black backdrop-blur-md dark:border-white/40 dark:bg-white/15 dark:text-white'
+      : 'bg-black text-white dark:bg-white dark:text-black';
   const playBtn = (size = 34, extra = '') => (
     <button
       type="button"
       onClick={toggle}
       aria-label="Play/Pause"
       style={{ width: size, height: size, minHeight: 0, minWidth: 0 }}
-      className={`flex shrink-0 items-center justify-center rounded-full ${dk ? 'bg-white text-black' : 'bg-black text-white dark:bg-white dark:text-black'} ${extra}`}
+      className={`flex shrink-0 items-center justify-center rounded-full ${playSkin} ${extra}`}
     >
       {s.loading ? (
         <span className="block animate-spin rounded-full border-2 border-current border-t-transparent" style={{ width: Math.round(size * 0.45), height: Math.round(size * 0.45) }} />

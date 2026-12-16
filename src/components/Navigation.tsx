@@ -44,7 +44,7 @@ import dynamic from 'next/dynamic';
 const ReelsModal = dynamic(() => import('@/components/ReelsModal'), { ssr: false });
 const NotificationsModal = dynamic(() => import('@/components/NotificationsModal'), { ssr: false });
 
-import { FlagDE, FlagGB, FlagRO, FlagRU, LanguageFlag } from '@/components/NavigationIcons';
+import { FlagDE, FlagGB, FlagRO, FlagRU, LanguageFlag, LangMark } from '@/components/NavigationIcons';
 
 
 export default function Navigation() {
@@ -830,8 +830,8 @@ export default function Navigation() {
               className="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-black/70 dark:text-white/70 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors duration-200"
               title={language === 'de' ? 'Sprache' : language === 'en' ? 'Language' : language === 'ro' ? 'Limbă' : 'Язык'}
             >
-              <span className={uiSettings.barAnimated ? 'animate-flag-wave' : ''} style={{ width: '22px', height: '15px' }}>
-                <LanguageFlag lang={language} className="w-full h-full rounded-sm shadow-sm" />
+              <span className={uiSettings.barAnimated && uiSettings.langIcon === 'flag' ? 'animate-flag-wave' : ''} style={uiSettings.langIcon === 'flag' ? { width: '22px', height: '15px' } : { width: '22px', height: '22px' }}>
+                <LangMark lang={language} mode={uiSettings.langIcon} className={uiSettings.langIcon === 'flag' ? 'w-full h-full rounded-sm shadow-sm' : 'w-full h-full'} />
               </span>
               <span className="bar-label text-[10px] font-semibold opacity-70">
                 {language === 'de' ? 'Sprache' : language === 'en' ? 'Lang' : language === 'ro' ? 'Limbă' : 'Язык'}
@@ -840,16 +840,16 @@ export default function Navigation() {
             {showMobileLanguageDropdown && (
               <div className="animate-dropdown-up absolute bottom-full mb-3 min-w-[148px] overflow-hidden rounded-2xl border border-black/10 bg-white/95 py-1 shadow-2xl backdrop-blur-xl z-[100] dark:border-white/15 dark:bg-black/90">
                 <button onClick={() => handleLanguageChange('de')} className={`w-full text-left px-3 py-2 text-sm text-black dark:text-white hover:bg-black/10 dark:hover:bg-white/10 transition-colors duration-200 flex items-center space-x-2 ${language === 'de' ? 'bg-black/10 dark:bg-white/10' : ''}`}>
-                  <FlagDE className="w-5 h-4 rounded-sm flex-shrink-0" /><span>Deutsch</span>{language === 'de' && <span aria-hidden="true" className="ml-auto pl-3 text-xs opacity-60">✓</span>}
+                  <LangMark lang="de" mode={uiSettings.langIcon} className="w-5 h-4 rounded-sm flex-shrink-0" /><span>Deutsch</span>{language === 'de' && <span aria-hidden="true" className="ml-auto pl-3 text-xs opacity-60">✓</span>}
                 </button>
                 <button onClick={() => handleLanguageChange('en')} className={`w-full text-left px-3 py-2 text-sm text-black dark:text-white hover:bg-black/10 dark:hover:bg-white/10 transition-colors duration-200 flex items-center space-x-2 ${language === 'en' ? 'bg-black/10 dark:bg-white/10' : ''}`}>
-                  <FlagGB className="w-5 h-4 rounded-sm flex-shrink-0" /><span>English</span>{language === 'en' && <span aria-hidden="true" className="ml-auto pl-3 text-xs opacity-60">✓</span>}
+                  <LangMark lang="en" mode={uiSettings.langIcon} className="w-5 h-4 rounded-sm flex-shrink-0" /><span>English</span>{language === 'en' && <span aria-hidden="true" className="ml-auto pl-3 text-xs opacity-60">✓</span>}
                 </button>
                 <button onClick={() => handleLanguageChange('ro')} className={`w-full text-left px-3 py-2 text-sm text-black dark:text-white hover:bg-black/10 dark:hover:bg-white/10 transition-colors duration-200 flex items-center space-x-2 ${language === 'ro' ? 'bg-black/10 dark:bg-white/10' : ''}`}>
-                  <FlagRO className="w-5 h-4 rounded-sm flex-shrink-0" /><span>Română</span>{language === 'ro' && <span aria-hidden="true" className="ml-auto pl-3 text-xs opacity-60">✓</span>}
+                  <LangMark lang="ro" mode={uiSettings.langIcon} className="w-5 h-4 rounded-sm flex-shrink-0" /><span>Română</span>{language === 'ro' && <span aria-hidden="true" className="ml-auto pl-3 text-xs opacity-60">✓</span>}
                 </button>
                 <button onClick={() => handleLanguageChange('ru')} className={`w-full text-left px-3 py-2 text-sm text-black dark:text-white hover:bg-black/10 dark:hover:bg-white/10 transition-colors duration-200 flex items-center space-x-2 ${language === 'ru' ? 'bg-black/10 dark:bg-white/10' : ''}`}>
-                  <FlagRU className="w-5 h-4 rounded-sm flex-shrink-0" /><span>Русский</span>{language === 'ru' && <span aria-hidden="true" className="ml-auto pl-3 text-xs opacity-60">✓</span>}
+                  <LangMark lang="ru" mode={uiSettings.langIcon} className="w-5 h-4 rounded-sm flex-shrink-0" /><span>Русский</span>{language === 'ru' && <span aria-hidden="true" className="ml-auto pl-3 text-xs opacity-60">✓</span>}
                 </button>
               </div>
             )}
@@ -934,11 +934,11 @@ export default function Navigation() {
         se vedea intreaga si pe pagina de intrare, pentru oricine. Acum tine
         de aceeasi regula ca bara de pe telefon. */}
     {canSeeNav && (
-    <nav className="hidden lg:block fixed top-0 left-0 right-0 z-50 bg-white/20 dark:bg-black/20 backdrop-blur-md border-b border-black/10 dark:border-white/10 [&_a]:whitespace-nowrap [&_button]:whitespace-nowrap [&_span]:whitespace-nowrap">
+    <nav className="desktop-nav hidden lg:block fixed top-0 left-0 right-0 z-50 bg-white/20 dark:bg-black/20 backdrop-blur-md border-b border-black/10 dark:border-white/10 [&_a]:whitespace-nowrap [&_button]:whitespace-nowrap [&_span]:whitespace-nowrap">
       <div className="mx-auto w-full max-w-[110rem]" style={{ padding: '0 clamp(8px, 2vw, 24px)' }}>
         <div className="flex h-16 min-w-0 items-center justify-between" style={{ gap: 'clamp(4px, 1vw, 16px)' }}>
           {/* Logo section / Logo-Bereich / Secțiune logo */}
-          <div className="flex items-center flex-shrink-0">
+          <div className="desktop-logo flex items-center flex-shrink-0">
             <UpLink href="/" className="flex items-center space-x-3">
               <Image
                 src={theme === 'dark' ? '/radikal.logo.weiß.hintergrund.png' : '/radikal.logo.schwarz.hintergrund.png'}
@@ -965,7 +965,7 @@ export default function Navigation() {
           {/* Desktop navigation menu / Desktop-Navigationsmenü / Meniu navigare desktop */}
           {/* Pasul 0809003 — cand pornesti pagini noi (Andacht, Copii, News),
               linkurile se string singure in loc sa se calce unele pe altele. */}
-          <div className="flex min-w-0 flex-1 items-center justify-center gap-x-0.5 [&_a]:px-2 [&_a]:text-[13px] xl:[&_a]:px-3 xl:[&_a]:text-sm">
+          <div className="desktop-links flex min-w-0 flex-1 items-center justify-center gap-x-0.5 [&_a]:px-2 [&_a]:text-[13px] xl:[&_a]:px-3 xl:[&_a]:text-sm">
             {/* Blogs dropdown with months submenu / Blog-Dropdown mit Monats-Untermenü / Dropdown bloguri cu submeniu luni */}
             <div 
               className="relative blogs-dropdown"
@@ -1167,7 +1167,7 @@ export default function Navigation() {
             {user && isAdmin && (
               <Link
                 href="/admin"
-                className={`px-3 py-2 rounded-md text-sm font-medium transition-colors duration-200 ${
+                className={`keep-split px-3 py-2 rounded-md text-sm font-medium transition-colors duration-200 ${
                   pathname === '/admin'
                     ? 'text-yellow-300 bg-yellow-500/20'
                     : 'text-yellow-300/80 hover:text-yellow-300 hover:bg-yellow-500/10'
@@ -1188,7 +1188,7 @@ export default function Navigation() {
                 title={language === 'de' ? 'Sprache wechseln' : language === 'en' ? 'Switch Language' : language === 'ro' ? 'Schimbă Limba' : 'Переключить язык'}
               >
                 {/* Show SVG flag for selected language / Zeige SVG-Flagge für ausgewählte Sprache / Afișează steag SVG pentru limba selectată */}
-                <LanguageFlag lang={language} className="w-6 h-4 rounded-sm shadow-sm" />
+                <LangMark lang={language} mode={uiSettings.langIcon} className={uiSettings.langIcon === 'flag' ? 'w-6 h-4 rounded-sm shadow-sm' : 'w-6 h-5'} />
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                 </svg>

@@ -1,86 +1,184 @@
 'use client';
 
-// Launcher 04 — „Wednesday": prima pagina e o imagine mare cu data, referinta mare si versetul scris elegant pe ea,
-// iar jos „Scroll down · Discover more". Derulezi si rubricile curg lin, una dupa alta.
+// Launcher 04: prima pagina e o imagine mare, cu „Vers des Tages", referinta mare si versetul scris elegant pe ea,
+// iar jos „Mehr entdecken". Imaginea se topeste lin in pagina (ca ceata), iar la derulare titlul („JUDAS 1,2") se
+// micsoreaza si se roteste pe marginea dreapta. Rubricile curg lin, una dupa alta.
 
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useTheme } from '@/hooks/useTheme';
-import { LOCALES, launcherImage, splitReference } from '@/lib/launcherBg';
+import { VERSE_LABEL, launcherImage, smokeMask, splitReference } from '@/lib/launcherBg';
 import LauncherMenuList from '@/components/launcher/LauncherMenuList';
 import type { LauncherHomeProps } from '@/components/launcher/LauncherHome';
 
-const SCROLL: Record<string, { down: string; more: string }> = {
-  de: { down: 'Nach unten', more: 'Mehr entdecken' },
-  en: { down: 'Scroll down', more: 'Discover more' },
-  ro: { down: 'Derulează', more: 'Descoperă mai mult' },
-  ru: { down: 'Вниз', more: 'Узнать больше' },
-};
+const MORE: Record<string, string> = { de: 'Mehr entdecken', en: 'Discover more', ro: 'Descoperă mai mult', ru: 'Узнать больше' };
 
-export default function LauncherHero({ verse, reference, enabledPages, instant, bg }: LauncherHomeProps) {
+/** Cat de mic ajunge titlul pe marginea dreapta, si cat de sus. */
+const END_SCALE = 0.4;
+const END_TOP = 24;
+const END_RIGHT = 14;
+
+export default function LauncherHero({ verse, reference, enabledPages, instant, bgs }: LauncherHomeProps) {
   const { language } = useLanguage();
   const lang = ['de', 'en', 'ro', 'ru'].includes(language) ? language : 'de';
   const { theme } = useTheme();
-  const { src, tone } = launcherImage('hero', theme === 'light' ? 'light' : 'dark', bg);
+  const mode = theme === 'light' ? 'light' : 'dark';
+  const { src, tone } = launcherImage('hero', mode, bgs[`hero-${mode}`]);
   const menuRef = useRef<HTMLElement>(null);
+  const holdRef = useRef<HTMLDivElement>(null);
+  const flyRef = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
+  const [late, setLate] = useState(false);
 
   const { book, nums } = splitReference(reference);
-  const date = new Date().toLocaleDateString(LOCALES[lang], { weekday: 'long', day: 'numeric', month: 'long' });
   const bookSize = book.length <= 8 ? 'text-[2.7rem]' : book.length <= 11 ? 'text-[2.15rem]' : book.length <= 16 ? 'text-[1.8rem]' : 'text-[1.45rem]';
-  const long = verse.length > 220;
+  const n = verse.length;
+  const verseSize = n > 260 ? 'text-[1.02rem]' : n > 170 ? 'text-[1.14rem]' : n > 100 ? 'text-[1.28rem]' : 'text-[1.42rem]';
   const rise = (d: number) => (instant ? undefined : { animationDelay: `${d}s` });
   const riseClass = instant ? '' : 'launcher-rise';
-  const toneClass = tone === 'dark' ? 'force-white-text text-white' : 'text-black';
+  const dark = tone === 'dark';
+  const shadow = dark ? '0 1px 22px rgba(0,0,0,0.55), 0 0 2px rgba(0,0,0,0.35)' : '0 1px 22px rgba(255,255,255,0.7)';
+  const heroInk = dark ? 'force-white-text text-white' : 'text-black';
+
+  useEffect(() => setMounted(true), []);
+
+  // Titlul „zboara" de pe ecranul 1 pe marginea dreapta, pe masura ce derulezi: mai mic, rotit, mereu la vedere.
+  useEffect(() => {
+    const hold = holdRef.current;
+    const fly = flyRef.current;
+    if (!mounted || !hold || !fly) return;
+    let geo = { x0: 0, y0: 0, w: 0, h: 0, vw: 0, range: 1 };
+    let raf = 0;
+    let lateNow = false;
+
+    const measure = () => {
+      const r = hold.getBoundingClientRect();
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      // Daca pagina e scurta, rotirea trebuie sa se termine inainte de capatul ei.
+      const range = Math.max(120, Math.min(window.innerHeight * 0.5, maxScroll - 12));
+      geo = { x0: r.left, y0: r.top + window.scrollY, w: fly.offsetWidth, h: fly.offsetHeight, vw: document.documentElement.clientWidth, range };
+    };
+    const apply = () => {
+      raf = 0;
+      const p = Math.min(1, Math.max(0, window.scrollY / geo.range));
+      const e = p * p * (3 - 2 * p);
+      const s = 1 + (END_SCALE - 1) * e;
+      const xEnd = geo.vw - END_RIGHT - geo.h * END_SCALE;
+      const yEnd = END_TOP + geo.w * END_SCALE;
+      const x = geo.x0 + (xEnd - geo.x0) * e;
+      const y = geo.y0 + (yEnd - geo.y0) * e;
+      fly.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${(-90 * e).toFixed(2)}deg) scale(${s.toFixed(3)})`;
+      const isLate = e > 0.5;
+      if (isLate !== lateNow) {
+        lateNow = isLate;
+        setLate(isLate);
+      }
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(apply);
+    };
+    const onResize = () => {
+      measure();
+      apply();
+    };
+
+    measure();
+    apply();
+    fly.style.visibility = 'visible';
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize);
+    // Fonturile si animatia de intrare pot muta titlul dupa prima masurare.
+    const t = window.setTimeout(onResize, 900);
+    return () => {
+      window.clearTimeout(t);
+      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [mounted, book, nums, bookSize]);
+
+  const title = (
+    <>
+      <span className={`block break-words font-cinzel ${bookSize} font-semibold uppercase leading-[1.02] tracking-wide`}>{book}</span>
+      {nums && <span className="-mt-0.5 block font-verse text-[2.6rem] font-light italic leading-none opacity-90 lining-nums">{nums}</span>}
+    </>
+  );
+
+  const mask = smokeMask(0.4);
 
   return (
     <div id="launcher-home" className="relative -mt-12">
       <section className="relative flex min-h-[100svh] flex-col overflow-hidden">
-        <Image src={src} alt="" fill priority quality={80} sizes="100vw" className="object-cover" style={{ objectPosition: '50% 40%' }} />
-        <div aria-hidden="true" className={`absolute inset-0 ${tone === 'dark' ? 'bg-black/35' : 'bg-white/25'}`} />
-        <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-b from-transparent to-white dark:to-black" />
+        <div className="absolute inset-0" style={{ WebkitMaskImage: mask, maskImage: mask }} aria-hidden="true">
+          <Image src={src} alt="" fill priority quality={90} sizes="100vw" className="object-cover" style={{ objectPosition: '50% 40%' }} />
+          <div className={`absolute inset-0 ${dark ? 'bg-black/35' : 'bg-white/25'}`} />
+        </div>
+        <div className="launcher-mist" aria-hidden="true" />
 
-        <div className={`relative z-10 mx-auto w-full max-w-md px-7 pt-[18svh] ${toneClass}`}>
-          <p className={`${riseClass} text-[0.72rem] font-medium uppercase tracking-[0.3em] opacity-80`} style={rise(0.05)}>
-            {date}
+        <div className={`relative z-10 mx-auto w-full max-w-md px-7 pt-[16svh] ${heroInk}`}>
+          <p className={`${riseClass} flex items-center gap-3 font-cinzel text-[0.7rem] font-semibold uppercase tracking-[0.36em] opacity-90`} style={rise(0.05)}>
+            <span>{VERSE_LABEL[lang]}</span>
+            <span className="h-px w-10 bg-current opacity-60" aria-hidden="true" />
           </p>
-          <h1 className={`${riseClass} mt-4 break-words font-cinzel ${bookSize} font-semibold uppercase leading-[1.02] tracking-wide`} style={rise(0.15)}>
-            {book}
-          </h1>
-          {nums && (
-            <p className={`${riseClass} -mt-0.5 font-serif text-[2.5rem] italic leading-none opacity-90`} style={rise(0.25)}>
-              {nums}
+          {/* Locul titlului in pagina; titlul care se misca e desenat deasupra, in `fly`. */}
+          <div ref={holdRef} className="mt-5 w-fit" style={{ visibility: mounted ? 'hidden' : undefined }} aria-label={reference}>
+            {title}
+          </div>
+          <div className={`${riseClass} my-5 h-px w-14 bg-current opacity-50`} style={rise(0.3)} aria-hidden="true" />
+          <div className={riseClass} style={rise(0.35)}>
+            <span className="block font-cinzel text-[2.6rem] leading-[0.6] opacity-40" aria-hidden="true">
+              “
+            </span>
+            <p
+              className={`max-w-[21rem] font-verse ${verseSize} font-medium italic leading-[1.5] tracking-[0.01em]`}
+              style={{ textShadow: shadow, ...(n > 330 ? { display: '-webkit-box', WebkitLineClamp: 9, WebkitBoxOrient: 'vertical', overflow: 'hidden' } : {}) }}
+            >
+              {verse}
             </p>
-          )}
-          <div className={`${riseClass} my-5 h-px w-12 bg-current opacity-50`} style={rise(0.3)} aria-hidden="true" />
-          <p
-            className={`${riseClass} max-w-[20rem] font-serif text-[1.08rem] font-light italic leading-relaxed`}
-            style={long ? { ...rise(0.35), display: '-webkit-box', WebkitLineClamp: 7, WebkitBoxOrient: 'vertical', overflow: 'hidden' } : rise(0.35)}
-          >
-            {verse}
-          </p>
+          </div>
         </div>
 
-        {/* Butonul sta intr-un strat separat: animatia de intrare ar anula centrarea facuta cu `transform`. */}
-        <div className="absolute inset-x-0 z-10 flex justify-center" style={{ bottom: 'calc(var(--bar-space, 84px) + var(--mini-space, 0px) + 14px)' }}>
+        {/* Butonul sta intr-un strat separat: animatia de intrare ar anula centrarea facuta cu `transform`.
+            Cat timp e playerul mic pe ecran, butonul se ridica putin, ca sa nu se lipeasca de el. */}
+        <div
+          className="absolute inset-x-0 z-10 flex justify-center transition-[bottom] duration-500 ease-out"
+          style={{ bottom: 'calc(var(--bar-space, 84px) + var(--mini-space, 0px) + 6px + clamp(0px, var(--mini-space, 0px), 1px) * 20)' }}
+        >
           <button
             type="button"
             onClick={() => menuRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-            className={`${riseClass} flex flex-col items-center gap-0.5 rounded-full px-5 py-2 text-black dark:text-white`}
+            className={`${riseClass} flex flex-col items-center gap-1 rounded-full px-5 py-1.5 text-black dark:text-white`}
             style={rise(0.6)}
           >
-            <span className="text-[0.62rem] font-semibold uppercase tracking-[0.3em] opacity-70">{SCROLL[lang].down}</span>
-            <svg className="h-5 w-5 animate-bounce" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg className="launcher-nudge h-5 w-5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m6 9 6 6 6-6" />
             </svg>
-            <span className="text-[0.7rem] font-medium uppercase tracking-[0.24em]">{SCROLL[lang].more}</span>
+            <span className="text-[0.7rem] font-medium uppercase tracking-[0.26em]">{MORE[lang]}</span>
           </button>
         </div>
       </section>
 
-      <section ref={menuRef} className="mx-auto w-full max-w-md scroll-mt-3 px-7 pt-3 text-black dark:text-white" style={{ paddingBottom: 'calc(var(--mini-space, 0px) + 20px)' }}>
+      <section ref={menuRef} className="mx-auto w-full max-w-md scroll-mt-3 px-7 pt-4 text-black dark:text-white" style={{ paddingBottom: 'calc(var(--mini-space, 0px) + 20px)' }}>
         <LauncherMenuList enabledPages={enabledPages} instant={instant} mode="reveal" />
       </section>
+
+      {mounted &&
+        createPortal(
+          <div
+            ref={flyRef}
+            data-testid="hero-title"
+            aria-hidden="true"
+            className={`pointer-events-none fixed left-0 top-0 z-[50] w-max origin-top-left select-none whitespace-nowrap transition-colors duration-500 ${late ? 'text-black dark:text-white' : heroInk}`}
+            style={{ visibility: 'hidden', willChange: 'transform', textShadow: late ? 'none' : shadow }}
+          >
+            <div className={riseClass} style={rise(0.15)}>
+              {title}
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

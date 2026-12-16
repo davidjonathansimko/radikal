@@ -1,8 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 
 // Stilul „launcher" (ales din admin): doar pe telefon, cu datele simulate, ca testul sa nu depinda de baza de date.
-async function setup(page: Page, layout = 'launcher') {
-  await page.setViewportSize({ width: 390, height: 800 });
+async function setup(page: Page, layout = 'launcher', extra: Record<string, unknown> = {}, viewport = { width: 390, height: 800 }) {
+  await page.setViewportSize(viewport);
   await page.addInitScript(() => {
     sessionStorage.setItem('radikalGuestMode', '1');
     sessionStorage.setItem('radikal-marturii-active', '1');
@@ -13,7 +13,7 @@ async function setup(page: Page, layout = 'launcher') {
   });
   await page.route('**/rest/v1/site_content*', (r) => {
     if (!r.request().url().includes('ui_settings')) return r.continue();
-    const value = { appLayout: layout };
+    const value = { appLayout: layout, ...extra };
     const single = (r.request().headers()['accept'] || '').includes('object');
     return r.fulfill({ json: single ? { value } : [{ value }] });
   });
@@ -125,11 +125,17 @@ test('launcher 03: panou gri si ultimele bloguri sub rubrici', async ({ page }) 
 test('launcher 04: imagine pe tot ecranul, rubricile curg la derulare', async ({ page }) => {
   await setup(page, 'launcher4');
   await page.goto('/');
-  await expect(page.locator('#launcher-home h1')).toBeVisible();
+  await expect(page.getByTestId('hero-title')).toBeVisible();
   await expect(page.locator('[data-mobile-nav="top"]')).toHaveCount(0);
+  // Fara data si fara ora: doar „Versetul zilei" deasupra titlului.
+  await expect(page.locator('#launcher-home').getByText('Versetul zilei')).toBeVisible();
   await expect(page.locator('#launcher-home a[href="/blogs"]')).not.toBeInViewport();
-  await page.getByRole('button', { name: /Derulează/ }).click();
+  await expect(page.getByRole('button', { name: /Descoperă mai mult/ })).toBeVisible();
+  await expect(page.getByText('Derulează', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: /Descoperă mai mult/ }).click();
   await expect(page.locator('#launcher-home a[href="/blogs"]')).toBeInViewport();
+  // Titlul s-a micsorat si s-a rotit pe marginea dreapta.
+  await expect.poll(async () => page.getByTestId('hero-title').evaluate((el) => (el as HTMLElement).style.transform)).toContain('rotate(-90');
 });
 
 for (const layout of ['launcher5', 'launcher6']) {
@@ -139,9 +145,48 @@ for (const layout of ['launcher5', 'launcher6']) {
     await expect(page.locator('#launcher-home')).toBeVisible();
     await pwaMode(page);
     await page.waitForTimeout(1200);
+    await expect(page.locator('#launcher-home').getByText('Versetul zilei')).toBeVisible();
     await expect(page.locator('#launcher-home a[href="/blogs"]')).toBeInViewport();
     await expect(page.locator('#launcher-home button').last()).toBeInViewport();
     const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
     expect(overflow).toBeLessThanOrEqual(2);
   });
 }
+
+test('launcher: Kontakt ascuns in lista, se poate porni din admin', async ({ page }) => {
+  await setup(page, 'launcher2');
+  await page.goto('/');
+  await expect(page.locator('#launcher-home a[href="/blogs"]')).toBeVisible();
+  await expect(page.locator('#launcher-home a[href="/contact"]')).toHaveCount(0);
+  await page.unroute('**/rest/v1/site_content*');
+  await setup(page, 'launcher2', { homeContact: true });
+  await page.goto('/');
+  await expect(page.locator('#launcher-home a[href="/contact"]')).toBeVisible();
+});
+
+for (const layout of ['launcher7', 'launcher8', 'launcher9']) {
+  test(`${layout}: se vad versetul si rubricile`, async ({ page }) => {
+    await setup(page, layout);
+    await page.goto('/');
+    await expect(page.locator('#launcher-home')).toBeVisible();
+    await expect(page.locator('#launcher-home a[href="/blogs"]')).toBeVisible();
+    await expect(page.locator('#launcher-home').getByText('Versetul zilei')).toBeVisible();
+  });
+}
+
+test('desktop 02: panou fix in stanga cu rubricile, spatiu de lectura in dreapta', async ({ page }) => {
+  await setup(page, 'classic', { desktopLayout: 'split' }, { width: 1366, height: 800 });
+  await page.goto('/');
+  const panel = page.getByTestId('desktop-split-panel');
+  await expect(panel).toBeVisible();
+  const box = (await panel.boundingBox())!;
+  expect(box.x).toBe(0);
+  expect(Math.round(box.width)).toBe(420);
+  await expect(panel.locator('a[href="/blogs"]')).toBeVisible();
+  await expect(page.getByTestId('desktop-split-home')).toBeVisible();
+  // Panoul nu dispare cand mergi pe alta pagina.
+  await panel.locator('a[href="/blogs"]').click();
+  await expect(page).toHaveURL(/\/blogs$/);
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('a[href="/blogs"]')).toHaveAttribute('aria-current', 'page');
+});

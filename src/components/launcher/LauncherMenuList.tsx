@@ -5,14 +5,9 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { useLanguage } from '@/hooks/useLanguage';
-import { useNewsMenu } from '@/hooks/useNewsMenu';
-import { buildMenuItems } from '@/lib/menuItems';
 import LauncherIcon from '@/components/launcher/LauncherIcon';
 import Reveal from '@/components/launcher/Reveal';
-
-const MORE: Record<string, string> = { de: 'Mehr', en: 'More', ro: 'Mai mult', ru: 'Ещё' };
-const NEW_LABEL: Record<string, string> = { de: 'Neu', en: 'New', ro: 'Nou', ru: 'Новое' };
+import { MORE_LABEL as MORE, NEW_LABEL, useHomeMenu } from '@/components/launcher/useHomeMenu';
 
 interface Props {
   enabledPages: Set<string>;
@@ -27,10 +22,7 @@ interface Props {
 }
 
 export default function LauncherMenuList({ enabledPages, instant, mode, size = 'md', startDelay = 0.3, className = '' }: Props) {
-  const { language } = useLanguage();
-  const lang = ['de', 'en', 'ro', 'ru'].includes(language) ? language : 'de';
-  const news = useNewsMenu();
-  const items = buildMenuItems(lang, enabledPages, news.visible);
+  const { lang, items } = useHomeMenu(enabledPages);
 
   const row = size === 'md' ? 'min-h-[52px] gap-5 py-2' : 'min-h-[42px] gap-4 py-1';
   const label = size === 'md' ? 'text-[1.15rem]' : 'text-[1.05rem]';

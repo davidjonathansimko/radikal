@@ -3621,3 +3621,173 @@ html[data-theme-style="cream"] img[src*="radikal.logo"] { filter: sepia(0.35) sa
 @media (prefers-reduced-motion: reduce) {
   .launcher-reveal { opacity: 1; transform: none; transition: none; }
 }
+
+/* Launcher: graunte foarte fin peste gradientele moi, ca sa nu se vada „treptele” (benzile) pe ecrane cu 8 biti. */
+.launcher-dither {
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Launcher 04: ceata care pluteste lent la marginea de jos a imaginii, ca imaginea sa „coboare in fum”. */
+.launcher-mist {
+  --mist: 255, 255, 255;
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 48%;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 38%, #000 56%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 38%, #000 56%, transparent 100%);
+}
+html.light .launcher-mist { --mist: 0, 0, 0; }
+.launcher-mist::before,
+.launcher-mist::after {
+  content: '';
+  position: absolute;
+  left: -20%;
+  bottom: -10%;
+  width: 140%;
+  height: 100%;
+  background:
+    radial-gradient(ellipse at 28% 62%, rgba(var(--mist), 0.1), transparent 62%),
+    radial-gradient(ellipse at 76% 42%, rgba(var(--mist), 0.07), transparent 58%);
+  filter: blur(22px);
+  animation: mistDrift 26s ease-in-out infinite alternate;
+}
+.launcher-mist::after {
+  animation-duration: 38s;
+  animation-direction: alternate-reverse;
+  opacity: 0.8;
+}
+@keyframes mistDrift {
+  from { transform: translate3d(-6%, 3%, 0); }
+  to { transform: translate3d(6%, -4%, 0); }
+}
+
+/* Sageata discreta de la „Mehr entdecken”. */
+@keyframes launcherNudge {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(4px); }
+}
+.launcher-nudge { animation: launcherNudge 2.2s ease-in-out infinite; }
+
+/* Launcher 06: imaginea se misca foarte lent. */
+@keyframes launcherKenburns {
+  from { transform: scale(1) translate3d(0, 0, 0); }
+  to { transform: scale(1.09) translate3d(-1.5%, -1%, 0); }
+}
+.launcher-kenburns { animation: launcherKenburns 30s ease-in-out infinite alternate; }
+
+/* Launcher 08: punctul de azi pulseaza discret. */
+@keyframes launcherPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(128, 128, 128, 0.45); }
+  50% { box-shadow: 0 0 0 7px rgba(128, 128, 128, 0); }
+}
+.launcher-pulse { animation: launcherPulse 2.8s ease-out infinite; }
+
+/* Launcher 09: pagina de matematica scrisa de mana, in creion. */
+.sketch-paper {
+  background-color: #fbfbfa;
+  background-image:
+    linear-gradient(rgba(70, 70, 70, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(70, 70, 70, 0.14) 1px, transparent 1px);
+  background-size: 26px 26px;
+  background-position: 0 -1px;
+}
+html.dark .sketch-paper {
+  background-color: #0a0a0a;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.075) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.075) 1px, transparent 1px);
+}
+.font-hand,
+.font-hand * { font-family: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive !important; }
+/* Linii si chenare „trasate de mana": margini neregulate, tremurate cu un filtru, care se desfasoara la intrare. */
+.sketch-line {
+  height: 7px;
+  border-bottom: 1.5px solid rgba(90, 90, 90, 0.6);
+  border-radius: 40% 60% 50% 50% / 100% 100% 0 0;
+}
+html.dark .sketch-line { border-bottom-color: rgba(200, 200, 200, 0.45); }
+.sketch-box {
+  border: 1.6px solid rgba(70, 70, 70, 0.7);
+  border-radius: 255px 18px 225px 20px / 20px 225px 18px 255px;
+}
+html.dark .sketch-box { border-color: rgba(220, 220, 220, 0.5); }
+.sketch-draw {
+  clip-path: inset(-8px 100% -8px -8px);
+  animation: sketchDraw 1s cubic-bezier(0.45, 0, 0.25, 1) forwards;
+}
+@keyframes sketchDraw {
+  to { clip-path: inset(-8px -8px -8px -8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .launcher-mist::before, .launcher-mist::after, .launcher-nudge, .launcher-kenburns, .launcher-pulse { animation: none; }
+  .sketch-draw { animation: none; clip-path: none; }
+}
+
+/* Desktop 02 (Split-Screen Editorial): panou fix in stanga, spatiu de lectura in dreapta. Doar de la 1024 px. */
+.desktop-split-panel { display: none; }
+@media (min-width: 1024px) {
+  html[data-desktop-split] { --split-w: 420px; }
+  html[data-desktop-split="focus"] { --split-w: 80px; }
+  .desktop-split-panel {
+    display: block;
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: var(--split-w, 420px);
+    z-index: 40;
+    overflow: hidden;
+    border-right: 1px solid rgba(128, 128, 128, 0.22);
+    transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  body.modal-active .desktop-split-panel,
+  body.modal-active .desktop-focus-btn { display: none; }
+  html[data-desktop-split] body:not(.modal-active) main#main-content,
+  html[data-desktop-split] body:not(.modal-active) footer {
+    margin-left: var(--split-w, 420px);
+    transition: margin-left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  html[data-desktop-split] body:not(.modal-active) nav.desktop-nav { left: var(--split-w, 420px); transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+  html[data-desktop-split] body:not(.modal-active) .desktop-nav .desktop-logo,
+  html[data-desktop-split] body:not(.modal-active) .desktop-nav .desktop-links > :not(.keep-split) { display: none; }
+
+  /* Rubrica activa: linie aurie in stanga si o mica deplasare spre dreapta, ca in Niagara Launcher. */
+  .desktop-split-bar { background: #b8923a; opacity: 0; transition: opacity 0.3s ease; }
+  html.dark .desktop-split-bar { background: #d9b865; }
+  .desktop-split-link[aria-current="page"] { font-weight: inherit; color: inherit; }
+  .desktop-split-link[aria-current="page"]::before { content: none; }
+  .desktop-split-link.is-active { opacity: 1; }
+  .desktop-split-link.is-active .desktop-split-bar { opacity: 1; }
+  .desktop-split-link:not(.is-focus).is-active { transform: translateX(8px); }
+  .desktop-split-panel.is-focus .desktop-split-link.is-active { transform: none; }
+
+  .desktop-focus-btn {
+    position: fixed;
+    top: 76px;
+    right: 24px;
+    z-index: 45;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 0;
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(128, 128, 128, 0.35);
+    background: rgba(128, 128, 128, 0.1);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    opacity: 0.75;
+    transition: opacity 0.2s ease, background 0.2s ease;
+  }
+  .desktop-focus-btn:hover { opacity: 1; background: rgba(128, 128, 128, 0.2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desktop-split-panel, html[data-desktop-split] main#main-content, html[data-desktop-split] footer, html[data-desktop-split] nav.desktop-nav { transition: none !important; }
+}

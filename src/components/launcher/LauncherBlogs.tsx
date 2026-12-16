@@ -15,6 +15,7 @@ import { getSupabaseClient } from '@/lib/supabase';
 import ArchiveButton from '@/components/ArchiveButton';
 import SeriesButton from '@/components/SeriesButton';
 import { ReadTick } from '@/components/ReadMark';
+import ReadTime from '@/components/ReadTime';
 import AlphabetWave from '@/components/launcher/AlphabetWave';
 import LauncherIcon from '@/components/launcher/LauncherIcon';
 
@@ -245,8 +246,9 @@ export default function LauncherList({
                     ) : (
                       <span className="block h-4 w-3/4 animate-pulse rounded bg-black/10 dark:bg-white/10" />
                     )}
-                    <span className="mt-0.5 block text-xs text-black/45 dark:text-white/45">
-                      {new Date(row.created_at).toLocaleDateString(LOCALES[lang], { day: 'numeric', month: 'short', year: 'numeric' })}
+                    <span className="mt-0.5 flex items-center gap-3 text-xs text-black/45 dark:text-white/45">
+                      <span className="text-black/45 dark:text-white/45">{new Date(row.created_at).toLocaleDateString(LOCALES[lang], { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                      <ReadTime table={table} id={row.id} lang={lang} />
                     </span>
                   </span>
                   <ReadTick href={`${itemPath}/${row.slug}`} />

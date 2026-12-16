@@ -59,3 +59,23 @@ export const LanguageFlag = ({ lang, className = "w-5 h-4" }: { lang: string; cl
     default: return <FlagDE className={className} />;
   }
 };
+
+/** Pictograma limbii, dupa alegerea din admin: steag colorat, glob cu contur sau codul limbii („DE"). */
+export const LangMark = ({ lang, mode, className = "w-5 h-4" }: { lang: string; mode: 'flag' | 'globe' | 'code'; className?: string }) => {
+  if (mode === 'globe') {
+    return (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9S14.6 18.4 12 21c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z" />
+      </svg>
+    );
+  }
+  if (mode === 'code') {
+    return (
+      <span className={`${className} inline-flex items-center justify-center text-[12px] font-semibold leading-none tracking-wide text-current dark:text-current`} aria-hidden="true">
+        {lang.toUpperCase()}
+      </span>
+    );
+  }
+  return <LanguageFlag lang={lang} className={className} />;
+};

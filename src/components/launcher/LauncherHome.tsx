@@ -6,21 +6,23 @@
 //   launcher2 = versetul compact: rubricile raman la vedere cu playerul mic deschis; fara derulare daca incap
 //   launcher3 = ca launcher2, cu gradient gri pe fundal, iar dedesubt ultimele bloguri
 //   launcher4..6 = stiluri cu imagine (vezi LauncherHero, LauncherVertical, LauncherWallpaper)
+//   launcher7..9 = stiluri fara imagine (Swiss Editorial, Cronologie, Schita in creion)
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useLanguage } from '@/hooks/useLanguage';
-import { useNewsMenu } from '@/hooks/useNewsMenu';
-import { buildMenuItems } from '@/lib/menuItems';
 import type { AppLayout } from '@/lib/uiSettings';
+import type { LauncherBgs } from '@/lib/launcherBg';
 import LauncherIcon from '@/components/launcher/LauncherIcon';
 import LauncherLatest from '@/components/launcher/LauncherLatest';
+import LauncherFog from '@/components/launcher/LauncherFog';
 import LauncherHero from '@/components/launcher/LauncherHero';
 import LauncherVertical from '@/components/launcher/LauncherVertical';
 import LauncherWallpaper from '@/components/launcher/LauncherWallpaper';
+import LauncherSwiss from '@/components/launcher/LauncherSwiss';
+import LauncherTimeline from '@/components/launcher/LauncherTimeline';
+import LauncherSketch from '@/components/launcher/LauncherSketch';
+import { MORE_LABEL as MORE, NEW_LABEL, useHomeMenu } from '@/components/launcher/useHomeMenu';
 
-const MORE: Record<string, string> = { de: 'Mehr', en: 'More', ro: 'Mai mult', ru: 'Ещё' };
-const NEW_LABEL: Record<string, string> = { de: 'Neu', en: 'New', ro: 'Nou', ru: 'Новое' };
 const EXPAND: Record<string, string> = { de: 'Ganzen Vers zeigen', en: 'Show the whole verse', ro: 'Arată tot versetul', ru: 'Показать весь стих' };
 
 export interface LauncherHomeProps {
@@ -32,22 +34,22 @@ export interface LauncherHomeProps {
   variant: Exclude<AppLayout, 'classic'>;
   /** Blogul mare din „Letzte Blogs" (Launcher 03); gol = cel mai nou. */
   featuredId: string;
-  /** Imaginea de fundal (1-29 din public); 0 = aleasa automat. */
-  bg: number;
+  /** Imaginile de fundal alese (1-29 din public) pentru stilurile 04-06, pe tema; 0 = aleasa automat. */
+  bgs: LauncherBgs;
 }
 
 export default function LauncherHome(props: LauncherHomeProps) {
   if (props.variant === 'launcher4') return <LauncherHero {...props} />;
   if (props.variant === 'launcher5') return <LauncherVertical {...props} />;
   if (props.variant === 'launcher6') return <LauncherWallpaper {...props} />;
+  if (props.variant === 'launcher7') return <LauncherSwiss {...props} />;
+  if (props.variant === 'launcher8') return <LauncherTimeline {...props} />;
+  if (props.variant === 'launcher9') return <LauncherSketch {...props} />;
   return <LauncherPlain {...props} />;
 }
 
 function LauncherPlain({ verse, reference, enabledPages, instant, variant, featuredId }: LauncherHomeProps) {
-  const { language } = useLanguage();
-  const lang = ['de', 'en', 'ro', 'ru'].includes(language) ? language : 'de';
-  const news = useNewsMenu();
-  const items = buildMenuItems(lang, enabledPages, news.visible);
+  const { lang, items } = useHomeMenu(enabledPages);
   const [expanded, setExpanded] = useState(false);
 
   const compact = variant !== 'launcher';
@@ -127,21 +129,13 @@ function LauncherPlain({ verse, reference, enabledPages, instant, variant, featu
       id="launcher-home"
       className="relative -mt-12 mx-auto flex w-full max-w-md flex-col px-7"
       style={{
-        paddingTop: compact ? 'max(env(safe-area-inset-top, 0px), 10px)' : 'max(env(safe-area-inset-top, 0px), 24px)',
+        paddingTop: variant === 'launcher3' ? 'max(env(safe-area-inset-top, 0px), 40px)' : compact ? 'max(env(safe-area-inset-top, 0px), 10px)' : 'max(env(safe-area-inset-top, 0px), 24px)',
         // Cat timp playerul mic e deschis, pagina se poate derula pana sub el, ca ultimul rand („Mehr") sa nu ramana acoperit.
         paddingBottom: 'calc(var(--mini-space, 0px) + 12px)',
       }}
     >
-      {/* Gradient gri pe toata latimea, fara chenar: se vede si pe tema luminoasa (gri deschis pe alb) si pe cea intunecata. */}
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none absolute inset-x-0 top-0 -z-10 bg-gradient-to-b to-transparent ${
-          graySoft
-            ? 'h-[620px] from-black/[0.15] via-black/[0.06] dark:from-white/[0.2] dark:via-white/[0.07]'
-            : 'h-72 from-black/[0.05] dark:from-white/[0.07]'
-        }`}
-      />
-
+      {/* Fum lin pe toata latimea, fara chenar si fara linii: se vede si pe tema luminoasa (gri deschis pe alb) si pe cea intunecata. */}
+      {graySoft ? <LauncherFog height={640} light={0.15} dark={0.2} /> : <LauncherFog height={288} light={0.05} dark={0.07} />}
       {content}
       {graySoft && <LauncherLatest lang={lang} instant={instant} featuredId={featuredId} />}
     </div>

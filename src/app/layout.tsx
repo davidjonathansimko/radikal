@@ -11,6 +11,7 @@ import '@/styles/accessibility.css';
 import { LanguageProvider } from '@/hooks/useLanguage';
 import { ThemeProvider } from '@/hooks/useTheme';
 import Navigation from '@/components/Navigation';
+import DesktopSplit from '@/components/DesktopSplit';
 import NavigationRescue from '@/components/NavigationRescue';
 import FooterComponent from '@/components/FooterComponent';
 import { ReadingModeProvider, ReadingModeOverlay } from '@/components/ReadingMode';
@@ -174,7 +175,7 @@ export default function RootLayout({
         {/* The stylesheet link below loads Cinzel anyway; preload duplicated the request with mismatched weights */}
         {/* Google Fonts: Cinzel + EB Garamond + Montserrat (with cyrillic) - optimized weights */}
         <link 
-          href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Montserrat:wght@400;500;600;700&display=swap&subset=cyrillic,latin-ext" 
+          href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Montserrat:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400;1,500;1,600&family=Caveat:wght@400;500;600&display=swap&subset=cyrillic,latin-ext" 
           rel="stylesheet" 
         />
         {/* Favicon / Favicon / Favicon */}
@@ -254,6 +255,7 @@ export default function RootLayout({
 
                   {/* Main navigation / Hauptnavigation / Navigare principală */}
                   <Navigation />
+                  <DesktopSplit />
 
                   {/* Pasul 0809005 — daca navigarea interna se blocheaza, ducem
                       cititorul mai departe pe drumul obisnuit. */}

@@ -9,6 +9,7 @@ import Image from 'next/image';
 import { useRowTitles } from '@/hooks/useRowTitles';
 import { getSupabaseClient } from '@/lib/supabase';
 import { ReadTick } from '@/components/ReadMark';
+import ReadTime from '@/components/ReadTime';
 
 interface Row {
   id: string;
@@ -114,7 +115,10 @@ export default function LauncherLatest({ lang, instant, featuredId = '' }: { lan
           {first.image_url && <Image src={first.image_url} alt="" fill sizes="(max-width: 448px) 90vw, 400px" className="object-cover transition-transform duration-500 group-active:scale-105" />}
           <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/10" aria-hidden="true" />
           <span className="force-white-text absolute inset-x-4 bottom-4">
-            <span className="block text-[0.7rem] tracking-[0.18em] text-white/70">{date(first)}</span>
+            <span className="flex items-center gap-3 text-[0.7rem] tracking-[0.18em] text-white/70">
+              <span>{date(first)}</span>
+              <ReadTime table="blog_posts" id={first.id} lang={lang} color="text-white/70" className="tracking-normal" />
+            </span>
             {title(first) ? (
               <span className="mt-1 line-clamp-2 block font-cinzel text-[1.15rem] font-semibold leading-snug text-white">{title(first)}</span>
             ) : (
@@ -134,7 +138,10 @@ export default function LauncherLatest({ lang, instant, featuredId = '' }: { lan
                 </span>
                 <span className="min-w-0 flex-1">
                   {title(r) ? <span className="line-clamp-2 block text-[0.98rem] font-light leading-snug tracking-wide">{title(r)}</span> : <span className="block h-4 w-3/4 animate-pulse rounded bg-black/10 dark:bg-white/10" />}
-                  <span className="mt-0.5 block text-xs text-black/45 dark:text-white/45">{date(r)}</span>
+                  <span className="mt-0.5 flex items-center gap-3 text-xs text-black/45 dark:text-white/45">
+                    <span className="text-black/45 dark:text-white/45">{date(r)}</span>
+                    <ReadTime table="blog_posts" id={r.id} lang={lang} />
+                  </span>
                 </span>
                 <ReadTick href={`/blogs/${r.slug}`} />
               </Link>

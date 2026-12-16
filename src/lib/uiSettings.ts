@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from 'react';
 import { getSupabaseClient } from '@/lib/supabase';
+import { LAUNCHER_BG_COUNT, LAUNCHER_BG_DEFAULTS, LAUNCHER_BG_KEYS, type LauncherBgs } from '@/lib/launcherBg';
 
 /** Stilul de culoare al intregii aplicatii (fiecare are varianta intunecata si cea luminoasa). */
 export type ThemeStyle = 'classic' | 'paper' | 'midnight' | 'forest' | 'stone' | 'glass' | 'ocean' | 'lavender' | 'sand' | 'rose' | 'graphite' | 'ember' | 'cream';
@@ -22,18 +23,32 @@ export type MiniSheetFx = 'none' | 'rise' | 'fade' | 'zoom' | 'blur' | 'spring' 
 /** Functii care se pornesc sau se opresc din admin; oprit = exact ca inainte. */
 export type UiToggleKey = 'queue' | 'resumePos' | 'sleepTimer' | 'offlineAudio' | 'hideInlinePlayer' | 'todayStreak' | 'todayListen' | 'searchSuggest' | 'seriesProgress' | 'calmEffects' | 'launcherInstant';
 
-/** Cum arata aplicatia pe telefon: `classic`, `launcher` .. `launcher6` (vezi APP_LAYOUTS pentru ce face fiecare). */
-export type AppLayout = 'classic' | 'launcher' | 'launcher2' | 'launcher3' | 'launcher4' | 'launcher5' | 'launcher6';
+/** Cum arata aplicatia pe telefon: `classic`, `launcher` .. `launcher9` (vezi APP_LAYOUTS pentru ce face fiecare). */
+export type AppLayout = 'classic' | 'launcher' | 'launcher2' | 'launcher3' | 'launcher4' | 'launcher5' | 'launcher6' | 'launcher7' | 'launcher8' | 'launcher9';
 
-export const LAUNCHER_LAYOUTS: AppLayout[] = ['launcher', 'launcher2', 'launcher3', 'launcher4', 'launcher5', 'launcher6'];
+export const LAUNCHER_LAYOUTS: AppLayout[] = ['launcher', 'launcher2', 'launcher3', 'launcher4', 'launcher5', 'launcher6', 'launcher7', 'launcher8', 'launcher9'];
 export const isLauncherLayout = (l: AppLayout | undefined): boolean => LAUNCHER_LAYOUTS.includes(l as AppLayout);
+
+/** Aspectul pe desktop (de la 1024 px): `classic` = ca pana acum, `split` = panou fix in stanga + spatiu de lectura. */
+export type DesktopLayout = 'classic' | 'split';
+/** Pictograma limbii din bara de jos: steag colorat, glob cu contur sau codul limbii („DE"). */
+export type LangIcon = 'flag' | 'globe' | 'code';
+/** Butonul Play al playerului mic: alb/negru plin sau transparent (sticla). */
+export type PlayBtn = 'solid' | 'glass';
 
 export interface UiSettings extends Record<UiToggleKey, boolean> {
   appLayout: AppLayout;
+  desktopLayout: DesktopLayout;
+  langIcon: LangIcon;
+  playBtn: PlayBtn;
+  /** Pagina principala in stil Launcher: arata „Vers des Tages" in lista rubricilor. */
+  homeVerseItem: boolean;
+  /** Pagina principala in stil Launcher: arata „Kontakt" in lista rubricilor (ramane mereu in „Mehr"). */
+  homeContact: boolean;
   /** Blogul mare din „Letzte Blogs" (Launcher 03); gol = cel mai nou. */
   featuredBlogId: string;
-  /** Imaginea de fundal a stilurilor Launcher 04-06: 1-29 (din public), 0 = automat. */
-  launcherBg: number;
+  /** Imaginea de fundal a stilurilor Launcher 04-06, separat pentru tema intunecata si cea luminoasa: 1-29 (din public), 0 = automat. */
+  launcherBgs: LauncherBgs;
   themeStyle: ThemeStyle;
   barBehavior: BarBehavior;
   barStyle: BarStyle;
@@ -50,8 +65,13 @@ export interface UiSettings extends Record<UiToggleKey, boolean> {
 export const UI_SETTINGS_KEY = 'ui_settings';
 export const UI_DEFAULTS: UiSettings = {
   appLayout: 'classic',
+  desktopLayout: 'classic',
+  langIcon: 'flag',
+  playBtn: 'solid',
+  homeVerseItem: true,
+  homeContact: false,
   featuredBlogId: '',
-  launcherBg: 0,
+  launcherBgs: LAUNCHER_BG_DEFAULTS,
   themeStyle: 'classic',
   barBehavior: 'always',
   barStyle: 'pill',
@@ -93,19 +113,54 @@ export const APP_LAYOUTS: { id: AppLayout; title: string; text: string }[] = [
   },
   {
     id: 'launcher4',
-    title: 'Launcher 04 (imagine pe tot ecranul, „Wednesday"), doar pe telefon',
-    text: 'Primul ecran e o imagine mare de pădure în ceață (alta pe tema luminoasă), cu data, referința mare și versetul scris elegant pe ea, iar jos butonul „Scroll down · Discover more". Derulezi în jos și rubricile curg lin, una după alta. Bara de jos rămâne; bara de sus apare doar pe celelalte pagini sau la „Mehr".',
+    title: 'Launcher 04 (imagine pe tot ecranul), doar pe telefon',
+    text: 'Primul ecran e o imagine mare (alta pe tema luminoasă, alegi tu care), cu „Vers des Tages”, referința mare și versetul scris elegant pe ea, iar jos „Mehr entdecken”. Derulezi în jos: imaginea se topește lin ca ceața, titlul se micșorează și se rotește pe marginea dreaptă, iar rubricile curg una după alta.',
   },
   {
     id: 'launcher5',
-    title: 'Launcher 05 (text vertical, „It\u2019s Friday"), doar pe telefon',
-    text: 'Imagine întunecată pe tot ecranul, cu referința scrisă mare, pe verticală, în dreapta, iar în stânga versetul scurt și lista rubricilor pe sticlă mată. Nu se derulează dacă totul încape. Pe tema luminoasă folosește o imagine deschisă.',
+    title: 'Launcher 05 (text vertical), doar pe telefon',
+    text: 'Imagine pe tot ecranul (alegi tu imaginea, separat pentru tema întunecată și cea luminoasă), cu referința scrisă mare, pe verticală, în dreapta, iar în stânga „Vers des Tages”, versetul scris elegant și lista rubricilor. Nu se derulează dacă totul încape.',
   },
   {
     id: 'launcher6',
-    title: 'Launcher 06 (fundal pastel, „ceas" mare), doar pe telefon',
-    text: 'Fundal pastel din ceață, cu capitolul și versetul („3:16") mare, subțire, ca un ceas de launcher, versetul dedesubt și rubricile pe o singură coloană, cu pictograme subțiri. Nu se derulează dacă totul încape.',
+    title: 'Launcher 06 (imagine + „ceas” mare), doar pe telefon',
+    text: 'Imagine la alegere, cu „Vers des Tages”, capitolul și versetul („1,2”) mare, subțire, luminos, cartonaș de sticlă pentru verset și rubricile pe o singură coloană. Imaginea se mișcă foarte lent. Nu se derulează dacă totul încape.',
   },
+  {
+    id: 'launcher7',
+    title: 'Launcher 07 (Swiss Editorial: tipografie de revistă), doar pe telefon',
+    text: 'Fără imagine: fundal mat (cărbune pe tema întunecată, hârtie crem pe cea luminoasă), linii foarte subțiri, rubrici în text foarte mare, cu numărul de articole la exponent (Blogs ¹²). La atingere apare o previzualizare a celui mai nou articol din rubrică.',
+  },
+  {
+    id: 'launcher8',
+    title: 'Launcher 08 (Cronologie verticală), doar pe telefon',
+    text: 'O linie verticală subțire, pe stânga, cu puncte: Vers des Tages, Tägliche Andacht, Neuestes Zeugnis, Letzter Blog. Dă senzația unui jurnal spiritual zilnic; dedesubt vin celelalte rubrici.',
+  },
+  {
+    id: 'launcher9',
+    title: 'Launcher 09 (Schiță în creion, pagină de matematică), doar pe telefon',
+    text: 'Negru și alb (pe tema întunecată / luminoasă), cu nuanțe de gri, ca o pagină de matematică scrisă de mână în creion: pătrățele, scris de mână, linii tremurate. Versetul zilei și rubricile arată ca într-un caiet de schițe.',
+  },
+];
+
+export const DESKTOP_LAYOUTS: { id: DesktopLayout; title: string; text: string }[] = [
+  { id: 'classic', title: 'Clasic (ca până acum)', text: 'Desktopul rămâne exact cum este acum: bara de sus și pagina principală cu secțiuni.' },
+  {
+    id: 'split',
+    title: 'Desktop 02 (Split-Screen Editorial)',
+    text: 'De la 1024 px lățime, ecranul se împarte în două: în stânga un panou fix (versetul zilei, rubricile, cu linie aurie la rubrica activă), care nu se reîncarcă la schimbarea paginii; în dreapta spațiul de lectură. Pe prima pagină, dreapta arată „Letzte Blogs” și „Aktuelle Zeugnisse” ca listă editorială. În articole apare „Fokus-Modus”, care strânge panoul la o bară de 80 px. Pe telefon nu se schimbă nimic.',
+  },
+];
+
+export const LANG_ICONS: { id: LangIcon; title: string; text: string }[] = [
+  { id: 'flag', title: 'Steag colorat (ca până acum)', text: 'Steagul limbii alese, în bara de jos.' },
+  { id: 'globe', title: 'Glob pământesc (monocrom)', text: 'Pictogramă cu contur, în stilul celorlalte pictograme din bară, fără culori stridente.' },
+  { id: 'code', title: 'Codul limbii („DE”)', text: 'Doar textul DE / EN / RO / RU, în stilul celorlalte pictograme.' },
+];
+
+export const PLAY_BTNS: { id: PlayBtn; title: string; text: string }[] = [
+  { id: 'solid', title: 'Plin (ca până acum)', text: 'Buton Play alb pe tema întunecată, negru pe cea luminoasă.' },
+  { id: 'glass', title: 'Adaptat (sticlă transparentă)', text: 'Buton semi-transparent, cu contur subțire, ca fundalul playerului: nu mai atrage toată atenția.' },
 ];
 
 export const THEME_STYLES: { id: ThemeStyle; title: string; text: string; bg: { dark: string; light: string } }[] = [
@@ -245,12 +300,30 @@ export const LANG_FX: { id: LangFx; title: string; text: string }[] = [
 const LS_KEY = 'radikalUiSettings';
 const ONE_OF = <T extends string>(v: unknown, list: readonly T[], fallback: T): T => (list.includes(v as T) ? (v as T) : fallback);
 
+const BG_OK = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= LAUNCHER_BG_COUNT;
+
+/** Alegerile din admin; vechea alegere unica (`launcherBg`) ramane valabila pentru tot ce nu e ales separat. */
+function normalizeBgs(v: unknown, legacy: unknown): LauncherBgs {
+  const src = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const out = { ...LAUNCHER_BG_DEFAULTS };
+  for (const k of LAUNCHER_BG_KEYS) {
+    const mine = src[k];
+    out[k] = BG_OK(mine) ? mine : BG_OK(legacy) ? legacy : 0;
+  }
+  return out;
+}
+
 function normalize(v: Partial<UiSettings> | null | undefined): UiSettings {
   const o = v ?? {};
   return {
     appLayout: ONE_OF(o.appLayout, ['classic', ...LAUNCHER_LAYOUTS] as const, UI_DEFAULTS.appLayout),
+    desktopLayout: ONE_OF(o.desktopLayout, ['classic', 'split'] as const, UI_DEFAULTS.desktopLayout),
+    langIcon: ONE_OF(o.langIcon, ['flag', 'globe', 'code'] as const, UI_DEFAULTS.langIcon),
+    playBtn: ONE_OF(o.playBtn, ['solid', 'glass'] as const, UI_DEFAULTS.playBtn),
+    homeVerseItem: typeof o.homeVerseItem === 'boolean' ? o.homeVerseItem : UI_DEFAULTS.homeVerseItem,
+    homeContact: typeof o.homeContact === 'boolean' ? o.homeContact : UI_DEFAULTS.homeContact,
     featuredBlogId: typeof o.featuredBlogId === 'string' ? o.featuredBlogId : '',
-    launcherBg: Number.isInteger(o.launcherBg) && (o.launcherBg as number) >= 0 && (o.launcherBg as number) <= 29 ? (o.launcherBg as number) : 0,
+    launcherBgs: normalizeBgs(o.launcherBgs, (o as { launcherBg?: unknown }).launcherBg),
     themeStyle: ONE_OF(o.themeStyle, THEME_STYLES.map((x) => x.id), UI_DEFAULTS.themeStyle),
     barBehavior: ONE_OF(o.barBehavior, BAR_BEHAVIORS.map((x) => x.id), UI_DEFAULTS.barBehavior),
     miniSheetFx: ONE_OF(o.miniSheetFx, MINI_SHEET_FX.map((x) => x.id), UI_DEFAULTS.miniSheetFx),

@@ -25,6 +25,7 @@ import { useFeatureFlags } from '@/lib/featureFlags';
 import { useUiSettings, isLauncherLayout } from '@/lib/uiSettings';
 import { useMobileLayout } from '@/hooks/useMobileLayout';
 import LauncherHome from '@/components/launcher/LauncherHome';
+import DesktopSplitHome from '@/components/DesktopSplitHome';
 import { useHeroDailyVerse } from '@/hooks/useHeroDailyVerse';
 
 // Dynamic import for WelcomeModal (includes GSAP, loaded only when needed)
@@ -532,9 +533,14 @@ export default function HomePage() {
         instant={uiSettings.launcherInstant}
         variant={uiLayout === 'classic' ? 'launcher' : uiLayout}
         featuredId={uiSettings.featuredBlogId}
-        bg={uiSettings.launcherBg}
+        bgs={uiSettings.launcherBgs}
       />
     );
+  }
+
+  // Desktop 02 (admin): panoul din stanga e in layout; dreapta arata ultimele bloguri si marturii.
+  if (uiSettings.desktopLayout === 'split' && !isMobileLayout) {
+    return <DesktopSplitHome />;
   }
 
   return (
