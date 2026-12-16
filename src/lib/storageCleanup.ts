@@ -3,11 +3,12 @@
 
 import { getSupabaseClient } from '@/lib/supabase';
 
-export type OwnerKind = 'blog' | 'marturie' | 'andacht' | 'copii' | 'verset' | 'news' | 'reel';
+export type OwnerKind = 'blog' | 'marturie' | 'rubrica' | 'andacht' | 'copii' | 'verset' | 'news' | 'reel';
 
 const OWNER_FOLDER: Record<OwnerKind, string> = {
   blog: 'bloguri',
   marturie: 'marturii',
+  rubrica: 'rubrici-marturii',
   andacht: 'andacht',
   copii: 'copii',
   verset: 'verset-zilnic',
@@ -57,6 +58,7 @@ export function parsePublicUrl(url: string): { bucket: string; path: string } | 
 const REFERENCES: { table: string; columns: string[]; contentColumn?: boolean }[] = [
   { table: 'blog_posts', columns: ['image_url'], contentColumn: true },
   { table: 'testimonies', columns: ['image_url'], contentColumn: true },
+  { table: 'testimony_sections', columns: ['image_url'] },
   { table: 'content_items', columns: ['image_url'], contentColumn: true },
   { table: 'daily_verses', columns: ['background_image_url', 'audio_url'] },
   { table: 'news_items', columns: ['image_url'] },

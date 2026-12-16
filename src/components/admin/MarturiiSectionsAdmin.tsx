@@ -8,9 +8,11 @@
 // lași goale, iar atunci se afișează numele românesc.
 // =====================================================================
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase';
+import { cleanupReplaced, storageFolder } from '@/lib/storageCleanup';
 import SectionTree from './SectionTree';
+import MediaUpload from './MediaUpload';
 
 const LANGS = [
   { code: 'ro', name: 'Română', required: true },
@@ -28,6 +30,7 @@ interface Section {
   published: boolean;
   /** Rubrica in care sta aceasta rubrica. Gol = rubrica principala. */
   parent_id: string | null;
+  image_url: string;
   names: Record<LangCode, string>;
   descriptions: Record<LangCode, string>;
 }
@@ -60,6 +63,8 @@ export default function MarturiiSectionsAdmin({ onChanged }: { onChanged?: () =>
   const [sortOrder, setSortOrder] = useState(0);
   const [published, setPublished] = useState(true);
   const [parentId, setParentId] = useState<string>('');
+  const [imageUrl, setImageUrl] = useState('');
+  const originalImage = useRef('');
   const [openLang, setOpenLang] = useState<LangCode>('ro');
 
   const say = useCallback((kind: 'ok' | 'err', text: string) => {
@@ -87,6 +92,7 @@ export default function MarturiiSectionsAdmin({ onChanged }: { onChanged?: () =>
           id: r.id as string,
           slug: r.slug as string,
           sort_order: (r.sort_order as number) ?? 0,
+          image_url: (r.image_url as string) || '',
           published: Boolean(r.published),
           parent_id: (r.parent_id as string) ?? null,
           names: {
@@ -118,6 +124,8 @@ export default function MarturiiSectionsAdmin({ onChanged }: { onChanged?: () =>
     setDescriptions(emptyLangs());
     setSortOrder(0);
     setPublished(true);
+    setImageUrl('');
+    originalImage.current = '';
     setParentId('');
     setOpenLang('ro');
   }, []);
@@ -138,6 +146,7 @@ export default function MarturiiSectionsAdmin({ onChanged }: { onChanged?: () =>
           sort_order: sortOrder,
           published,
           parent_id: parentId || null,
+          image_url: imageUrl.trim() || null,
           updated_at: new Date().toISOString(),
         };
         LANGS.forEach(({ code }) => {
@@ -151,14 +160,28 @@ export default function MarturiiSectionsAdmin({ onChanged }: { onChanged?: () =>
             : sb.from('testimony_sections').insert(body);
 
         let { error } = await run(payload);
+        let body = payload;
+        let warning = '';
+        const missingColumn = (e: { code?: string } | null) => Boolean(e && (e.code === '42703' || e.code === 'PGRST204'));
+
+        // Daca STEP_161226_RUBRICI_IMAGINI.sql nu a fost inca rulat, coloana pentru imagine lipseste.
+        // Salvam fara ea, ca sa nu pierzi munca.
+        if (missingColumn(error)) {
+          const { image_url: _img, ...fara } = body;
+          body = fara;
+          ({ error } = await run(body));
+          if (!error && imageUrl.trim()) {
+            warning = 'Rubrica a fost salvată, dar fără imagine. Rulează STEP_161226_RUBRICI_IMAGINI.sql în Supabase ca să poți pune imagini rubricilor.';
+          }
+        }
 
         // Daca STEP_2708015_SUBRUBRICI.sql nu a fost inca rulat, coloana lipseste.
         // Salvam fara ea, ca sa nu pierzi munca; rubrica ajunge principala.
-        if (error && (error.code === '42703' || error.code === 'PGRST204')) {
-          const { parent_id: _omit, ...fara } = payload;
+        if (missingColumn(error)) {
+          const { parent_id: _omit, ...fara } = body;
           ({ error } = await run(fara));
           if (!error && parentId) {
-            say('err', 'Rubrica a fost salvată, dar ca rubrică principală. Rulează STEP_2708015_SUBRUBRICI.sql în Supabase ca să poți pune rubrici în rubrici.');
+            warning = 'Rubrica a fost salvată, dar ca rubrică principală. Rulează STEP_2708015_SUBRUBRICI.sql în Supabase ca să poți pune rubrici în rubrici.';
           }
         }
 
@@ -172,7 +195,9 @@ export default function MarturiiSectionsAdmin({ onChanged }: { onChanged?: () =>
           return;
         }
 
-        say('ok', editingId ? 'Rubrică actualizată.' : 'Rubrică creată.');
+        if (warning) say('err', warning);
+        else say('ok', editingId ? 'Rubrică actualizată.' : 'Rubrică creată.');
+        if (editingId && !warning) void cleanupReplaced(originalImage.current || null, imageUrl.trim() || null);
         resetForm();
         await load();
         onChanged?.();
@@ -180,7 +205,7 @@ export default function MarturiiSectionsAdmin({ onChanged }: { onChanged?: () =>
         setSaving(false);
       }
     },
-    [names, descriptions, sortOrder, published, parentId, editingId, load, resetForm, say, onChanged],
+    [names, descriptions, sortOrder, published, parentId, imageUrl, editingId, load, resetForm, say, onChanged],
   );
 
   const startEdit = useCallback((s: Section) => {
@@ -190,6 +215,8 @@ export default function MarturiiSectionsAdmin({ onChanged }: { onChanged?: () =>
     setSortOrder(s.sort_order);
     setPublished(s.published);
     setParentId(s.parent_id ?? '');
+    setImageUrl(s.image_url);
+    originalImage.current = s.image_url;
     setOpenLang('ro');
   }, []);
 
@@ -209,6 +236,7 @@ export default function MarturiiSectionsAdmin({ onChanged }: { onChanged?: () =>
         return;
       }
       say('ok', 'Rubrică ștearsă.');
+      void cleanupReplaced(s.image_url || null, null);
       if (editingId === s.id) resetForm();
       await load();
       onChanged?.();
@@ -342,6 +370,19 @@ export default function MarturiiSectionsAdmin({ onChanged }: { onChanged?: () =>
             rows={2}
             className={`${inputClass} resize-none`}
           />
+        </div>
+
+        <div>
+          <MediaUpload
+            label="Imagine mică pentru rubrică (opțional)"
+            kind="image"
+            value={imageUrl}
+            onChange={setImageUrl}
+            folder={storageFolder('rubrica', names.ro)}
+          />
+          <p className="mt-1 text-[11px] text-black/45 dark:text-white/45">
+            Apare mică, în stânga numelui rubricii, în lista Zeugnisse (ca imaginea unui blog). Fără imagine, apare o pictogramă.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-4">
