@@ -14,6 +14,7 @@ import { useUiSettings, type MiniSheetStyle } from '@/lib/uiSettings';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 import { backCloseLeavingByLink } from '@/hooks/useBackClose';
+import { useTestimonyRubrics } from '@/hooks/useTestimonyRubrics';
 import { useTrackTitles, useCategories, categoryOf } from '@/hooks/useTrackTitles';
 import { useSeriesTitle } from '@/lib/blogSeries';
 import AnimatedPlayIcon from '@/components/AnimatedPlayIcon';
@@ -27,6 +28,8 @@ const T = {
 } as const;
 
 type Variant = Exclude<MiniSheetStyle, 'classic'>;
+
+const TESTIMONIES: Record<string, string> = { de: 'Zeugnisse', en: 'Testimonies', ro: 'Mărturii', ru: 'Свидетельства' };
 
 /** Culorile ferestrei: totul monocrom, adaptat temei (hartie = ton cald fix; cover si smoke = mereu inchise). */
 function darkPal(panel: string) {
@@ -234,6 +237,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const lang = (['de', 'en', 'ro', 'ru'].includes(language) ? language : 'de') as keyof typeof T;
   const t = T[lang];
   const cats = useCategories();
+  const rubrics = useTestimonyRubrics(lang);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [offline, setOffline] = useState<'idle' | 'busy' | 'saved'>('idle');
   useBodyScrollLock(true);
@@ -597,6 +601,27 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
               `series-${g.series.id}`,
             ),
           )}
+
+          {rubrics.length > 0 &&
+            section(
+              TESTIMONIES[lang],
+              rubrics.map((r) => (
+                <li key={r.id}>
+                  <Link
+                    href={`/marturii/${r.slug}`}
+                    replace
+                    onClick={() => { backCloseLeavingByLink(); onClose(); }}
+                    className={`flex items-center gap-3 rounded-2xl border p-2 ${pal.idleRow}`}
+                    style={{ minHeight: 0 }}
+                  >
+                    <Cover src={r.imageUrl} size={46} radius={10} />
+                    <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${pal.ink}`}>{r.name || '\u00a0'}</span>
+                    <span className={`shrink-0 pr-1 text-lg ${pal.soft}`} aria-hidden="true">›</span>
+                  </Link>
+                </li>
+              )),
+              'testimonies',
+            )}
 
           <button
             type="button"
