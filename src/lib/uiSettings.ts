@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { getSupabaseClient } from '@/lib/supabase';
 
 /** Stilul de culoare al intregii aplicatii (fiecare are varianta intunecata si cea luminoasa). */
-export type ThemeStyle = 'classic' | 'paper' | 'midnight' | 'forest' | 'stone' | 'glass' | 'ocean' | 'lavender' | 'sand' | 'rose' | 'graphite' | 'ember';
+export type ThemeStyle = 'classic' | 'paper' | 'midnight' | 'forest' | 'stone' | 'glass' | 'ocean' | 'lavender' | 'sand' | 'rose' | 'graphite' | 'ember' | 'cream';
 
 export type BarBehavior = 'always' | 'slide' | 'idle' | 'shrink' | 'fade' | 'articles';
 export type BarStyle = 'pill' | 'pillglass' | 'edge' | 'edgeglass' | 'glass' | 'floatbar' | 'invert' | 'minimal' | 'dock' | 'dockglass' | 'bubble' | 'outline' | 'night' | 'paper' | 'island' | 'ribbon';
@@ -22,10 +22,10 @@ export type MiniSheetFx = 'none' | 'rise' | 'fade' | 'zoom' | 'blur' | 'spring' 
 /** Functii care se pornesc sau se opresc din admin; oprit = exact ca inainte. */
 export type UiToggleKey = 'queue' | 'resumePos' | 'sleepTimer' | 'offlineAudio' | 'hideInlinePlayer' | 'todayStreak' | 'todayListen' | 'searchSuggest' | 'seriesProgress' | 'calmEffects' | 'launcherInstant';
 
-/** Cum arata aplicatia pe telefon: `launcher` schimba doar pagina principala, Blogs si Zeugnisse; `launcher2` are versetul mai compact. */
-export type AppLayout = 'classic' | 'launcher' | 'launcher2';
+/** Cum arata aplicatia pe telefon: `launcher` (versetul mare), `launcher2` (versetul compact), `launcher3` (compact, pe panou gri, cu ultimele bloguri dedesubt). */
+export type AppLayout = 'classic' | 'launcher' | 'launcher2' | 'launcher3';
 
-export const isLauncherLayout = (l: AppLayout | undefined): boolean => l === 'launcher' || l === 'launcher2';
+export const isLauncherLayout = (l: AppLayout | undefined): boolean => l === 'launcher' || l === 'launcher2' || l === 'launcher3';
 
 export interface UiSettings extends Record<UiToggleKey, boolean> {
   appLayout: AppLayout;
@@ -68,16 +68,21 @@ export const UI_DEFAULTS: UiSettings = {
 };
 
 export const APP_LAYOUTS: { id: AppLayout; title: string; text: string }[] = [
-  { id: 'classic', title: 'Clasic (ca până acum)', text: 'Aplicația arată ca până acum, pe telefon și pe desktop.' },
+  { id: 'classic', title: 'Clasic (ca până acum)', text: 'Aplicația arată ca până acum, pe telefon și pe desktop: pagina principală cu secțiuni, bara de sus peste tot, Blogs și Zeugnisse ca până acum.' },
   {
     id: 'launcher',
-    title: 'Launcher (stil Niagara), doar pe telefon',
-    text: 'Pagina principală: fără bara de sus, cu versetul zilei (sau Apocalipsa 3:16) și lista rubricilor, ca pe ecranul unui launcher. Blogs și Zeugnisse: listă curată, cu alfabetul „val” în dreapta, pe care glisezi ca să sari la litera dorită. Celelalte pagini și bara de jos rămân la fel. Pe desktop nu se schimbă nimic. Ca să revii, alegi din nou „Clasic”.',
+    title: 'Launcher 01 (stil Niagara), doar pe telefon',
+    text: 'Pagina principală fără bara de sus: versetul zilei mare, sus, și lista rubricilor dedesubt (se derulează dacă nu încape). Blogs și Zeugnisse: listă curată, cu alfabetul „val” în dreapta, ca să sari la litera dorită. Celelalte pagini și bara de jos rămân la fel.',
   },
   {
     id: 'launcher2',
     title: 'Launcher 02 (versetul compact), doar pe telefon',
-    text: 'La fel ca Launcher, dar versetul de sus e mai mic și mai scund, ca să se vadă toate rubricile chiar și cu playerul mic și bara de jos deschise. Un verset foarte lung se prescurtează și se desface la atingere.',
+    text: 'Ca Launcher 01, dar versetul e mai mic și mai scund, ca toate rubricile (inclusiv „Mehr”) să se vadă chiar și cu playerul mic și bara de jos deschise. Pagina principală nu se derulează dacă totul încape; un verset foarte lung se prescurtează și se desface la atingere.',
+  },
+  {
+    id: 'launcher3',
+    title: 'Launcher 03 (panou gri + ultimele bloguri), doar pe telefon',
+    text: 'Ca Launcher 02 (verset compact), dar versetul și rubricile stau pe un panou rotunjit cu gradient gri, vizibil și pe tema luminoasă, și pagina principală se derulează: dedesubt apar ultimele bloguri (primul mare, restul pe rânduri), care se arată lin pe măsură ce derulezi.',
   },
 ];
 
@@ -94,6 +99,7 @@ export const THEME_STYLES: { id: ThemeStyle; title: string; text: string; bg: { 
   { id: 'rose', title: 'Trandafir', text: 'Prună foarte închis cu text roz-pal; pe lumină, alb-roz cu text vișiniu închis.', bg: { dark: '#1b0e14', light: '#fcf0f4' } },
   { id: 'graphite', title: 'Grafit', text: 'Gri rece, modern: grafit cu text clar; pe lumină, gri-argintiu cu text antracit.', bg: { dark: '#121417', light: '#eceff3' } },
   { id: 'ember', title: 'Jar', text: 'Brun-negru cald cu text de chihlimbar deschis; pe lumină, crem-auriu cu text brun adânc.', bg: { dark: '#180e08', light: '#fdf4e2' } },
+  { id: 'cream', title: 'Crem', text: 'Crem închis, cald, cu text crem deschis; pe lumină, crem deschis cu text maro-cenușiu închis. Fără negru și alb pur.', bg: { dark: '#2b2823', light: '#f7f0e0' } },
 ];
 
 /** Culoarea barei de stare a telefonului pentru un stil și o temă. */
@@ -220,7 +226,7 @@ const ONE_OF = <T extends string>(v: unknown, list: readonly T[], fallback: T): 
 function normalize(v: Partial<UiSettings> | null | undefined): UiSettings {
   const o = v ?? {};
   return {
-    appLayout: ONE_OF(o.appLayout, ['classic', 'launcher', 'launcher2'] as const, UI_DEFAULTS.appLayout),
+    appLayout: ONE_OF(o.appLayout, ['classic', 'launcher', 'launcher2', 'launcher3'] as const, UI_DEFAULTS.appLayout),
     themeStyle: ONE_OF(o.themeStyle, THEME_STYLES.map((x) => x.id), UI_DEFAULTS.themeStyle),
     barBehavior: ONE_OF(o.barBehavior, BAR_BEHAVIORS.map((x) => x.id), UI_DEFAULTS.barBehavior),
     miniSheetFx: ONE_OF(o.miniSheetFx, MINI_SHEET_FX.map((x) => x.id), UI_DEFAULTS.miniSheetFx),

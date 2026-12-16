@@ -96,4 +96,17 @@ test('launcher 02: versetul compact lasa toate rubricile la vedere', async ({ pa
   // Cu playerul mic si bara de jos deschise raman ~540 px liberi: ultimul rand trebuie sa incapa.
   const last = await page.locator('#launcher-home li').last().boundingBox();
   expect(last!.y + last!.height).toBeLessThan(560);
+  // Daca totul incape, pagina principala nu se derulează.
+  const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  expect(overflow).toBeLessThanOrEqual(2);
+});
+
+test('launcher 03: panou gri si ultimele bloguri sub rubrici', async ({ page }) => {
+  await setup(page, 'launcher3');
+  await page.goto('/');
+  await expect(page.locator('#launcher-home')).toBeVisible();
+  const latest = page.getByTestId('launcher-latest');
+  await latest.scrollIntoViewIfNeeded();
+  await expect(latest.getByText('Ana', { exact: true })).toBeVisible();
+  await expect(latest.getByRole('link', { name: /Toate blogurile/ })).toBeVisible();
 });

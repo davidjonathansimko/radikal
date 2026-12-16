@@ -2,14 +2,18 @@
 
 // Pagina principala in stil „launcher" (doar pe telefon, ales din admin): versetul sus, rubricile dedesubt.
 // Fara bara de sus; bara de jos ramane. Ultimul rand („Mai mult") deschide meniul complet (juridic, notificari, cont).
-// `compact` = Launcher 02: versetul mai mic si mai scund, ca rubricile sa ramana la vedere cu playerul mic deschis.
+//   launcher  = versetul mare
+//   launcher2 = versetul compact: rubricile raman la vedere cu playerul mic deschis; fara derulare daca incap
+//   launcher3 = ca launcher2, dar pe un panou cu gradient gri, iar dedesubt ultimele bloguri
 
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useNewsMenu } from '@/hooks/useNewsMenu';
 import { buildMenuItems } from '@/lib/menuItems';
+import type { AppLayout } from '@/lib/uiSettings';
 import LauncherIcon from '@/components/launcher/LauncherIcon';
+import LauncherLatest from '@/components/launcher/LauncherLatest';
 
 const MORE: Record<string, string> = { de: 'Mehr', en: 'More', ro: 'Mai mult', ru: 'Ещё' };
 const NEW_LABEL: Record<string, string> = { de: 'Neu', en: 'New', ro: 'Nou', ru: 'Новое' };
@@ -21,36 +25,34 @@ interface Props {
   enabledPages: Set<string>;
   /** Fara animatie: tot ecranul apare dintr-o data. */
   instant: boolean;
-  compact?: boolean;
+  variant: Exclude<AppLayout, 'classic'>;
 }
 
-export default function LauncherHome({ verse, reference, enabledPages, instant, compact = false }: Props) {
+export default function LauncherHome({ verse, reference, enabledPages, instant, variant }: Props) {
   const { language } = useLanguage();
   const lang = ['de', 'en', 'ro', 'ru'].includes(language) ? language : 'de';
   const news = useNewsMenu();
   const items = buildMenuItems(lang, enabledPages, news.visible);
   const [expanded, setExpanded] = useState(false);
 
+  const compact = variant !== 'launcher';
+  const panel = variant === 'launcher3';
+
   const n = verse.length;
   const size = compact
     ? n > 170 ? 'text-[0.88rem]' : n > 105 ? 'text-[0.97rem]' : 'text-[1.1rem]'
     : n > 170 ? 'text-[1.1rem]' : n > 100 ? 'text-[1.28rem]' : 'text-[1.6rem]';
-  // Un verset foarte lung se prescurteaza (doar la Launcher 02) si se desface la atingere.
+  // Un verset foarte lung se prescurteaza (Launcher 02 si 03) si se desface la atingere.
   const clamped = compact && n > 200 && !expanded;
 
   const rise = (i: number) => (instant ? undefined : { animationDelay: `${0.32 + i * 0.05}s` });
   const riseClass = instant ? '' : 'launcher-rise';
   const row = compact ? 'min-h-[44px] gap-4 py-1.5' : 'min-h-[54px] gap-5 py-2.5';
   const label = compact ? 'text-[1.08rem]' : 'text-[1.2rem]';
+  const icon = compact ? 'h-6 w-6' : 'h-[26px] w-[26px]';
 
-  return (
-    <main
-      id="launcher-home"
-      className="relative -mt-12 mx-auto flex min-h-screen w-full max-w-md flex-col px-7"
-      style={{ paddingTop: compact ? 'max(env(safe-area-inset-top, 0px), 14px)' : 'max(env(safe-area-inset-top, 0px), 24px)', paddingBottom: '12px' }}
-    >
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-gradient-to-b from-black/[0.05] to-transparent dark:from-white/[0.07]" />
-
+  const content = (
+    <>
       <section className={`${riseClass} text-center ${compact ? 'pb-4 pt-8' : 'pb-7 pt-10'}`} aria-label={reference}>
         <p
           className={`font-cinzel ${size} font-medium tracking-wide text-black dark:text-white ${compact ? 'leading-[1.5]' : 'leading-[1.55]'}`}
@@ -80,7 +82,7 @@ export default function LauncherHome({ verse, reference, enabledPages, instant, 
           {items.map((item, i) => (
             <li key={item.href} className={riseClass} style={rise(i)}>
               <Link href={item.href} className={`flex items-center rounded-2xl text-black transition-colors active:bg-black/[0.06] dark:text-white dark:active:bg-white/10 ${row}`}>
-                <LauncherIcon id={item.href} className={compact ? 'h-6 w-6' : 'h-[26px] w-[26px]'} />
+                <LauncherIcon id={item.href} className={icon} />
                 <span className={`${label} font-light tracking-wide`}>{item.label}</span>
                 {item.important && (
                   <span className="text-base font-semibold text-red-500" aria-label={NEW_LABEL[lang]}>
@@ -96,12 +98,39 @@ export default function LauncherHome({ verse, reference, enabledPages, instant, 
               onClick={() => window.dispatchEvent(new Event('radikal-open-menu'))}
               className={`flex w-full items-center rounded-2xl text-left text-black/70 transition-colors active:bg-black/[0.06] dark:text-white/70 dark:active:bg-white/10 ${row}`}
             >
-              <LauncherIcon id="more" className={compact ? 'h-6 w-6' : 'h-[26px] w-[26px]'} />
+              <LauncherIcon id="more" className={icon} />
               <span className={`${label} font-light tracking-wide`}>{MORE[lang]}</span>
             </button>
           </li>
         </ul>
       </nav>
+    </>
+  );
+
+  return (
+    <main
+      id="launcher-home"
+      className={`relative -mt-12 mx-auto flex w-full max-w-md flex-col ${panel ? 'px-3' : 'px-7'}`}
+      style={{
+        paddingTop: compact ? 'max(env(safe-area-inset-top, 0px), 14px)' : 'max(env(safe-area-inset-top, 0px), 24px)',
+        paddingBottom: panel ? 'calc(var(--mini-space, 0px) + 28px)' : '12px',
+      }}
+    >
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-gradient-to-b from-black/[0.05] to-transparent dark:from-white/[0.07]" />
+
+      {panel ? (
+        <>
+          {/* Panou cu gradient gri: se vede si pe tema luminoasa (gri deschis pe alb) si pe cea intunecata (gri pe negru). */}
+          <div className="rounded-[30px] border border-black/10 bg-gradient-to-b from-black/[0.13] via-black/[0.05] to-transparent px-4 pb-3 shadow-[0_22px_50px_-28px_rgba(0,0,0,0.5)] dark:border-white/10 dark:from-white/[0.18] dark:via-white/[0.06] dark:to-white/[0.01]">
+            {content}
+          </div>
+          <div className="px-4">
+            <LauncherLatest lang={lang} instant={instant} />
+          </div>
+        </>
+      ) : (
+        content
+      )}
     </main>
   );
 }

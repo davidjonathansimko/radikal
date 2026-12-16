@@ -3564,3 +3564,60 @@ html[data-theme-style="ember"] img[src*="radikal.logo"] { filter: sepia(0.4) sat
 @media (prefers-reduced-motion: reduce) {
   .launcher-rise { animation: none; }
 }
+
+/* Tema „crem": crem inchis la dark, crem deschis la light (fara negru/alb pur). */
+html[data-theme-style="cream"] {
+  --gray-50: 250 247 240;
+  --neutral-50: 250 247 240;
+  --zinc-50: 250 247 240;
+  --gray-100: 245 240 229;
+  --neutral-100: 245 240 229;
+  --zinc-100: 245 240 229;
+  --gray-200: 233 225 208;
+  --neutral-200: 233 225 208;
+  --zinc-200: 233 225 208;
+  --gray-300: 214 203 181;
+  --neutral-300: 214 203 181;
+  --zinc-300: 214 203 181;
+  --gray-400: 181 168 143;
+  --neutral-400: 181 168 143;
+  --zinc-400: 181 168 143;
+  --gray-500: 143 130 106;
+  --neutral-500: 143 130 106;
+  --zinc-500: 143 130 106;
+  --gray-600: 108 98 79;
+  --neutral-600: 108 98 79;
+  --zinc-600: 108 98 79;
+  --gray-700: 79 72 58;
+  --neutral-700: 79 72 58;
+  --zinc-700: 79 72 58;
+  --gray-800: 53 48 40;
+  --neutral-800: 53 48 40;
+  --zinc-800: 53 48 40;
+  --gray-900: 36 33 28;
+  --neutral-900: 36 33 28;
+  --zinc-900: 36 33 28;
+  --gray-950: 24 22 18;
+  --neutral-950: 24 22 18;
+  --zinc-950: 24 22 18;
+}
+html[data-theme-style="cream"].dark {
+  --c-black: 43 40 35;
+  --c-white: 240 232 216;
+  --c-ink: 46 42 36;
+  color-scheme: dark;
+}
+html[data-theme-style="cream"].light {
+  --c-black: 52 46 38;
+  --c-white: 247 240 224;
+  --c-ink: 40 36 30;
+  color-scheme: light;
+}
+html[data-theme-style="cream"] img[src*="radikal.logo"] { filter: sepia(0.35) saturate(0.9); }
+
+/* Launcher 03: elementele apar lin cand intra in ecran. */
+.launcher-reveal { opacity: 0; transform: translateY(18px); transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1); }
+.launcher-reveal.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .launcher-reveal { opacity: 1; transform: none; transition: none; }
+}

@@ -1,0 +1,142 @@
+'use client';
+
+// Launcher 03: sub rubrici, o lista scurta si eleganta cu ultimele bloguri (primul mare, restul pe randuri).
+// Fiecare element apare lin cand ajunge in ecran.
+
+import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import { useRowTitles } from '@/hooks/useRowTitles';
+import { getSupabaseClient } from '@/lib/supabase';
+import { ReadTick } from '@/components/ReadMark';
+
+interface Row {
+  id: string;
+  slug: string;
+  title: string;
+  image_url?: string | null;
+  created_at: string;
+  [key: string]: unknown;
+}
+
+const COUNT = 5;
+const COLUMNS = 'id, slug, title, title_de, title_en, title_ro, title_ru, image_url, created_at';
+const FALLBACK = 'id, slug, title, image_url, created_at';
+const LOCALES: Record<string, string> = { de: 'de-DE', en: 'en-GB', ro: 'ro-RO', ru: 'ru-RU' };
+const TEXT: Record<string, { latest: string; all: string }> = {
+  de: { latest: 'Letzte Blogs', all: 'Alle Blogs' },
+  en: { latest: 'Latest blogs', all: 'All blogs' },
+  ro: { latest: 'Ultimele bloguri', all: 'Toate blogurile' },
+  ru: { latest: 'Последние блоги', all: 'Все блоги' },
+};
+
+/** Apare lin cand intra in ecran (sau imediat, fara animatie). */
+function Reveal({ instant, delay = 0, className = '', children }: { instant: boolean; delay?: number; className?: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(instant);
+  useEffect(() => {
+    if (instant) {
+      setShown(true);
+      return;
+    }
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setShown(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setShown(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.15 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [instant]);
+  return (
+    <div ref={ref} className={`launcher-reveal ${shown ? 'in' : ''} ${className}`} style={{ transitionDelay: shown ? `${delay}ms` : undefined }}>
+      {children}
+    </div>
+  );
+}
+
+export default function LauncherLatest({ lang, instant }: { lang: string; instant: boolean }) {
+  const t = TEXT[lang] ?? TEXT.de;
+  const [rows, setRows] = useState<Row[]>([]);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const sb = getSupabaseClient();
+      const run = (cols: string) => sb.from('blog_posts').select(cols).eq('published', true).order('created_at', { ascending: false }).limit(COUNT);
+      let res = await run(COLUMNS);
+      if (res.error) res = await run(FALLBACK);
+      if (alive && !res.error) setRows((res.data ?? []) as unknown as Row[]);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const titleOf = useRowTitles(rows, lang);
+  if (rows.length === 0) return null;
+
+  const [first, ...rest] = rows;
+  const date = (r: Row) => new Date(r.created_at).toLocaleDateString(LOCALES[lang] ?? 'de-DE', { day: 'numeric', month: 'short', year: 'numeric' });
+  const title = (r: Row) => titleOf(r);
+
+  return (
+    <section className="mt-9" aria-label={t.latest} data-testid="launcher-latest">
+      <Reveal instant={instant}>
+        <h2 className="mb-4 flex items-center gap-3 font-cinzel text-[0.72rem] font-semibold uppercase tracking-[0.24em] text-black/60 dark:text-white/60">
+          <span>{t.latest}</span>
+          <span className="h-px flex-1 bg-black/15 dark:bg-white/15" aria-hidden="true" />
+        </h2>
+      </Reveal>
+
+      <Reveal instant={instant}>
+        <Link href={`/blogs/${first.slug}`} className="group relative block h-48 overflow-hidden rounded-3xl bg-gradient-to-br from-black/20 to-black/5 dark:from-white/20 dark:to-white/5">
+          {first.image_url && <Image src={first.image_url} alt="" fill sizes="(max-width: 448px) 90vw, 400px" className="object-cover transition-transform duration-500 group-active:scale-105" />}
+          <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/10" aria-hidden="true" />
+          <span className="force-white-text absolute inset-x-4 bottom-4">
+            <span className="block text-[0.7rem] tracking-[0.18em] text-white/70">{date(first)}</span>
+            {title(first) ? (
+              <span className="mt-1 line-clamp-2 block font-cinzel text-[1.15rem] font-semibold leading-snug text-white">{title(first)}</span>
+            ) : (
+              <span className="mt-2 block h-4 w-3/4 animate-pulse rounded bg-white/25" />
+            )}
+          </span>
+        </Link>
+      </Reveal>
+
+      <ul className="mt-3 space-y-2">
+        {rest.map((r, i) => (
+          <li key={r.id}>
+            <Reveal instant={instant} delay={i * 60}>
+              <Link href={`/blogs/${r.slug}`} className="flex items-center gap-3 rounded-2xl border border-black/10 bg-black/[0.03] p-2.5 text-black transition-colors active:bg-black/[0.07] dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:active:bg-white/10">
+                <span className="relative h-[58px] w-[58px] shrink-0 overflow-hidden rounded-xl bg-black/[0.07] dark:bg-white/10">
+                  {r.image_url && <Image src={r.image_url} alt="" fill sizes="60px" className="object-cover" />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  {title(r) ? <span className="line-clamp-2 block text-[0.98rem] font-light leading-snug tracking-wide">{title(r)}</span> : <span className="block h-4 w-3/4 animate-pulse rounded bg-black/10 dark:bg-white/10" />}
+                  <span className="mt-0.5 block text-xs text-black/45 dark:text-white/45">{date(r)}</span>
+                </span>
+                <ReadTick href={`/blogs/${r.slug}`} />
+              </Link>
+            </Reveal>
+          </li>
+        ))}
+      </ul>
+
+      <Reveal instant={instant} className="mt-5 flex justify-center">
+        <Link href="/blogs" className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-black/20 px-6 text-sm font-medium tracking-wide text-black transition-colors active:bg-black/[0.07] dark:border-white/25 dark:text-white dark:active:bg-white/10">
+          {t.all}
+          <span aria-hidden="true">›</span>
+        </Link>
+      </Reveal>
+    </section>
+  );
+}

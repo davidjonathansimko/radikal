@@ -530,7 +530,7 @@ export default function HomePage() {
         reference={dailyHero ? dailyHero.reference : t.heroReference}
         enabledPages={enabledPages}
         instant={uiSettings.launcherInstant}
-        compact={uiLayout === 'launcher2'}
+        variant={uiLayout === 'launcher2' ? 'launcher2' : uiLayout === 'launcher3' ? 'launcher3' : 'launcher'}
       />
     );
   }
