@@ -9,6 +9,7 @@ import { hub, useAudioHub } from '@/lib/audioHub';
 import { useUiSettings } from '@/lib/uiSettings';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
+import { useBackClose, backCloseLeavingByLink } from '@/hooks/useBackClose';
 import { useTrackTitles, useCategories, categoryOf } from '@/hooks/useTrackTitles';
 import { Cover, PlayIcon, fmt } from '@/components/MiniPlayerParts';
 import ModernSheet from '@/components/MiniPlayerSheet';
@@ -66,7 +67,7 @@ function Sheet({ onClose }: { onClose: () => void }) {
             <p className="truncate text-[11px] text-black/55 dark:text-white/55">
               RADIKAL.{cat ? ` · ${t.category}: ${cat}` : ''}
             </p>
-            <Link href={track.href} onClick={onClose} className="text-xs text-black/55 underline dark:text-white/55">{t.open}</Link>
+            <Link href={track.href} replace onClick={() => { backCloseLeavingByLink(); onClose(); }} className="text-xs text-black/55 underline dark:text-white/55">{t.open}</Link>
           </div>
           <button type="button" onClick={onClose} aria-label={t.close} className="h-11 w-11 rounded-full text-lg text-black/55 dark:text-white/55">✕</button>
         </div>
@@ -177,6 +178,8 @@ export default function MiniPlayer() {
   const t = T[lang];
   const cats = useCategories();
   const [open, setOpen] = useState(false);
+  // „Inapoi" de pe telefon minimizeaza fereastra playerului, nu iese din aplicatie.
+  useBackClose(open, () => setOpen(false));
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const titleOf = useTrackTitles(s.track ? [s.track] : [], lang);

@@ -13,6 +13,7 @@ import { fetchCatalog, type Catalog, type CatalogTrack } from '@/lib/audioCatalo
 import { useUiSettings, type MiniSheetStyle } from '@/lib/uiSettings';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
+import { backCloseLeavingByLink } from '@/hooks/useBackClose';
 import { useTrackTitles, useCategories, categoryOf } from '@/hooks/useTrackTitles';
 import { useSeriesTitle } from '@/lib/blogSeries';
 import AnimatedPlayIcon from '@/components/AnimatedPlayIcon';
@@ -293,7 +294,8 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const openLink = (cls = '') => (
     <Link
       href={track.href}
-      onClick={onClose}
+      replace
+      onClick={() => { backCloseLeavingByLink(); onClose(); }}
       aria-label={t.open}
       title={t.open}
       className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border ${pal.line} ${pal.ink} ${cls}`}
@@ -362,7 +364,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
                 {cat && <Cat name={cat} className="mb-1 text-white/75" />}
                 <p className="line-clamp-3 font-cinzel text-xl font-bold leading-snug text-white">{title || '\u00a0'}</p>
               </div>
-              <Link href={track.href} onClick={onClose} aria-label={t.open} title={t.open} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/50 text-white" style={{ minHeight: 0 }}>
+              <Link href={track.href} replace onClick={() => { backCloseLeavingByLink(); onClose(); }} aria-label={t.open} title={t.open} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/50 text-white" style={{ minHeight: 0 }}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M14 3h7v7" />
                   <path d="M21 3 10 14" />
