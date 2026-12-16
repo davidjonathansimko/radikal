@@ -1,10 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 
 // Stilul „launcher" (ales din admin): doar pe telefon, cu datele simulate, ca testul sa nu depinda de baza de date.
-async function setup(page: Page) {
+async function setup(page: Page, layout = 'launcher') {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.addInitScript(() => {
     sessionStorage.setItem('radikalGuestMode', '1');
+    sessionStorage.setItem('radikal-marturii-active', '1');
     localStorage.setItem('radikalOnboardingDone', '1');
     localStorage.setItem('radikal-language', 'ro');
     localStorage.setItem('radikalSelectedLanguage', 'ro');
@@ -12,10 +13,27 @@ async function setup(page: Page) {
   });
   await page.route('**/rest/v1/site_content*', (r) => {
     if (!r.request().url().includes('ui_settings')) return r.continue();
-    const value = { appLayout: 'launcher' };
+    const value = { appLayout: layout };
     const single = (r.request().headers()['accept'] || '').includes('object');
     return r.fulfill({ json: single ? { value } : [{ value }] });
   });
+  await page.route('**/rest/v1/testimony_sections*', (r) =>
+    r.fulfill({
+      json: [
+        { id: 's1', slug: 'asa', parent_id: null, name_ro: 'Așa a lucrat Dumnezeu', description_ro: 'Mărturii', sort_order: 1 },
+        { id: 's2', slug: 'cap-1', parent_id: 's1', name_ro: 'Capitolul 1', sort_order: 1 },
+        { id: 's3', slug: 'cap-2', parent_id: 's1', name_ro: 'Capitolul 2', sort_order: 2 },
+      ],
+    }),
+  );
+  await page.route('**/rest/v1/testimonies*', (r) =>
+    r.fulfill({
+      json: [
+        { id: 't1', slug: 'unu', title: 'Primul punct', image_url: null, created_at: '2026-01-01T00:00:00Z', category_ids: [], section_ids: ['s2'] },
+        { id: 't2', slug: 'doi', title: 'Al doilea punct', image_url: null, created_at: '2026-01-02T00:00:00Z', category_ids: [], section_ids: ['s3'] },
+      ],
+    }),
+  );
   await page.route('**/rest/v1/page_settings*', (r) =>
     r.fulfill({ json: [{ page_id: 'reels', enabled: true }, { page_id: 'guest_read', enabled: true }, { page_id: 'guest_access', enabled: true }] }),
   );
@@ -52,4 +70,30 @@ test('launcher: Blogs cu alfabetul val care sare la litera aleasa', async ({ pag
   await page.mouse.up();
   await expect(page.getByRole('button', { name: 'A–Z' })).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+});
+
+test('launcher: Zeugnisse ca cuprins (titlu, capitole, puncte)', async ({ page }) => {
+  await setup(page);
+  await page.goto('/marturii');
+  const tree = page.getByTestId('launcher-tree');
+  await expect(tree).toBeVisible();
+  // O singura rubrica principala se desface singura.
+  await expect(tree.getByText('Capitolul 1')).toBeVisible();
+  await expect(tree.getByText('Primul punct')).toHaveCount(0);
+  await tree.getByRole('button', { name: /Capitolul 1/ }).click();
+  await expect(tree.getByText('Primul punct')).toBeVisible();
+  // „A–Z" arata lista plata, cu alfabetul val.
+  await page.getByRole('button', { name: 'A–Z' }).click();
+  await expect(page.getByTestId('alphabet-wave')).toBeVisible();
+  await expect(page.getByText('Al doilea punct')).toBeVisible();
+});
+
+test('launcher 02: versetul compact lasa toate rubricile la vedere', async ({ page }) => {
+  await setup(page, 'launcher2');
+  await page.goto('/');
+  await expect(page.locator('#launcher-home')).toBeVisible();
+  await page.waitForTimeout(1500);
+  // Cu playerul mic si bara de jos deschise raman ~540 px liberi: ultimul rand trebuie sa incapa.
+  const last = await page.locator('#launcher-home li').last().boundingBox();
+  expect(last!.y + last!.height).toBeLessThan(560);
 });

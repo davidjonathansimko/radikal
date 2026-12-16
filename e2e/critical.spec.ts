@@ -2,6 +2,12 @@ import { test, expect, type Page } from '@playwright/test';
 
 // Vizitator (fara cont), tutorial terminat, ca sa ajungem direct la continut.
 async function enter(page: Page, path = '/') {
+  // Aspectul ales in admin (de pilda Launcher) nu trebuie sa schimbe testele: aici mereu Clasic.
+  await page.route('**/rest/v1/site_content*', (r) => {
+    if (!r.request().url().includes('ui_settings')) return r.continue();
+    const single = (r.request().headers()['accept'] || '').includes('object');
+    return r.fulfill({ json: single ? { value: { appLayout: 'classic' } } : [{ value: { appLayout: 'classic' } }] });
+  });
   await page.addInitScript(() => {
     sessionStorage.setItem('radikalGuestMode', '1');
     localStorage.setItem('radikalOnboardingDone', '1');

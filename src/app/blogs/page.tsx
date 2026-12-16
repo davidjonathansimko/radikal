@@ -21,7 +21,7 @@ import BlogsBandsSkeleton from '@/components/BlogsBandsSkeleton';
 import HomeButtonGate from '@/components/HomeButtonGate';
 import PageTour from '@/components/PageTour';
 import { getBlogsTour, TOUR_IDS } from '@/lib/tours';
-import { useUiSettings } from '@/lib/uiSettings';
+import { useUiSettings, isLauncherLayout } from '@/lib/uiSettings';
 import { useMobileLayout } from '@/hooks/useMobileLayout';
 import LauncherBlogs from '@/components/launcher/LauncherBlogs';
 import ContinueReading from '@/components/ContinueReading';
@@ -44,7 +44,7 @@ function BlogsPageContent() {
   const { language } = useLanguage();
   const uiSettings = useUiSettings();
   const isMobileLayout = useMobileLayout();
-  const launcherBlogs = uiSettings.appLayout === 'launcher' && isMobileLayout;
+  const launcherBlogs = isLauncherLayout(uiSettings.appLayout) && isMobileLayout;
   const blogsTour = useMemo(
     () => getBlogsTour(uiSettings),
     // eslint-disable-next-line react-hooks/exhaustive-deps

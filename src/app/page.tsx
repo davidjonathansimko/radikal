@@ -22,7 +22,7 @@ import TriangleLoader from '@/components/TriangleLoader';
 import OnboardingTour from '@/components/OnboardingTour';
 import TodayCard from '@/components/TodayCard';
 import { useFeatureFlags } from '@/lib/featureFlags';
-import { useUiSettings } from '@/lib/uiSettings';
+import { useUiSettings, isLauncherLayout } from '@/lib/uiSettings';
 import { useMobileLayout } from '@/hooks/useMobileLayout';
 import LauncherHome from '@/components/launcher/LauncherHome';
 import { useHeroDailyVerse } from '@/hooks/useHeroDailyVerse';
@@ -420,7 +420,7 @@ export default function HomePage() {
   const uiSettings = useUiSettings();
   const uiLayout = uiSettings.appLayout;
   const isMobileLayout = useMobileLayout();
-  const launcherHome = uiLayout === 'launcher' && isMobileLayout;
+  const launcherHome = isLauncherLayout(uiLayout) && isMobileLayout;
   const pageRootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = pageRootRef.current;
@@ -530,6 +530,7 @@ export default function HomePage() {
         reference={dailyHero ? dailyHero.reference : t.heroReference}
         enabledPages={enabledPages}
         instant={uiSettings.launcherInstant}
+        compact={uiLayout === 'launcher2'}
       />
     );
   }

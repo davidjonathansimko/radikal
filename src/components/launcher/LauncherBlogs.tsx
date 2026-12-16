@@ -1,7 +1,8 @@
 'use client';
 
-// Pagina Blogs in stil „launcher" (doar pe telefon, ales din admin): o lista curata, o banda de pastile
-// (sortare + categorii) si, in dreapta, alfabetul „val" cu care sari la litera dorita (ca la Niagara Launcher).
+// Lista in stil „launcher" (doar pe telefon, aleasa din admin), pentru Blogs si Zeugnisse: o banda de pastile
+// (sortare + categorii), o lista curata si, in dreapta, alfabetul „val" cu care sari la litera dorita (ca la Niagara Launcher).
+// La Zeugnisse exista in plus modul „Rubrici" (cuprinsul), dat de `renderTree`.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -17,26 +18,28 @@ import { ReadTick } from '@/components/ReadMark';
 import AlphabetWave from '@/components/launcher/AlphabetWave';
 import LauncherIcon from '@/components/launcher/LauncherIcon';
 
-interface Row {
+export interface LauncherRow {
   id: string;
   slug: string;
   title: string;
   image_url?: string | null;
   created_at: string;
   category_ids?: string[] | null;
+  section_ids?: string[] | null;
   [key: string]: unknown;
 }
 
-type Sort = 'new' | 'az';
+type Sort = 'tree' | 'new' | 'az';
+type Table = 'blog_posts' | 'testimonies';
 
-const COLUMNS = 'id, slug, title, title_de, title_en, title_ro, title_ru, image_url, created_at, category_ids';
-const FALLBACK_COLUMNS = 'id, slug, title, image_url, created_at, category_ids';
+const BASE = 'id, slug, title, title_de, title_en, title_ro, title_ru, image_url, created_at, category_ids';
+const FALLBACK = 'id, slug, title, image_url, created_at, category_ids';
 const LOCALES: Record<string, string> = { de: 'de-DE', en: 'en-GB', ro: 'ro-RO', ru: 'ru-RU' };
-const TEXT: Record<string, { newest: string; az: string; all: string; empty: string; clear: string }> = {
-  de: { newest: 'Neueste', az: 'A–Z', all: 'Alle', empty: 'Keine Blogs gefunden.', clear: 'Filter entfernen' },
-  en: { newest: 'Newest', az: 'A–Z', all: 'All', empty: 'No blogs found.', clear: 'Clear filter' },
-  ro: { newest: 'Cele mai noi', az: 'A–Z', all: 'Toate', empty: 'Nu am găsit bloguri.', clear: 'Șterge filtrul' },
-  ru: { newest: 'Новые', az: 'А–Я', all: 'Все', empty: 'Блоги не найдены.', clear: 'Сбросить фильтр' },
+const TEXT: Record<string, { tree: string; newest: string; az: string; all: string; empty: string; clear: string }> = {
+  de: { tree: 'Rubriken', newest: 'Neueste', az: 'A–Z', all: 'Alle', empty: 'Nichts gefunden.', clear: 'Filter entfernen' },
+  en: { tree: 'Sections', newest: 'Newest', az: 'A–Z', all: 'All', empty: 'Nothing found.', clear: 'Clear filter' },
+  ro: { tree: 'Rubrici', newest: 'Cele mai noi', az: 'A–Z', all: 'Toate', empty: 'Nu am găsit nimic.', clear: 'Șterge filtrul' },
+  ru: { tree: 'Рубрики', newest: 'Новые', az: 'А–Я', all: 'Все', empty: 'Ничего не найдено.', clear: 'Сбросить фильтр' },
 };
 
 const pill = 'inline-flex min-h-[34px] shrink-0 items-center whitespace-nowrap rounded-full px-4 text-[13px] font-medium transition-colors';
@@ -44,22 +47,36 @@ const pillOn = 'bg-black text-white dark:bg-white dark:text-black';
 const pillOff = 'bg-black/[0.07] text-black dark:bg-white/10 dark:text-white';
 
 interface Props {
-  filterYear: number | null;
+  table?: Table;
+  /** Inceputul adresei unui text, de pilda `/blogs`. */
+  itemPath?: string;
+  filterYear?: number | null;
   /** 0-11, ca in URL-ul arhivei (luna - 1). */
-  filterMonth: number | null;
-  monthLabel: string | null;
+  filterMonth?: number | null;
+  monthLabel?: string | null;
+  /** Zeugnisse: cuprinsul pe rubrici; daca exista, el e modul de pornire. */
+  renderTree?: (ctx: { rows: LauncherRow[]; titleOf: (r: LauncherRow) => string; loading: boolean }) => React.ReactNode;
+  showSeries?: boolean;
 }
 
-export default function LauncherBlogs({ filterYear, filterMonth, monthLabel }: Props) {
+export default function LauncherList({
+  table = 'blog_posts',
+  itemPath = '/blogs',
+  filterYear = null,
+  filterMonth = null,
+  monthLabel = null,
+  renderTree,
+  showSeries = true,
+}: Props) {
   const { language } = useLanguage();
   const lang = ['de', 'en', 'ro', 'ru'].includes(language) ? language : 'de';
   const t = TEXT[lang];
 
-  const [rows, setRows] = useState<Row[]>([]);
+  const [rows, setRows] = useState<LauncherRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [categories, setCategories] = useState<Category[]>([]);
   const [category, setCategory] = useState<string | null>(null);
-  const [sort, setSort] = useState<Sort>('new');
+  const [sort, setSort] = useState<Sort>(renderTree ? 'tree' : 'new');
   const [active, setActive] = useState<string | null>(null);
   const pendingLetter = useRef<string | null>(null);
 
@@ -68,17 +85,26 @@ export default function LauncherBlogs({ filterYear, filterMonth, monthLabel }: P
     void fetchCategories().then((c) => alive && setCategories(c));
     (async () => {
       const sb = getSupabaseClient();
-      const run = (cols: string) => sb.from('blog_posts').select(cols).eq('published', true).order('created_at', { ascending: false }).limit(1000);
-      let { data, error } = await run(COLUMNS);
-      if (error) ({ data, error } = await run(FALLBACK_COLUMNS));
+      const run = (cols: string) => sb.from(table).select(cols).eq('published', true).order('created_at', { ascending: false }).limit(1000);
+      const attempts = table === 'testimonies' ? [`${BASE}, section_ids`, BASE, FALLBACK] : [BASE, FALLBACK];
+      let data: unknown = null;
+      let failed = true;
+      for (const cols of attempts) {
+        const res = await run(cols);
+        if (!res.error) {
+          data = res.data;
+          failed = false;
+          break;
+        }
+      }
       if (!alive) return;
-      setRows(error ? [] : ((data ?? []) as unknown as Row[]));
+      setRows(failed ? [] : ((data ?? []) as unknown as LauncherRow[]));
       setLoading(false);
     })();
     return () => {
       alive = false;
     };
-  }, []);
+  }, [table]);
 
   const titleOf = useRowTitles(rows, lang);
 
@@ -118,7 +144,7 @@ export default function LauncherBlogs({ filterYear, filterMonth, monthLabel }: P
     window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 76, left: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
 
-  // Dupa ce lista a trecut pe ordinea alfabetica, sarim la litera cerută.
+  // Dupa ce lista a trecut pe ordinea alfabetica, sarim la litera ceruta.
   useEffect(() => {
     if (sort !== 'az' || !pendingLetter.current) return;
     const letter = pendingLetter.current;
@@ -139,14 +165,20 @@ export default function LauncherBlogs({ filterYear, filterMonth, monthLabel }: P
     [sort, jumpTo],
   );
 
+  const chooseCategory = (id: string | null) => {
+    setCategory(id);
+    if (id && sort === 'tree') setSort('new');
+  };
+
   const firstOfLetter = new Set<string>();
+  const inTree = sort === 'tree' && Boolean(renderTree);
 
   return (
     <div className="pb-28" data-testid="launcher-blogs">
       {monthLabel && (
         <div className="mb-3 flex items-center justify-center gap-3 text-sm text-black/70 dark:text-white/70">
           <span>{monthLabel}</span>
-          <Link href="/blogs" className="rounded-full bg-red-500/15 px-3 py-1 text-xs font-semibold text-red-600 dark:text-red-400">
+          <Link href={itemPath} className="rounded-full bg-red-500/15 px-3 py-1 text-xs font-semibold text-red-600 dark:text-red-400">
             ✕ {t.clear}
           </Link>
         </div>
@@ -157,6 +189,11 @@ export default function LauncherBlogs({ filterYear, filterMonth, monthLabel }: P
         style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
         data-testid="launcher-pills"
       >
+        {renderTree && (
+          <button type="button" onClick={() => { setSort('tree'); setActive(null); setCategory(null); }} aria-pressed={inTree} className={`${pill} snap-start ${inTree ? pillOn : pillOff}`}>
+            {t.tree}
+          </button>
+        )}
         <button type="button" onClick={() => { setSort('new'); setActive(null); }} aria-pressed={sort === 'new'} className={`${pill} snap-start ${sort === 'new' ? pillOn : pillOff}`}>
           {t.newest}
         </button>
@@ -166,11 +203,11 @@ export default function LauncherBlogs({ filterYear, filterMonth, monthLabel }: P
         {usedCategories.length > 0 && (
           <>
             <span className="mx-1 h-4 w-px shrink-0 bg-black/20 dark:bg-white/20" aria-hidden="true" />
-            <button type="button" onClick={() => setCategory(null)} aria-pressed={category === null} className={`${pill} snap-start ${category === null ? pillOn : pillOff}`}>
+            <button type="button" onClick={() => chooseCategory(null)} aria-pressed={category === null && !inTree} className={`${pill} snap-start ${category === null && !inTree ? pillOn : pillOff}`}>
               {t.all}
             </button>
             {usedCategories.map((c) => (
-              <button key={c.id} type="button" onClick={() => setCategory(category === c.id ? null : c.id)} aria-pressed={category === c.id} className={`${pill} snap-start ${category === c.id ? pillOn : pillOff}`}>
+              <button key={c.id} type="button" onClick={() => chooseCategory(category === c.id ? null : c.id)} aria-pressed={category === c.id} className={`${pill} snap-start ${category === c.id ? pillOn : pillOff}`}>
                 {categoryName(c, lang)}
               </button>
             ))}
@@ -178,7 +215,9 @@ export default function LauncherBlogs({ filterYear, filterMonth, monthLabel }: P
         )}
       </div>
 
-      {loading ? (
+      {inTree ? (
+        renderTree?.({ rows, titleOf, loading })
+      ) : loading ? (
         <ul aria-busy="true">
           {Array.from({ length: 8 }).map((_, i) => (
             <li key={i} className="flex items-center gap-4 py-2.5 pr-12">
@@ -196,9 +235,9 @@ export default function LauncherBlogs({ filterYear, filterMonth, monthLabel }: P
             if (first) firstOfLetter.add(letter);
             return (
               <li key={row.id} data-first-letter={first ? letter : undefined}>
-                <Link href={`/blogs/${row.slug}`} className="flex min-h-[62px] items-center gap-4 rounded-2xl py-2 pr-12 text-black transition-colors active:bg-black/[0.06] dark:text-white dark:active:bg-white/10">
+                <Link href={`${itemPath}/${row.slug}`} className="flex min-h-[62px] items-center gap-4 rounded-2xl py-2 pr-12 text-black transition-colors active:bg-black/[0.06] dark:text-white dark:active:bg-white/10">
                   <span className="relative flex h-[46px] w-[46px] shrink-0 items-center justify-center overflow-hidden rounded-xl bg-black/[0.06] text-black/50 dark:bg-white/10 dark:text-white/50">
-                    {row.image_url ? <Image src={row.image_url} alt="" fill sizes="48px" className="object-cover" /> : <LauncherIcon id="/blogs" className="h-6 w-6" />}
+                    {row.image_url ? <Image src={row.image_url} alt="" fill sizes="48px" className="object-cover" /> : <LauncherIcon id={table === 'testimonies' ? '/marturii' : '/blogs'} className="h-6 w-6" />}
                   </span>
                   <span className="min-w-0 flex-1">
                     {title ? (
@@ -210,7 +249,7 @@ export default function LauncherBlogs({ filterYear, filterMonth, monthLabel }: P
                       {new Date(row.created_at).toLocaleDateString(LOCALES[lang], { day: 'numeric', month: 'short', year: 'numeric' })}
                     </span>
                   </span>
-                  <ReadTick href={`/blogs/${row.slug}`} />
+                  <ReadTick href={`${itemPath}/${row.slug}`} />
                 </Link>
               </li>
             );
@@ -218,12 +257,12 @@ export default function LauncherBlogs({ filterYear, filterMonth, monthLabel }: P
         </ul>
       )}
 
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-x-2 pr-10">
-        <ArchiveButton table="blog_posts" itemPath="/blogs" />
-        <SeriesButton />
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-x-2">
+        <ArchiveButton table={table} itemPath={itemPath} />
+        {showSeries && <SeriesButton />}
       </div>
 
-      {!loading && view.length > 0 && <AlphabetWave letters={letters} available={available} active={active} onSelect={select} />}
+      {!inTree && !loading && view.length > 0 && <AlphabetWave letters={letters} available={available} active={active} onSelect={select} />}
     </div>
   );
 }

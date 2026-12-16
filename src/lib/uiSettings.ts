@@ -22,8 +22,10 @@ export type MiniSheetFx = 'none' | 'rise' | 'fade' | 'zoom' | 'blur' | 'spring' 
 /** Functii care se pornesc sau se opresc din admin; oprit = exact ca inainte. */
 export type UiToggleKey = 'queue' | 'resumePos' | 'sleepTimer' | 'offlineAudio' | 'hideInlinePlayer' | 'todayStreak' | 'todayListen' | 'searchSuggest' | 'seriesProgress' | 'calmEffects' | 'launcherInstant';
 
-/** Cum arata aplicatia pe telefon: `launcher` schimba doar pagina principala si Blogs. */
-export type AppLayout = 'classic' | 'launcher';
+/** Cum arata aplicatia pe telefon: `launcher` schimba doar pagina principala, Blogs si Zeugnisse; `launcher2` are versetul mai compact. */
+export type AppLayout = 'classic' | 'launcher' | 'launcher2';
+
+export const isLauncherLayout = (l: AppLayout | undefined): boolean => l === 'launcher' || l === 'launcher2';
 
 export interface UiSettings extends Record<UiToggleKey, boolean> {
   appLayout: AppLayout;
@@ -70,7 +72,12 @@ export const APP_LAYOUTS: { id: AppLayout; title: string; text: string }[] = [
   {
     id: 'launcher',
     title: 'Launcher (stil Niagara), doar pe telefon',
-    text: 'Pagina principală: fără bara de sus, cu versetul zilei (sau Apocalipsa 3:16) și lista rubricilor, ca pe ecranul unui launcher. Pagina Blogs: listă curată, cu alfabetul „val” în dreapta, pe care glisezi ca să sari la litera dorită. Celelalte pagini și bara de jos rămân la fel. Pe desktop nu se schimbă nimic. Ca să revii, alegi din nou „Clasic”.',
+    text: 'Pagina principală: fără bara de sus, cu versetul zilei (sau Apocalipsa 3:16) și lista rubricilor, ca pe ecranul unui launcher. Blogs și Zeugnisse: listă curată, cu alfabetul „val” în dreapta, pe care glisezi ca să sari la litera dorită. Celelalte pagini și bara de jos rămân la fel. Pe desktop nu se schimbă nimic. Ca să revii, alegi din nou „Clasic”.',
+  },
+  {
+    id: 'launcher2',
+    title: 'Launcher 02 (versetul compact), doar pe telefon',
+    text: 'La fel ca Launcher, dar versetul de sus e mai mic și mai scund, ca să se vadă toate rubricile chiar și cu playerul mic și bara de jos deschise. Un verset foarte lung se prescurtează și se desface la atingere.',
   },
 ];
 
@@ -213,7 +220,7 @@ const ONE_OF = <T extends string>(v: unknown, list: readonly T[], fallback: T): 
 function normalize(v: Partial<UiSettings> | null | undefined): UiSettings {
   const o = v ?? {};
   return {
-    appLayout: ONE_OF(o.appLayout, ['classic', 'launcher'] as const, UI_DEFAULTS.appLayout),
+    appLayout: ONE_OF(o.appLayout, ['classic', 'launcher', 'launcher2'] as const, UI_DEFAULTS.appLayout),
     themeStyle: ONE_OF(o.themeStyle, THEME_STYLES.map((x) => x.id), UI_DEFAULTS.themeStyle),
     barBehavior: ONE_OF(o.barBehavior, BAR_BEHAVIORS.map((x) => x.id), UI_DEFAULTS.barBehavior),
     miniSheetFx: ONE_OF(o.miniSheetFx, MINI_SHEET_FX.map((x) => x.id), UI_DEFAULTS.miniSheetFx),

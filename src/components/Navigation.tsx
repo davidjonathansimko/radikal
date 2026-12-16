@@ -15,7 +15,7 @@ import { useHaptic } from '@/hooks/useHaptic';
 import { useStickyHeader } from '@/hooks/useStickyHeader';
 import { useFeatureFlags } from '@/lib/featureFlags';
 import { runLangFx } from '@/lib/glitchEffects';
-import { useUiSettings } from '@/lib/uiSettings';
+import { useUiSettings, isLauncherLayout } from '@/lib/uiSettings';
 import { createClient } from '@/lib/supabase';
 import { isAdminUser } from '@/lib/isAdmin';
 import { fetchArchiveYears, type ArchiveYear } from '@/lib/archiveMonths';
@@ -684,7 +684,7 @@ export default function Navigation() {
 
   // Launcher (admin): pe pagina principala, pe telefon, nu apare bara de sus.
   // Apare doar cat timp e deschis meniul (deschis din ultimul rand al listei), ca sa ai X-ul de inchidere.
-  const launcherHome = pathname === '/' && uiSettings.appLayout === 'launcher';
+  const launcherHome = pathname === '/' && isLauncherLayout(uiSettings.appLayout);
   useEffect(() => {
     const open = () => setIsMobileMenuOpen(true);
     window.addEventListener('radikal-open-menu', open);

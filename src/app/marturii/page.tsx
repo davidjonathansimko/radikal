@@ -28,6 +28,10 @@ import TestimonyToc from '@/components/content/TestimonyToc';
 import ContinueReading from '@/components/ContinueReading';
 import MarturiiIntroQuote from '@/components/MarturiiIntroQuote';
 import { MARTURII_ACTIVE_KEY } from '@/lib/marturiiSession';
+import { useUiSettings, isLauncherLayout } from '@/lib/uiSettings';
+import { useMobileLayout } from '@/hooks/useMobileLayout';
+import LauncherList from '@/components/launcher/LauncherBlogs';
+import LauncherTestimonyTree from '@/components/launcher/LauncherTestimonyTree';
 
 type Lang = 'ro' | 'de' | 'en' | 'ru';
 
@@ -50,6 +54,9 @@ export default function MarturiiPage() {
   const { translateBatch } = useTranslation();
   const lang = (['ro', 'de', 'en', 'ru'].includes(language) ? language : 'de') as Lang;
   const t = usePageText('marturii', T, lang);
+  const uiLayout = useUiSettings().appLayout;
+  const isMobileLayout = useMobileLayout();
+  const launcher = isLauncherLayout(uiLayout) && isMobileLayout;
 
   // Pasul 2608006 — ecranul de intrare apare doar când VII din altă parte.
   // Când te plimbi prin mărturii (rubrică → mărturie → înapoi) nu mai apare.
@@ -169,6 +176,27 @@ export default function MarturiiPage() {
         reference={t.introReference}
         secondLine={t.introSecond}
       />
+    );
+  }
+
+  // Launcher (admin, doar telefon): cuprinsul pe rubrici + lista cu alfabet „val", ca la Blogs.
+  if (launcher) {
+    return (
+      <div className="px-5 pt-3">
+        <LauncherList
+          table="testimonies"
+          itemPath="/marturii/m"
+          showSeries={false}
+          renderTree={({ rows, titleOf, loading }) => <LauncherTestimonyTree rows={rows} titleOf={titleOf} loading={loading} lang={lang} />}
+        />
+        <HomeButtonGate>
+          <div className="mb-8 text-center">
+            <UpLink href="/" className="text-sm text-black/50 transition-colors hover:text-black dark:text-white/50 dark:hover:text-white">
+              ← {t.back}
+            </UpLink>
+          </div>
+        </HomeButtonGate>
+      </div>
     );
   }
 
