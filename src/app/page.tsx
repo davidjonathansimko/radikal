@@ -534,6 +534,7 @@ export default function HomePage() {
         variant={uiLayout === 'classic' ? 'launcher' : uiLayout}
         featuredId={uiSettings.featuredBlogId}
         bgs={uiSettings.launcherBgs}
+        customs={uiSettings.launcherCustom}
       />
     );
   }

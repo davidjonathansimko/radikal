@@ -13,12 +13,12 @@ import type { LauncherHomeProps } from '@/components/launcher/LauncherHome';
 
 const EXPAND: Record<string, string> = { de: 'Ganzen Vers zeigen', en: 'Show the whole verse', ro: 'Arată tot versetul', ru: 'Показать весь стих' };
 
-export default function LauncherVertical({ verse, reference, enabledPages, instant, bgs }: LauncherHomeProps) {
+export default function LauncherVertical({ verse, reference, enabledPages, instant, bgs, customs }: LauncherHomeProps) {
   const { language } = useLanguage();
   const lang = ['de', 'en', 'ro', 'ru'].includes(language) ? language : 'de';
   const { theme } = useTheme();
   const mode = theme === 'light' ? 'light' : 'dark';
-  const { src, tone } = launcherImage('vertical', mode, bgs[`vertical-${mode}`]);
+  const { src, tone, optimized } = launcherImage('vertical', mode, bgs[`vertical-${mode}`], customs[`vertical-${mode}`]);
   const [open, setOpen] = useState(false);
 
   const title = reference.toUpperCase();
@@ -35,7 +35,7 @@ export default function LauncherVertical({ verse, reference, enabledPages, insta
   return (
     // Inaltimea = ecranul intreg; marginile negative anuleaza spatiul rezervat de layout pentru bara de sus si cea de jos.
     <div id="launcher-home" className="relative -mt-12 -mb-24 overflow-hidden" style={{ height: '100svh' }}>
-      <Image src={src} alt="" fill priority quality={90} sizes="100vw" className="object-cover" style={{ objectPosition: '55% 50%' }} />
+      <Image src={src} alt="" fill priority quality={90} sizes="100vw" unoptimized={!optimized} className="object-cover" style={{ objectPosition: '55% 50%' }} />
       <div aria-hidden="true" className={`absolute inset-0 ${dark ? 'bg-gradient-to-r from-black/65 via-black/30 to-black/15' : 'bg-gradient-to-r from-white/70 via-white/35 to-white/15'}`} />
 
       <div className={`relative z-10 mx-auto flex h-full w-full max-w-md ${toneClass}`}>

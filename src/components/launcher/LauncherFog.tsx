@@ -15,10 +15,11 @@ interface Props {
 
 export default function LauncherFog({ height, light, dark }: Props) {
   const mask = softFade('0,0,0', 1);
+  // Puterea 1.6: griul sta mai aproape de sus si se stinge repede spre mijloc, ca umbra sa fie moale, nu un panou gri.
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10" style={{ height }}>
-      <div className="absolute inset-0 dark:hidden" style={{ backgroundImage: softFade('0,0,0', light) }} />
-      <div className="absolute inset-0 hidden dark:block" style={{ backgroundImage: softFade('255,255,255', dark) }} />
+      <div className="absolute inset-0 dark:hidden" style={{ backgroundImage: softFade('0,0,0', light, 'to bottom', 14, 1.6) }} />
+      <div className="absolute inset-0 hidden dark:block" style={{ backgroundImage: softFade('255,255,255', dark, 'to bottom', 14, 1.6) }} />
       <div className="launcher-dither absolute inset-0" style={{ WebkitMaskImage: mask, maskImage: mask }} />
     </div>
   );

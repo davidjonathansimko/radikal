@@ -20,12 +20,12 @@ const END_SCALE = 0.4;
 const END_TOP = 24;
 const END_RIGHT = 14;
 
-export default function LauncherHero({ verse, reference, enabledPages, instant, bgs }: LauncherHomeProps) {
+export default function LauncherHero({ verse, reference, enabledPages, instant, bgs, customs }: LauncherHomeProps) {
   const { language } = useLanguage();
   const lang = ['de', 'en', 'ro', 'ru'].includes(language) ? language : 'de';
   const { theme } = useTheme();
   const mode = theme === 'light' ? 'light' : 'dark';
-  const { src, tone } = launcherImage('hero', mode, bgs[`hero-${mode}`]);
+  const { src, tone, optimized } = launcherImage('hero', mode, bgs[`hero-${mode}`], customs[`hero-${mode}`]);
   const menuRef = useRef<HTMLElement>(null);
   const holdRef = useRef<HTMLDivElement>(null);
   const flyRef = useRef<HTMLDivElement>(null);
@@ -112,7 +112,7 @@ export default function LauncherHero({ verse, reference, enabledPages, instant, 
     <div id="launcher-home" className="relative -mt-12">
       <section className="relative flex min-h-[100svh] flex-col overflow-hidden">
         <div className="absolute inset-0" style={{ WebkitMaskImage: mask, maskImage: mask }} aria-hidden="true">
-          <Image src={src} alt="" fill priority quality={90} sizes="100vw" className="object-cover" style={{ objectPosition: '50% 40%' }} />
+          <Image src={src} alt="" fill priority quality={90} sizes="100vw" unoptimized={!optimized} className="object-cover" style={{ objectPosition: '50% 40%' }} />
           <div className={`absolute inset-0 ${dark ? 'bg-black/35' : 'bg-white/25'}`} />
         </div>
         <div className="launcher-mist" aria-hidden="true" />

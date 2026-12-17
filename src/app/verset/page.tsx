@@ -60,9 +60,10 @@ export default function DailyVersePage() {
   const [verse, setVerse] = useState<VerseRow | null>(null);
   const [loading, setLoading] = useState(true);
   const [shareMsg, setShareMsg] = useState('');
+  const [leaving, setLeaving] = useState(false);
 
   useAppFullscreen(true);
-  useCleanScreen(true);
+  useCleanScreen(!leaving);
 
   useEffect(() => {
     let alive = true;
@@ -222,23 +223,70 @@ export default function DailyVersePage() {
     }
   }, [tapLight, reference, text, t.copied, verse?.background_image_url, lang]);
 
-  const handleClose = useCallback(() => {
-    tapLight();
+  // „Inapoi" de pe telefon (sau iesirea din ecranul complet) inchide versetul pe loc: ecranul dispare imediat,
+  // iar navigarea se face in fundal. Pentru asta, in istoric sta un semn, ca „inapoi" sa nu strice pagina de dedesubt.
+  const leavingRef = React.useRef(false);
+  const markerRef = React.useRef<{ radikalVerseBack: number } | null>(null);
+
+  const markerOnTop = () => {
+    const m = markerRef.current;
+    const st = window.history.state as { radikalVerseBack?: number } | null;
+    return Boolean(m && st?.radikalVerseBack === m.radikalVerseBack);
+  };
+
+  const exitVerse = useCallback(() => {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
+    setLeaving(true);
+    const extra = markerOnTop() ? 1 : 0;
+    markerRef.current = null;
     // Daca pagina principala e deja in istoric, ne intoarcem prin istoric: un push ar crea bucla
     // (inapoi -> versetul -> X -> pagina principala -> inapoi ...).
     const steps = stepsBackTo('/');
     if (steps > 0) {
       const before = window.location.pathname + window.location.search;
-      goBackSteps(steps);
+      goBackSteps(steps + extra);
       window.setTimeout(() => {
-        if (window.location.pathname + window.location.search === before) router.push('/');
+        if (window.location.pathname + window.location.search === before) router.replace('/');
       }, 700);
       return;
     }
-    router.push('/');
-  }, [router, tapLight]);
+    router.replace('/');
+  }, [router]);
 
-  if (allowed === null || allowed === false) return null;
+  useEffect(() => {
+    if (!allowed) return;
+    const marker = { radikalVerseBack: Math.random() };
+    markerRef.current = marker;
+    window.history.pushState(marker, '');
+    // „Inapoi" a consumat semnul: nu mai e nimic de scos din istoric.
+    const onPop = () => {
+      markerRef.current = null;
+      exitVerse();
+    };
+    let wasFullscreen = false;
+    const onFullscreen = () => {
+      if (document.fullscreenElement) {
+        wasFullscreen = true;
+      } else if (wasFullscreen) {
+        wasFullscreen = false;
+        exitVerse();
+      }
+    };
+    window.addEventListener('popstate', onPop);
+    document.addEventListener('fullscreenchange', onFullscreen);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      document.removeEventListener('fullscreenchange', onFullscreen);
+    };
+  }, [allowed, exitVerse]);
+
+  const handleClose = useCallback(() => {
+    tapLight();
+    exitVerse();
+  }, [exitVerse, tapLight]);
+
+  if (allowed === null || allowed === false || leaving) return null;
 
   // Fundalul este mereu întunecat, ca la reels.
   const forced = verse?.text_color && verse.text_color !== 'auto' ? verse.text_color : null;

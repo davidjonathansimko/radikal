@@ -14,12 +14,12 @@ import type { LauncherHomeProps } from '@/components/launcher/LauncherHome';
 
 const EXPAND: Record<string, string> = { de: 'Ganzen Vers zeigen', en: 'Show the whole verse', ro: 'Arată tot versetul', ru: 'Показать весь стих' };
 
-export default function LauncherWallpaper({ verse, reference, enabledPages, instant, bgs }: LauncherHomeProps) {
+export default function LauncherWallpaper({ verse, reference, enabledPages, instant, bgs, customs }: LauncherHomeProps) {
   const { language } = useLanguage();
   const lang = ['de', 'en', 'ro', 'ru'].includes(language) ? language : 'de';
   const { theme } = useTheme();
   const mode = theme === 'light' ? 'light' : 'dark';
-  const { src, tone } = launcherImage('wallpaper', mode, bgs[`wallpaper-${mode}`]);
+  const { src, tone, optimized } = launcherImage('wallpaper', mode, bgs[`wallpaper-${mode}`], customs[`wallpaper-${mode}`]);
   const [open, setOpen] = useState(false);
 
   const { book, nums } = splitReference(reference);
@@ -39,7 +39,7 @@ export default function LauncherWallpaper({ verse, reference, enabledPages, inst
   return (
     <div id="launcher-home" className="relative -mt-12 -mb-24 overflow-hidden" style={{ height: '100svh' }}>
       <div className="launcher-kenburns absolute inset-0" aria-hidden="true">
-        <Image src={src} alt="" fill priority quality={90} sizes="100vw" className="object-cover" style={{ objectPosition: '50% 35%' }} />
+        <Image src={src} alt="" fill priority quality={90} sizes="100vw" unoptimized={!optimized} className="object-cover" style={{ objectPosition: '50% 35%' }} />
       </div>
       <div aria-hidden="true" className={`absolute inset-0 ${dark ? 'bg-gradient-to-b from-black/25 via-black/25 to-black/55' : 'bg-gradient-to-b from-white/10 via-white/20 to-white/45'}`} />
 

@@ -70,8 +70,21 @@ function isMissingTable(message: string): boolean {
   return /does not exist|schema cache|Could not find/i.test(message);
 }
 
+/** Imaginile alese pentru Launcher sunt pomenite in setarile de aspect (`site_content`), nu intr-o coloana: le cautam acolo. */
+async function sameFileInSettings(url: string, path: string): Promise<boolean | 'unknown'> {
+  try {
+    const { data, error } = await getSupabaseClient().from('site_content').select('value').eq('key', 'ui_settings').maybeSingle();
+    if (error) return 'unknown';
+    const text = JSON.stringify(data?.value ?? '');
+    return text.includes(url) || text.includes(path);
+  } catch {
+    return 'unknown';
+  }
+}
+
 /** true = fisierul nu mai e folosit de nimeni; la orice dubiu intoarce false. */
 async function isUnused(url: string, path: string): Promise<boolean> {
+  if ((await sameFileInSettings(url, path)) !== false) return false;
   const sb = getSupabaseClient();
   for (const ref of REFERENCES) {
     for (const column of ref.columns) {

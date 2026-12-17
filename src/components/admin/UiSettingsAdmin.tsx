@@ -26,7 +26,8 @@ import {
   setUiPreview,
   type UiSettings,
 } from '@/lib/uiSettings';
-import { LAUNCHER_BG_COUNT, type LauncherBgKey } from '@/lib/launcherBg';
+import { type LauncherBgKey } from '@/lib/launcherBg';
+import LauncherBgPicker from './LauncherBgPicker';
 
 const BG_PICKERS: { key: LauncherBgKey; title: string }[] = [
   { key: 'hero-dark', title: 'Launcher 04, tema întunecată' },
@@ -36,44 +37,6 @@ const BG_PICKERS: { key: LauncherBgKey; title: string }[] = [
   { key: 'wallpaper-dark', title: 'Launcher 06, tema întunecată' },
   { key: 'wallpaper-light', title: 'Launcher 06, tema luminoasă' },
 ];
-
-/** Imaginea de fundal pentru un stil si o tema: „Auto" sau una din cele 29 de imagini. */
-function BgPicker({ title, value, onChange }: { title: string; value: number; onChange: (n: number) => void }) {
-  return (
-    <details className="group rounded-lg border border-black/10 dark:border-white/15">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-2.5 text-sm text-black dark:text-white [&::-webkit-details-marker]:hidden">
-        <span className="font-semibold">{title}</span>
-        <span className="flex items-center gap-2 text-xs text-black/60 dark:text-white/60">
-          {value > 0 ? (
-            <span className="relative block h-8 w-8 overflow-hidden rounded">
-              <Image src={`/${value}.jpg`} alt="" fill sizes="32px" loading="lazy" className="object-cover" />
-            </span>
-          ) : null}
-          {value > 0 ? `Imaginea ${value}` : 'Auto'}
-          <svg className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </span>
-      </summary>
-      <div className="grid grid-cols-5 gap-2 p-2.5 pt-0">
-        {[0, ...Array.from({ length: LAUNCHER_BG_COUNT }, (_, i) => i + 1)].map((n) => (
-          <button
-            key={n}
-            type="button"
-            onClick={() => onChange(n)}
-            aria-pressed={value === n}
-            aria-label={n === 0 ? 'Automat' : `Imaginea ${n}`}
-            className={`relative flex h-20 items-center justify-center overflow-hidden rounded-lg border text-xs font-semibold ${value === n ? 'border-black ring-2 ring-black dark:border-white dark:ring-white' : 'border-black/15 dark:border-white/20'}`}
-            style={{ minHeight: 0 }}
-          >
-            {n === 0 ? <span className="px-1 text-center text-black dark:text-white">Auto</span> : <Image src={`/${n}.jpg`} alt="" fill sizes="80px" loading="lazy" className="object-cover" />}
-            {n > 0 && <span className="absolute bottom-0.5 right-1 rounded bg-black/60 px-1 text-[10px] text-white">{n}</span>}
-          </button>
-        ))}
-      </div>
-    </details>
-  );
-}
 
 function Choice<T extends string>({
   name,
@@ -236,10 +199,35 @@ export default function UiSettingsAdmin() {
       <Sect title="Launcher 04, 05, 06: imaginea de fundal (separat pentru fiecare stil și temă)">
         <div className="space-y-2">
           {BG_PICKERS.map((p) => (
-            <BgPicker key={p.key} title={p.title} value={s.launcherBgs[p.key]} onChange={(n) => update({ ...s, launcherBgs: { ...s.launcherBgs, [p.key]: n } })} />
+            <LauncherBgPicker
+              key={p.key}
+              title={p.title}
+              value={s.launcherBgs[p.key]}
+              custom={s.launcherCustom[p.key]}
+              onChange={(n) => update({ ...s, launcherBgs: { ...s.launcherBgs, [p.key]: n }, launcherCustom: { ...s.launcherCustom, [p.key]: { ...s.launcherCustom[p.key], url: '' } } })}
+              onCustom={(c) => update({ ...s, launcherCustom: { ...s.launcherCustom, [p.key]: c } })}
+            />
           ))}
         </div>
-        <p className="mt-2 text-xs text-black/55 dark:text-white/55">„Auto” alege singur o imagine potrivită: una întunecată pe tema întunecată, una deschisă pe cea luminoasă. Alegi separat imaginea pentru fiecare stil (04, 05, 06) și pentru tema întunecată și cea luminoasă; textul se adaptează automat la imagine. Se previzualizează imediat.</p>
+        <p className="mt-2 text-xs text-black/55 dark:text-white/55">Pentru fiecare stil (04, 05, 06) și pentru tema întunecată și cea luminoasă poți încărca o imagine proprie (din telefon sau calculator), poți lua una deja urcată (bloguri, versete, reels) sau poți alege una din imaginile aplicației. „Auto” alege singur o imagine potrivită. Culoarea textului se detectează singură (o poți schimba). Se previzualizează imediat; apasă „Salvează”.</p>
+      </Sect>
+
+      <Sect title="Launcher 03: listele de sub rubrici (ultimele 6)">
+        <div className="space-y-2">
+          {([
+            ['latestBlogs', 'Letzte Blogs', 'Primul blog apare mare, restul pe rânduri.'],
+            ['latestTests', 'Letzte Zeugnisse', 'Ultimele 6 mărturii; dacă sunt mai puține, câte sunt.'],
+            ['latestReels', 'Letzte Reels', 'Ultimele 6 reels; dacă sunt mai puține, câte sunt.'],
+          ] as const).map(([key, title, text]) => (
+            <label key={key} className="flex cursor-pointer items-start gap-3 rounded-lg border border-black/10 p-2.5 dark:border-white/15">
+              <input type="checkbox" checked={s[key]} onChange={(e) => update({ ...s, [key]: e.target.checked })} className="mt-1" />
+              <span>
+                <span className="block text-sm font-semibold text-black dark:text-white">Arată „{title}”</span>
+                <span className="block text-xs text-black/55 dark:text-white/55">{text}</span>
+              </span>
+            </label>
+          ))}
+        </div>
       </Sect>
 
       <Sect title="Pagina principală Launcher: ce rubrici se văd în listă">

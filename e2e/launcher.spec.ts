@@ -120,6 +120,34 @@ test('launcher 03: panou gri si ultimele bloguri sub rubrici', async ({ page }) 
   await latest.scrollIntoViewIfNeeded();
   await expect(latest.getByText('Ana', { exact: true })).toBeVisible();
   await expect(latest.getByRole('link', { name: /Toate blogurile/ })).toBeVisible();
+  // Dedesubt, ultimele marturii (pana la 6); reels apar doar daca le pornesti din admin.
+  const tests = page.getByTestId('launcher-latest-tests');
+  await tests.scrollIntoViewIfNeeded();
+  await expect(tests.getByText('Primul punct', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('launcher-latest-reels')).toHaveCount(0);
+});
+
+test('launcher 03: listele de sub rubrici se pornesc si se opresc din admin', async ({ page }) => {
+  await setup(page, 'launcher3', { latestBlogs: false, latestTests: false });
+  await page.goto('/');
+  await expect(page.locator('#launcher-home')).toBeVisible();
+  await expect(page.getByTestId('launcher-latest')).toHaveCount(0);
+  await expect(page.getByTestId('launcher-latest-tests')).toHaveCount(0);
+});
+
+test('versetul zilei: „inapoi" de pe telefon inchide ecranul si te intoarce pe pagina anterioara', async ({ page }) => {
+  await setup(page, 'launcher2');
+  await page.route('**/rest/v1/page_settings*', (r) =>
+    r.fulfill({ json: [{ page_id: 'verset', enabled: true }, { page_id: 'guest_read', enabled: true }, { page_id: 'guest_access', enabled: true }] }),
+  );
+  await page.route('**/rest/v1/daily_verses*', (r) => r.fulfill({ json: [] }));
+  await page.goto('/');
+  await expect(page.locator('#launcher-home')).toBeVisible();
+  await page.locator('#launcher-home a[href="/verset"]').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test('launcher 04: imagine pe tot ecranul, rubricile curg la derulare', async ({ page }) => {

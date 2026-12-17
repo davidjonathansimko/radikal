@@ -19,11 +19,13 @@ function written(row: TitledRow, lang: string): string {
 
 export function useRowTitles<T extends TitledRow>(rows: T[], lang: string): (row: T) => string {
   const { translateBatch } = useTranslation();
+  // Cheia cuprinde limba: la schimbarea limbii, titlurile se traduc din nou, nu raman cele vechi.
   const [translated, setTranslated] = useState<Record<string, string>>({});
+  const keyOf = (id: string) => `${lang}:${id}`;
 
   useEffect(() => {
     if (lang === 'ro') return;
-    const missing = rows.filter((r) => r.title && !written(r, lang) && translated[r.id] === undefined);
+    const missing = rows.filter((r) => r.title && !written(r, lang) && translated[keyOf(r.id)] === undefined);
     if (missing.length === 0) return;
     let alive = true;
     translateBatch(missing.map((r) => r.title), lang, 'ro')
@@ -33,7 +35,7 @@ export function useRowTitles<T extends TitledRow>(rows: T[], lang: string): (row
         setTranslated((prev) => {
           const next = { ...prev };
           missing.forEach((r, i) => {
-            next[r.id] = (out[i] || '').trim() || r.title;
+            next[keyOf(r.id)] = (out[i] || '').trim() || r.title;
           });
           return next;
         });
@@ -41,12 +43,13 @@ export function useRowTitles<T extends TitledRow>(rows: T[], lang: string): (row
     return () => {
       alive = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, lang, translateBatch, translated]);
 
   return useCallback(
     (row: T) => {
       if (lang === 'ro') return row.title;
-      return written(row, lang) || translated[row.id] || '';
+      return written(row, lang) || translated[`${lang}:${row.id}`] || '';
     },
     [lang, translated],
   );

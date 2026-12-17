@@ -2,8 +2,15 @@ import { launcherImage, smokeMask, softFade, splitReference } from '@/lib/launch
 
 describe('launcherImage', () => {
   it('foloseste imaginea aleasa din admin, cu culoarea de text potrivita', () => {
-    expect(launcherImage('hero', 'dark', 14)).toEqual({ src: '/14.jpg', tone: 'light' });
-    expect(launcherImage('hero', 'light', 4)).toEqual({ src: '/4.jpg', tone: 'dark' });
+    expect(launcherImage('hero', 'dark', 14)).toEqual({ src: '/14.jpg', tone: 'light', optimized: true });
+    expect(launcherImage('hero', 'light', 4)).toEqual({ src: '/4.jpg', tone: 'dark', optimized: true });
+  });
+
+  it('imaginea proprie are prioritate; doar Supabase trece prin optimizator', () => {
+    const own = 'https://abc.supabase.co/storage/v1/object/public/reels-media/launcher/x.jpg';
+    expect(launcherImage('hero', 'dark', 14, { url: own, tone: 'dark' })).toEqual({ src: own, tone: 'dark', optimized: true });
+    expect(launcherImage('hero', 'dark', 14, { url: 'https://example.com/a.jpg', tone: 'light' })).toMatchObject({ tone: 'light', optimized: false });
+    expect(launcherImage('hero', 'dark', 14, { url: '', tone: 'dark' }).src).toBe('/14.jpg');
   });
 
   it('alege singur imaginea, dupa stil si tema, cand e „Auto" sau alegerea nu e valida', () => {

@@ -122,7 +122,7 @@ export default function ReadTime({ table, id, lang, color = 'text-black/45 dark:
 
   return (
     <span ref={ref} className={`inline-flex items-center gap-1 whitespace-nowrap ${color} ${className}`} data-testid="read-time">
-      {value !== null && (
+      {value !== null && value > 0 && (
         <>
           <svg className="h-[0.95em] w-[0.95em] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="8.5" />

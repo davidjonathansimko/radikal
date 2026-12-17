@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react';
 import { getSupabaseClient } from '@/lib/supabase';
-import { LAUNCHER_BG_COUNT, LAUNCHER_BG_DEFAULTS, LAUNCHER_BG_KEYS, type LauncherBgs } from '@/lib/launcherBg';
+import { LAUNCHER_BG_COUNT, LAUNCHER_BG_DEFAULTS, LAUNCHER_BG_KEYS, LAUNCHER_CUSTOM_DEFAULTS, type LauncherBgs, type LauncherCustoms } from '@/lib/launcherBg';
 
 /** Stilul de culoare al intregii aplicatii (fiecare are varianta intunecata si cea luminoasa). */
 export type ThemeStyle = 'classic' | 'paper' | 'midnight' | 'forest' | 'stone' | 'glass' | 'ocean' | 'lavender' | 'sand' | 'rose' | 'graphite' | 'ember' | 'cream';
@@ -49,6 +49,12 @@ export interface UiSettings extends Record<UiToggleKey, boolean> {
   featuredBlogId: string;
   /** Imaginea de fundal a stilurilor Launcher 04-06, separat pentru tema intunecata si cea luminoasa: 1-29 (din public), 0 = automat. */
   launcherBgs: LauncherBgs;
+  /** Imagine proprie (incarcata sau luata din baza de date) pentru Launcher 04-06, pe tema; are prioritate fata de `launcherBgs`. */
+  launcherCustom: LauncherCustoms;
+  /** Launcher 03: listele de sub rubrici (ultimele 6 din fiecare). */
+  latestBlogs: boolean;
+  latestTests: boolean;
+  latestReels: boolean;
   themeStyle: ThemeStyle;
   barBehavior: BarBehavior;
   barStyle: BarStyle;
@@ -72,6 +78,10 @@ export const UI_DEFAULTS: UiSettings = {
   homeContact: false,
   featuredBlogId: '',
   launcherBgs: LAUNCHER_BG_DEFAULTS,
+  launcherCustom: LAUNCHER_CUSTOM_DEFAULTS,
+  latestBlogs: true,
+  latestTests: true,
+  latestReels: false,
   themeStyle: 'classic',
   barBehavior: 'always',
   barStyle: 'pill',
@@ -313,6 +323,17 @@ function normalizeBgs(v: unknown, legacy: unknown): LauncherBgs {
   return out;
 }
 
+function normalizeCustom(v: unknown): LauncherCustoms {
+  const src = (v && typeof v === 'object' ? v : {}) as Record<string, { url?: unknown; tone?: unknown } | undefined>;
+  const out = { ...LAUNCHER_CUSTOM_DEFAULTS };
+  for (const k of LAUNCHER_BG_KEYS) {
+    const mine = src[k];
+    const url = typeof mine?.url === 'string' && /^https?:\/\//.test(mine.url) ? mine.url : '';
+    out[k] = { url, tone: mine?.tone === 'light' || mine?.tone === 'dark' ? mine.tone : LAUNCHER_CUSTOM_DEFAULTS[k].tone };
+  }
+  return out;
+}
+
 function normalize(v: Partial<UiSettings> | null | undefined): UiSettings {
   const o = v ?? {};
   return {
@@ -324,6 +345,10 @@ function normalize(v: Partial<UiSettings> | null | undefined): UiSettings {
     homeContact: typeof o.homeContact === 'boolean' ? o.homeContact : UI_DEFAULTS.homeContact,
     featuredBlogId: typeof o.featuredBlogId === 'string' ? o.featuredBlogId : '',
     launcherBgs: normalizeBgs(o.launcherBgs, (o as { launcherBg?: unknown }).launcherBg),
+    launcherCustom: normalizeCustom(o.launcherCustom),
+    latestBlogs: typeof o.latestBlogs === 'boolean' ? o.latestBlogs : UI_DEFAULTS.latestBlogs,
+    latestTests: typeof o.latestTests === 'boolean' ? o.latestTests : UI_DEFAULTS.latestTests,
+    latestReels: typeof o.latestReels === 'boolean' ? o.latestReels : UI_DEFAULTS.latestReels,
     themeStyle: ONE_OF(o.themeStyle, THEME_STYLES.map((x) => x.id), UI_DEFAULTS.themeStyle),
     barBehavior: ONE_OF(o.barBehavior, BAR_BEHAVIORS.map((x) => x.id), UI_DEFAULTS.barBehavior),
     miniSheetFx: ONE_OF(o.miniSheetFx, MINI_SHEET_FX.map((x) => x.id), UI_DEFAULTS.miniSheetFx),

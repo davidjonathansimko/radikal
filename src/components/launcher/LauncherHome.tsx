@@ -11,7 +11,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import type { AppLayout } from '@/lib/uiSettings';
-import type { LauncherBgs } from '@/lib/launcherBg';
+import type { LauncherBgs, LauncherCustoms } from '@/lib/launcherBg';
 import LauncherIcon from '@/components/launcher/LauncherIcon';
 import LauncherLatest from '@/components/launcher/LauncherLatest';
 import LauncherFog from '@/components/launcher/LauncherFog';
@@ -36,6 +36,8 @@ export interface LauncherHomeProps {
   featuredId: string;
   /** Imaginile de fundal alese (1-29 din public) pentru stilurile 04-06, pe tema; 0 = aleasa automat. */
   bgs: LauncherBgs;
+  /** Imaginile proprii (din admin), care au prioritate fata de `bgs`. */
+  customs: LauncherCustoms;
 }
 
 export default function LauncherHome(props: LauncherHomeProps) {
@@ -135,7 +137,7 @@ function LauncherPlain({ verse, reference, enabledPages, instant, variant, featu
       }}
     >
       {/* Fum lin pe toata latimea, fara chenar si fara linii: se vede si pe tema luminoasa (gri deschis pe alb) si pe cea intunecata. */}
-      {graySoft ? <LauncherFog height={640} light={0.15} dark={0.2} /> : <LauncherFog height={288} light={0.05} dark={0.07} />}
+      {graySoft ? <LauncherFog height={600} light={0.17} dark={0.17} /> : <LauncherFog height={288} light={0.06} dark={0.08} />}
       {content}
       {graySoft && <LauncherLatest lang={lang} instant={instant} featuredId={featuredId} />}
     </div>
