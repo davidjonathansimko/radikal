@@ -8,7 +8,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useTheme } from '@/hooks/useTheme';
 import { useHaptic } from '@/hooks/useHaptic';
@@ -29,7 +29,7 @@ import SearchModal from '@/components/SearchModal';
 import ReelsIcon from '@/components/ReelsIcon';
 import WayTitle from '@/components/WayTitle';
 import { MARTURII_ACTIVE_KEY } from '@/lib/marturiiSession';
-import { installNavTracking, trackPath } from '@/lib/navHistory';
+import { installNavTracking, trackPath, jumpToTopLevel } from '@/lib/navHistory';
 import UpLink from '@/components/content/UpLink';
 import { useGuestMode, clearGuestMode, isGuestMode } from '@/hooks/useGuestMode';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
@@ -102,6 +102,7 @@ export default function Navigation() {
   
   // Mobile menu state / Mobile Menü-Status / Stare meniu mobil
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const router = useRouter();
   
   // Search modal state / Such-Modal-Status / Stare modal căutare
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -255,6 +256,18 @@ export default function Navigation() {
       else next.add(year);
       return next;
     });
+  };
+
+  /**
+   * Din meniul hamburger: salt direct la o rubrica principala. Istoricul se intoarce la pagina principala si abia apoi
+   * se adauga rubrica noua, ca „inapoi" sa duca la pagina principala, nu prin tot drumul parcurs prin meniu.
+   */
+  const goTopLevel = (e: React.MouseEvent, href: string) => {
+    e.preventDefault();
+    setIsMobileMenuOpen(false);
+    setShowMobileBlogsDropdown(false);
+    setShowMobileZeugnisseDropdown(false);
+    jumpToTopLevel(href, (h) => router.push(h), (h) => router.replace(h));
   };
 
   // Initialize Supabase client / Supabase-Client initialisieren / Inițializează clientul Supabase
@@ -1344,7 +1357,7 @@ export default function Navigation() {
                         {/* All Blogs link */}
                         <Link
                           href="/blogs"
-                          onClick={() => { setIsMobileMenuOpen(false); setShowMobileBlogsDropdown(false); }}
+                          onClick={(e) => goTopLevel(e, '/blogs')}
                           className="flex items-center gap-2 py-1.5 text-[18px] sm:text-[22px] text-black/60 dark:text-white/60 hover:text-black dark:hover:text-white transition-colors"
                         >
                           <svg className="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -1382,7 +1395,7 @@ export default function Navigation() {
                                   <Link
                                     key={`${monthItem.year}-${monthItem.month}`}
                                     href={`/blogs?year=${monthItem.year}&month=${monthItem.month + 1}`}
-                                    onClick={() => { setIsMobileMenuOpen(false); setShowMobileBlogsDropdown(false); }}
+                                    onClick={(e) => goTopLevel(e, `/blogs?year=${monthItem.year}&month=${monthItem.month + 1}`)}
                                     className="flex items-center gap-2 py-1.5 text-[16px] sm:text-[18px] text-black/50 dark:text-white/50 hover:text-black dark:hover:text-white transition-colors"
                                   >
                                     <svg className="w-3 h-3 flex-shrink-0" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -1405,75 +1418,11 @@ export default function Navigation() {
                       </div>
                     )}
                   </div>
-                ) : item.href === '/marturii' ? (
-                  /* Pasul 2708017 — mărturiile au acum aceleaşi rafturi ca blogurile */
-                  <div key={item.href}>
-                    <button
-                      onClick={() => setShowMobileZeugnisseDropdown(!showMobileZeugnisseDropdown)}
-                      className={`w-full text-left text-[28px] sm:text-[34px] font-light py-2 transition-colors duration-200 flex items-center justify-between ${
-                        pathname.startsWith('/marturii')
-                          ? 'text-black dark:text-white'
-                          : 'text-black/90 dark:text-white/90 hover:text-black dark:hover:text-white'
-                      }`}
-                    >
-                      <span>{item.label}</span>
-                      <svg className={`w-5 h-5 transition-transform duration-300 ${showMobileZeugnisseDropdown ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 9l-7 7-7-7" />
-                      </svg>
-                    </button>
-                    {showMobileZeugnisseDropdown && (
-                      <div className="ml-4 mt-0.5 space-y-0 border-l border-black/15 dark:border-white/15 pl-4 mb-1 max-h-[30vh] overflow-y-auto">
-                        <Link
-                          href="/marturii"
-                          onClick={() => { setIsMobileMenuOpen(false); setShowMobileZeugnisseDropdown(false); }}
-                          className="block py-1.5 text-[18px] sm:text-[22px] text-black/60 dark:text-white/60 hover:text-black dark:hover:text-white transition-colors"
-                        >
-                          {language === 'de' ? 'Rubriken' : language === 'en' ? 'Sections' : language === 'ro' ? 'Rubrici' : 'Рубрики'}
-                        </Link>
-                        <Link
-                          href="/marturii/toate"
-                          onClick={() => { setIsMobileMenuOpen(false); setShowMobileZeugnisseDropdown(false); }}
-                          className="block py-1.5 text-[18px] sm:text-[22px] text-black/60 dark:text-white/60 hover:text-black dark:hover:text-white transition-colors"
-                        >
-                          {language === 'de' ? 'Alle Zeugnisse' : language === 'en' ? 'All Testimonies' : language === 'ro' ? 'Toate Mărturiile' : 'Все свидетельства'}
-                        </Link>
-                        {testimonyYears.map((yearGroup) => (
-                          <div key={yearGroup.year}>
-                            <button
-                              onClick={() => toggleTestimonyYear(yearGroup.year, true)}
-                              className="flex w-full items-center gap-2 py-1.5 text-[18px] sm:text-[22px] text-black/60 dark:text-white/60 hover:text-black dark:hover:text-white transition-colors"
-                            >
-                              <span className="flex-1 text-left font-medium">{yearGroup.year}</span>
-                              <span className="text-xs text-black/30 dark:text-white/30 mr-1">{yearGroup.totalCount}</span>
-                              <svg className={`w-3 h-3 transition-transform duration-200 ${expandedMobileTestimonyYears.has(yearGroup.year) ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                              </svg>
-                            </button>
-                            {expandedMobileTestimonyYears.has(yearGroup.year) && (
-                              <div className="ml-3 border-l border-black/10 dark:border-white/10 pl-3">
-                                {yearGroup.months.map((m) => (
-                                  <Link
-                                    key={`${m.year}-${m.month}`}
-                                    href={`/marturii/toate?year=${m.year}&month=${m.month + 1}`}
-                                    onClick={() => { setIsMobileMenuOpen(false); setShowMobileZeugnisseDropdown(false); }}
-                                    className="flex items-center gap-2 py-1 text-[16px] sm:text-[19px] text-black/50 dark:text-white/50 hover:text-black dark:hover:text-white transition-colors"
-                                  >
-                                    <span className="flex-1">{m.label.replace(` ${m.year}`, '')}</span>
-                                    <span className="text-xs text-black/30 dark:text-white/30">{m.count}</span>
-                                  </Link>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
                 ) : (
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={() => setIsMobileMenuOpen(false)}
+                    onClick={(e) => goTopLevel(e, item.href)}
                     className={`block text-[28px] sm:text-[34px] font-light py-2 transition-colors duration-200 ${
                       pathname === item.href
                         ? 'text-black dark:text-white'

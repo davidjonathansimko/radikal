@@ -8,7 +8,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { createPortal } from 'react-dom';
-import { hub, useAudioHub, getNav, type HubTrack, type HubMode } from '@/lib/audioHub';
+import { hub, useAudioHub, getNav, listWindow, type HubTrack, type HubMode } from '@/lib/audioHub';
 import { fetchCatalog, type Catalog, type CatalogTrack } from '@/lib/audioCatalog';
 import { useUiSettings, type MiniSheetStyle } from '@/lib/uiSettings';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -19,13 +19,13 @@ import { fetchTestimonyGroups, type TestimonyGroups } from '@/lib/testimonyCatal
 import { useTrackTitles, useCategories, categoryOf } from '@/hooks/useTrackTitles';
 import { useSeriesTitle } from '@/lib/blogSeries';
 import AnimatedPlayIcon from '@/components/AnimatedPlayIcon';
-import { Cover, PlayIcon, fmt, useSheetDrag } from '@/components/MiniPlayerParts';
+import { Cover, PlayIcon, ReplayIcon, fmt, useSheetDrag } from '@/components/MiniPlayerParts';
 
 const T = {
-  de: { queue: 'Hörliste', recommended: 'Empfohlene Blogs', latest: 'Letzte Blogs', series: 'Serie', random: 'Zufälligen Artikel wiedergeben', stop: 'Beenden', open: 'Zum Artikel', close: 'Schließen', sleep: 'Einschlafen', off: 'Aus', end: 'Bis zum Ende', min: 'Min.', offline: 'Offline speichern', offlineOn: 'Offline gespeichert', empty: 'Keine Audiodatei verfügbar. Tippe auf Play, um es erneut zu versuchen.', modeStop: 'Danach Ende', modeContinue: 'Weiter abspielen', modeRepeat: 'Artikel wiederholen', prev: 'Zurück', next: 'Weiter', hold: 'Gedrückt halten zum Spulen' },
-  en: { queue: 'Listening list', recommended: 'Recommended blogs', latest: 'Latest blogs', series: 'Series', random: 'Play a random article', stop: 'Stop', open: 'Go to article', close: 'Close', sleep: 'Sleep timer', off: 'Off', end: 'Until the end', min: 'min', offline: 'Save offline', offlineOn: 'Saved offline', empty: 'No audio available. Tap Play to try again.', modeStop: 'Stop after', modeContinue: 'Keep playing', modeRepeat: 'Repeat article', prev: 'Previous', next: 'Next', hold: 'Hold to seek' },
-  ro: { queue: 'Lista de ascultare', recommended: 'Bloguri recomandate', latest: 'Ultimele bloguri', series: 'Serie', random: 'Redă un articol aleatoriu', stop: 'Oprește', open: 'Spre articol', close: 'Închide', sleep: 'Temporizator de somn', off: 'Oprit', end: 'Până la sfârșit', min: 'min', offline: 'Salvează pe telefon', offlineOn: 'Salvat pe telefon', empty: 'Nu există audio. Atinge Play ca să încerci din nou.', modeStop: 'Apoi se oprește', modeContinue: 'Continuă', modeRepeat: 'Repetă articolul', prev: 'Înapoi', next: 'Înainte', hold: 'Ține apăsat ca să derulezi' },
-  ru: { queue: 'Список прослушивания', recommended: 'Рекомендуемые блоги', latest: 'Последние блоги', series: 'Серия', random: 'Случайная статья', stop: 'Остановить', open: 'К статье', close: 'Закрыть', sleep: 'Таймер сна', off: 'Выкл.', end: 'До конца', min: 'мин', offline: 'Сохранить офлайн', offlineOn: 'Сохранено офлайн', empty: 'Аудио недоступно. Нажмите Play, чтобы повторить.', modeStop: 'Потом стоп', modeContinue: 'Дальше', modeRepeat: 'Повторить статью', prev: 'Назад', next: 'Далее', hold: 'Удерживайте для перемотки' },
+  de: { queue: 'Hörliste', myList: 'Meine Hörliste fortsetzen', replay: 'Nochmal', recommended: 'Empfohlene Blogs', latest: 'Letzte Blogs', series: 'Serie', random: 'Zufälligen Artikel wiedergeben', stop: 'Beenden', open: 'Zum Artikel', close: 'Schließen', sleep: 'Einschlafen', off: 'Aus', end: 'Bis zum Ende', min: 'Min.', offline: 'Offline speichern', offlineOn: 'Offline gespeichert', empty: 'Keine Audiodatei verfügbar. Tippe auf Play, um es erneut zu versuchen.', modeStop: 'Danach Ende', modeContinue: 'Weiter abspielen', modeRepeat: 'Artikel wiederholen', prev: 'Zurück', next: 'Weiter', hold: 'Gedrückt halten zum Spulen' },
+  en: { queue: 'Listening list', myList: 'Resume my listening list', replay: 'Replay', recommended: 'Recommended blogs', latest: 'Latest blogs', series: 'Series', random: 'Play a random article', stop: 'Stop', open: 'Go to article', close: 'Close', sleep: 'Sleep timer', off: 'Off', end: 'Until the end', min: 'min', offline: 'Save offline', offlineOn: 'Saved offline', empty: 'No audio available. Tap Play to try again.', modeStop: 'Stop after', modeContinue: 'Keep playing', modeRepeat: 'Repeat article', prev: 'Previous', next: 'Next', hold: 'Hold to seek' },
+  ro: { queue: 'Lista de ascultare', myList: 'Continuă lista mea de ascultare', replay: 'Din nou', recommended: 'Bloguri recomandate', latest: 'Ultimele bloguri', series: 'Serie', random: 'Redă un articol aleatoriu', stop: 'Oprește', open: 'Spre articol', close: 'Închide', sleep: 'Temporizator de somn', off: 'Oprit', end: 'Până la sfârșit', min: 'min', offline: 'Salvează pe telefon', offlineOn: 'Salvat pe telefon', empty: 'Nu există audio. Atinge Play ca să încerci din nou.', modeStop: 'Apoi se oprește', modeContinue: 'Continuă', modeRepeat: 'Repetă articolul', prev: 'Înapoi', next: 'Înainte', hold: 'Ține apăsat ca să derulezi' },
+  ru: { queue: 'Список прослушивания', myList: 'Продолжить мой список', replay: 'Ещё раз', recommended: 'Рекомендуемые блоги', latest: 'Последние блоги', series: 'Серия', random: 'Случайная статья', stop: 'Остановить', open: 'К статье', close: 'Закрыть', sleep: 'Таймер сна', off: 'Выкл.', end: 'До конца', min: 'мин', offline: 'Сохранить офлайн', offlineOn: 'Сохранено офлайн', empty: 'Аудио недоступно. Нажмите Play, чтобы повторить.', modeStop: 'Потом стоп', modeContinue: 'Дальше', modeRepeat: 'Повторить статью', prev: 'Назад', next: 'Далее', hold: 'Удерживайте для перемотки' },
 } as const;
 
 type Variant = Exclude<MiniSheetStyle, 'classic'>;
@@ -208,10 +208,11 @@ function Row({
 }) {
   const hubState = useAudioHub();
   const now = active && hubState.playing;
+  const done = active && hubState.ended;
   return (
     <li className={`flex items-center gap-1 rounded-2xl border ${active ? pal.activeRow : pal.idleRow}`} data-now-playing={now ? 'true' : undefined}>
       {/* Piesa care ruleaza: atingerea o pune pe pauza (si invers), nu o reia de la capat. */}
-      <button type="button" onClick={active && !onRemove ? () => hub.toggle() : onPlay} className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left" style={{ minHeight: 0 }} aria-label={`${now ? 'Pause' : 'Play'}: ${title}`}>
+      <button type="button" onClick={active && !onRemove ? () => hub.toggle() : onPlay} className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left" style={{ minHeight: 0 }} aria-label={`${done ? 'Replay' : now ? 'Pause' : 'Play'}: ${title}`}>
         <span className={`flex w-5 shrink-0 items-center justify-center text-center text-sm ${active ? `font-bold ${pal.ink}` : pal.soft}`}>{now ? <Eq /> : n}</span>
         <Cover src={track.imageUrl} size={46} radius={10} />
         <span className="min-w-0 flex-1">
@@ -220,7 +221,7 @@ function Row({
         </span>
         {!onRemove && (
           <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${pal.primary}`} aria-hidden="true">
-            <PlayIcon playing={now} size={15} />
+            {done ? <ReplayIcon size={16} /> : <PlayIcon playing={now} size={15} />}
           </span>
         )}
       </button>
@@ -307,6 +308,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const latest = useMemo(() => (catalog?.all ?? []).slice(0, 8), [catalog]);
   const all = useMemo<HubTrack[]>(() => {
     const list: CatalogTrack[] = [
+      ...s.list,
       ...s.queue,
       ...(catalog?.recommended ?? []),
       ...latest,
@@ -314,7 +316,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
       ...Object.values(groups ?? {}).flat(),
     ];
     return [...(track ? [track] : []), ...list.map((x) => ({ ...x, lang }))];
-  }, [track, s.queue, catalog, latest, groups, lang]);
+  }, [track, s.list, s.queue, catalog, latest, groups, lang]);
   const titleOf = useTrackTitles(all, lang);
   const seriesTitle = useSeriesTitle(catalog ? catalog.series.map((x) => x.series) : null, lang);
 
@@ -325,7 +327,9 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const catOf = (x: CatalogTrack) => categoryOf(cats, { ...x, lang }, lang);
   const title = titleOf(track);
   const fx = ui.miniSheetFx;
-  const play = (x: CatalogTrack) => void hub.playBlog({ ...x, lang });
+  /** O piesa din „sectiunea" ei: sectiunea devine lista activa, iar piesa porneste de la inceput (cea curenta doar se pune pe pauza / reia). */
+  const playIn = (id: string, tracks: CatalogTrack[], i: number) =>
+    void hub.playFrom(id, tracks.map((x) => ({ ...x, lang })), i);
   const modes: { id: HubMode; label: string }[] = [
     { id: 'stop', label: t.modeStop },
     { id: 'continue', label: t.modeContinue },
@@ -516,21 +520,27 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
 
           <div className={`mt-2 flex items-center justify-center gap-5 ${pal.ink}`}>
             <div className="h-12 w-12">
-              {nav.hasPrev && (
+              {nav.hasPrev ? (
                 <HoldSeek dir={-1} onTap={() => void hub.prev()} label={`${t.prev} · ${t.hold}`}>
                   <svg className="h-7 w-7" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z" /></svg>
                 </HoldSeek>
+              ) : (
+                <span className="flex h-12 w-12 items-center justify-center opacity-25" aria-hidden="true">
+                  <svg className="h-7 w-7" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z" /></svg>
+                </span>
               )}
             </div>
             <button
               type="button"
               onClick={() => hub.toggle()}
-              aria-label="Play/Pause"
+              aria-label={s.ended ? 'Replay' : 'Play/Pause'}
               className={`flex items-center justify-center rounded-full shadow-lg ${pal.primary}`}
               style={{ width: bigPlay, height: bigPlay }}
             >
               {s.loading ? (
                 <span className="block h-7 w-7 animate-spin rounded-full border-[3px] border-current border-t-transparent" />
+              ) : s.ended ? (
+                <ReplayIcon size={32} />
               ) : s.playing ? (
                 <PlayIcon playing size={32} />
               ) : (
@@ -538,10 +548,14 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
               )}
             </button>
             <div className="h-12 w-12">
-              {nav.hasNext && (
+              {nav.hasNext ? (
                 <HoldSeek dir={1} onTap={() => void hub.next()} label={`${t.next} · ${t.hold}`}>
                   <svg className="h-7 w-7" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z" /></svg>
                 </HoldSeek>
+              ) : (
+                <span className="flex h-12 w-12 items-center justify-center opacity-25" aria-hidden="true">
+                  <svg className="h-7 w-7" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z" /></svg>
+                </span>
               )}
             </div>
           </div>
@@ -604,23 +618,35 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
           )}
 
           <div ref={listAnchor} className="scroll-mt-12" aria-hidden="true" />
-          {(ui.queue || s.queue.length > 0) &&
+          {s.list.length > 0 &&
             section(
               t.queue,
-              <>
-                <Row n={1} track={track} active title={title} category={cat} pal={pal} onPlay={() => hub.toggle()} />
-                {s.queue.map((q, i) => (
-                  <Row key={q.slug} n={i + 2} track={q} active={false} title={titleOf({ ...q, lang })} category={catOf(q)} pal={pal} onPlay={() => void hub.playQueueIndex(i)} onRemove={() => hub.removeFromQueue(i)} />
-                ))}
-              </>,
+              listWindow(s).map(({ track: x, index }) => (
+                <Row
+                  key={`${x.slug}-${index}`}
+                  n={index + 1}
+                  track={x}
+                  active={index === s.listIndex}
+                  title={titleOf({ ...x, lang })}
+                  category={catOf(x)}
+                  pal={pal}
+                  onPlay={() => (index === s.listIndex ? hub.toggle() : void hub.playFrom(s.listId, s.list, index))}
+                  onRemove={s.listId === 'custom' && index !== s.listIndex ? () => hub.removeFromQueue(index) : undefined}
+                />
+              )),
               'queue',
             )}
+          {s.listId !== 'custom' && s.queue.length > 0 && (
+            <button type="button" onClick={() => void hub.playCustom()} className={`mt-3 w-full rounded-2xl border px-3 py-2.5 text-sm font-semibold ${pal.line} ${pal.ink}`}>
+              {t.myList} ({s.queue.length})
+            </button>
+          )}
 
           {catalog && catalog.recommended.length > 0 &&
             section(
               t.recommended,
               catalog.recommended.map((x, i) => (
-                <Row key={x.slug} n={i + 1} track={x} active={x.slug === track.slug} title={titleOf({ ...x, lang })} category={catOf(x)} pal={pal} onPlay={() => play(x)} />
+                <Row key={x.slug} n={i + 1} track={x} active={x.slug === track.slug} title={titleOf({ ...x, lang })} category={catOf(x)} pal={pal} onPlay={() => playIn('rec', catalog.recommended, i)} />
               )),
               'rec',
             )}
@@ -629,7 +655,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             section(
               t.latest,
               latest.map((x, i) => (
-                <Row key={x.slug} n={i + 1} track={x} active={x.slug === track.slug} title={titleOf({ ...x, lang })} category={catOf(x)} pal={pal} onPlay={() => play(x)} />
+                <Row key={x.slug} n={i + 1} track={x} active={x.slug === track.slug} title={titleOf({ ...x, lang })} category={catOf(x)} pal={pal} onPlay={() => playIn('latest', latest, i)} />
               )),
               'latest',
             )}
@@ -638,7 +664,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             section(
               `${t.series}: ${seriesTitle(g.series) || '…'}`,
               g.tracks.map((x, i) => (
-                <Row key={x.slug} n={i + 1} track={x} active={x.slug === track.slug} title={titleOf({ ...x, lang })} category={catOf(x)} pal={pal} onPlay={() => play(x)} />
+                <Row key={x.slug} n={i + 1} track={x} active={x.slug === track.slug} title={titleOf({ ...x, lang })} category={catOf(x)} pal={pal} onPlay={() => playIn(`series:${g.series.id}`, g.tracks, i)} />
               )),
               `series-${g.series.id}`,
             ),
@@ -651,7 +677,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             return section(
               `${TESTIMONIES[lang]}: ${r.name || '…'}`,
               list.map((x, i) => (
-                <Row key={x.slug} n={i + 1} track={x} active={x.slug === track.slug} title={titleOf({ ...x, lang })} category={TESTIMONIES[lang]} pal={pal} onPlay={() => play(x)} />
+                <Row key={x.slug} n={i + 1} track={x} active={x.slug === track.slug} title={titleOf({ ...x, lang })} category={TESTIMONIES[lang]} pal={pal} onPlay={() => playIn(`tests:${r.id}`, list, i)} />
               )),
               `testimonies-${r.id}`,
             );

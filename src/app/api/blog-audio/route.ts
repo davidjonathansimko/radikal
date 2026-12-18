@@ -22,7 +22,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
-import { splitUnits, pcmFromWav, trimClip, assemble, encodeMp3, type AudioTimings, type Clip } from '@/lib/audioTimings';
+import { splitUnits, unitSpeechInput, pcmFromWav, trimClip, assemble, encodeMp3, type AudioTimings, type Clip } from '@/lib/audioTimings';
 import { synthesizeWav } from '@/lib/googleTts';
 import { speechText, pauseMarkRegex } from '@/lib/speechText';
 
@@ -279,7 +279,7 @@ export async function POST(request: NextRequest) {
           const i = next++;
           if (i >= units.length) return;
           try {
-            const wav = await synthesizeWav(speechText(units[i].text, language), language, speakingRate, apiKey);
+            const wav = await synthesizeWav(speechText(unitSpeechInput(units[i]), language), language, speakingRate, apiKey);
             clips[i] = trimClip(pcmFromWav(wav));
           } catch (e) {
             failure = `Generarea vocii a eșuat la fragmentul ${i + 1} din ${units.length}: ${e instanceof Error ? e.message : 'eroare'}`;

@@ -1,0 +1,153 @@
+import { hub, listWindow, getNav, type HubTrack } from '@/lib/audioHub';
+
+jest.mock('@/lib/uiSettings', () => ({
+  getUiSettingsSync: () => ({ offlineAudio: false, miniPlayerSheet: 'modern', miniPlayer: 'bar', resumePos: true, queue: true }),
+}));
+jest.mock('@/lib/mediaArtwork', () => ({ wideArtwork: jest.fn(), ARTWORK_SIZE: '512x512' }));
+jest.mock('@/lib/blogSpeech', () => ({ loadSpeechText: jest.fn(), buildSpeechUrl: jest.fn() }));
+jest.mock('@/lib/audioCatalog', () => ({ fetchCatalog: jest.fn().mockResolvedValue({ all: [], recommended: [], series: [] }) }));
+
+class FakeAudio {
+  static last: FakeAudio | null = null;
+  currentTime = 0;
+  duration = 100;
+  paused = true;
+  ended = false;
+  volume = 1;
+  preload = '';
+  private handlers: Record<string, (() => void)[]> = {};
+  constructor(public src: string) {
+    FakeAudio.last = this;
+  }
+  addEventListener(name: string, fn: () => void) {
+    (this.handlers[name] ||= []).push(fn);
+  }
+  removeEventListener(name: string, fn: () => void) {
+    this.handlers[name] = (this.handlers[name] || []).filter((f) => f !== fn);
+  }
+  play() {
+    this.paused = false;
+    (this.handlers.play || []).forEach((f) => f());
+    return Promise.resolve();
+  }
+  pause() {
+    this.paused = true;
+    (this.handlers.pause || []).forEach((f) => f());
+  }
+  finish() {
+    this.currentTime = this.duration;
+    this.ended = true;
+    this.paused = true;
+    (this.handlers.ended || []).forEach((f) => f());
+  }
+}
+
+const track = (n: number): HubTrack => ({ slug: `m-t${n}`, lang: 'de', title: `T${n}`, href: `/marturii/m/t${n}` });
+const four = [1, 2, 3, 4].map(track);
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+beforeAll(() => {
+  (global as unknown as { Audio: unknown }).Audio = FakeAudio;
+  (global as unknown as { fetch: unknown }).fetch = jest.fn().mockResolvedValue({ json: () => Promise.resolve({ audioUrl: 'http://x/a.mp3' }) });
+});
+
+beforeEach(() => {
+  localStorage.clear();
+  hub.stop();
+});
+
+const idx = () => hub.getState().listIndex;
+const win = () => listWindow(hub.getState()).map((w) => w.index + 1);
+
+describe('Hörliste: lista activa, next / previous, fereastra de 3', () => {
+  it('fereastra urmeaza directia: inainte piesa curenta e prima, inapoi e ultima, la capete se opreste', async () => {
+    await hub.playFrom('c', four, 0);
+    expect(win()).toEqual([1, 2, 3]);
+    await hub.next();
+    expect(idx()).toBe(1);
+    expect(win()).toEqual([2, 3, 4]);
+    await hub.next();
+    await hub.next();
+    expect(idx()).toBe(3);
+    expect(win()).toEqual([2, 3, 4]);
+    expect(getNav(hub.getState()).hasNext).toBe(false);
+    await hub.prev();
+    expect(idx()).toBe(2);
+    expect(win()).toEqual([1, 2, 3]);
+    await hub.next();
+    expect(win()).toEqual([2, 3, 4]);
+    // Lista ramane intreaga: nimic nu se scoate cand e ascultat.
+    expect(hub.getState().list).toHaveLength(4);
+  });
+
+  it('la prima piesa nu exista „anterior"; un articol singur nu are nici anterior, nici urmator', async () => {
+    await hub.playFrom('c', four, 0);
+    expect(getNav(hub.getState())).toEqual({ hasNext: true, hasPrev: false });
+    await hub.playBlog(track(9));
+    expect(hub.getState().listId).toBe('single');
+    expect(getNav(hub.getState())).toEqual({ hasNext: false, hasPrev: false });
+  });
+
+  it('doar piesa curenta isi tine locul: cea lasata in urma reincepe de la inceput', async () => {
+    await hub.playFrom('c', four, 0);
+    FakeAudio.last!.currentTime = 34;
+    await hub.next();
+    expect(localStorage.getItem('radikalAudioPos:m-t1:de')).toBeNull();
+    expect(FakeAudio.last!.currentTime).toBe(0);
+  });
+
+  it('dupa ultima piesa: ramane playerul, „ended"; Play = Replay de la inceput; Next e dezactivat', async () => {
+    jest.useFakeTimers();
+    await hub.playFrom('c', four, 3);
+    const a = FakeAudio.last!;
+    a.finish();
+    expect(hub.getState().ended).toBe(true);
+    expect(hub.getState().track?.slug).toBe('m-t4');
+    expect(getNav(hub.getState()).hasNext).toBe(false);
+    hub.toggle();
+    expect(hub.getState().ended).toBe(false);
+    expect(a.currentTime).toBe(0);
+    expect(a.paused).toBe(false);
+    jest.useRealTimers();
+  });
+
+  it('intre doua piese din lista sunt 2 secunde de liniste, apoi porneste urmatoarea', async () => {
+    jest.useFakeTimers();
+    await hub.playFrom('c', four, 0);
+    FakeAudio.last!.finish();
+    expect(hub.getState().gap).toBe(true);
+    expect(idx()).toBe(0);
+    jest.advanceTimersByTime(1900);
+    expect(idx()).toBe(0);
+    jest.advanceTimersByTime(200);
+    jest.useRealTimers();
+    await flush();
+    expect(idx()).toBe(1);
+    expect(hub.getState().gap).toBe(false);
+  });
+
+  it('„Ascultă capitolul" continua de unde ai ramas in lista; la sfarsitul listei reincepe de la inceput', async () => {
+    await hub.playList(four, 'ch1');
+    await hub.next();
+    await hub.next();
+    FakeAudio.last!.currentTime = 50;
+    FakeAudio.last!.pause();
+    hub.stop();
+    await hub.playList(four, 'ch1');
+    expect(idx()).toBe(2);
+    expect(FakeAudio.last!.currentTime).toBe(0); // locul se aplica la incarcarea metadatelor
+    hub.stop();
+    expect(JSON.parse(localStorage.getItem('radikalListPos:ch1')!).slug).toBe('m-t3');
+  });
+
+  it('lista ta personalizata nu e inlocuita de alte liste si se poate relua', async () => {
+    hub.enqueue(track(7));
+    hub.enqueue(track(8));
+    await hub.playFrom('rec', four, 1);
+    expect(hub.getState().listId).toBe('rec');
+    expect(hub.getState().queue.map((q) => q.slug)).toEqual(['m-t7', 'm-t8']);
+    await hub.playCustom();
+    expect(hub.getState().listId).toBe('custom');
+    expect(hub.getState().list.map((q) => q.slug)).toEqual(['m-t7', 'm-t8']);
+  });
+});

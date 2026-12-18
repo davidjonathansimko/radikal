@@ -162,3 +162,26 @@ export function listMatcher(listPath: string, articlePrefix: string): (p: string
 export function goBackSteps(n: number): void {
   window.history.go(-n);
 }
+
+/**
+ * Salt la o rubrica principala (din meniul hamburger): se revine intai la pagina principala din istoric, apoi se adauga
+ * doar rubrica noua. Asa „inapoi" duce la pagina principala si apoi iese din aplicatie, nu prin toate paginile parcurse.
+ * Fara pagina principala in istoric (aplicatia a fost deschisa direct pe o rubrica), intrarea curenta se inlocuieste.
+ */
+export function jumpToTopLevel(href: string, push: (h: string) => void, replace: (h: string) => void): void {
+  if (typeof window === 'undefined') return push(href);
+  if (plain(window.location.pathname) === '/') return push(href);
+  const steps = stepsBackTo('/');
+  if (steps <= 0) return replace(href);
+  let done = false;
+  const go = () => {
+    if (done) return;
+    done = true;
+    window.removeEventListener('popstate', go);
+    window.setTimeout(() => push(href), 0);
+  };
+  window.addEventListener('popstate', go);
+  // Daca browserul nu raspunde, tot ajungem la destinatie.
+  window.setTimeout(go, 700);
+  window.history.go(-steps);
+}

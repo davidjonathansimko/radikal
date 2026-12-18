@@ -3,7 +3,7 @@
  * iar „inapoi la X" afla cati pasi are de facut.
  */
 
-import { installNavTracking, trackPath, stepsBackTo, listMatcher } from '@/lib/navHistory';
+import { installNavTracking, trackPath, stepsBackTo, listMatcher, jumpToTopLevel } from '@/lib/navHistory';
 
 /** Simuleaza o navigare: `push` adauga o intrare, `replace` o inlocuieste. */
 function go(path: string, how: 'push' | 'replace' = 'push') {
@@ -57,6 +57,40 @@ describe('navHistory', () => {
     go('/', 'replace');
     expect(stepsBackTo('/')).toBe(1);
     expect(stepsBackTo('/auth/login')).toBe(0);
+  });
+
+  it('salt la o rubrica din meniu: intai inapoi la pagina principala, apoi doar rubrica noua', () => {
+    trackPath('/');
+    go('/blogs');
+    go('/blogs/ceva');
+    const back = jest.spyOn(window.history, 'go').mockImplementation(() => {});
+    const push = jest.fn();
+    const replace = jest.fn();
+    jumpToTopLevel('/marturii', push, replace);
+    expect(back).toHaveBeenCalledWith(-2);
+    expect(push).not.toHaveBeenCalled();
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    return new Promise<void>((resolve) =>
+      setTimeout(() => {
+        expect(push).toHaveBeenCalledWith('/marturii');
+        expect(replace).not.toHaveBeenCalled();
+        back.mockRestore();
+        resolve();
+      }, 10),
+    );
+  });
+
+  it('fara pagina principala in istoric intrarea curenta se inlocuieste; de pe pagina principala se adauga normal', () => {
+    sessionStorage.clear();
+    window.history.replaceState(null, '', '/blogs');
+    trackPath('/blogs');
+    const push = jest.fn();
+    const replace = jest.fn();
+    jumpToTopLevel('/marturii', push, replace);
+    expect(replace).toHaveBeenCalledWith('/marturii');
+    window.history.replaceState(null, '', '/');
+    jumpToTopLevel('/blogs', push, replace);
+    expect(push).toHaveBeenCalledWith('/blogs');
   });
 
   it('lista unui articol: lista sau rubrica da, alt articol nu', () => {

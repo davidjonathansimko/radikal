@@ -59,6 +59,15 @@ export function PlayIcon({ playing, size = 18 }: { playing: boolean; size?: numb
   );
 }
 
+export function ReplayIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={KEEP}>
+      <path className={KEEP} d="M3.5 12a8.5 8.5 0 1 0 2.9-6.4" />
+      <path className={KEEP} d="M3.5 4v4.6h4.6" />
+    </svg>
+  );
+}
+
 export function Cover({ src, size, round = false, radius }: { src?: string | null; size: number; round?: boolean; radius?: number }) {
   return (
     <span

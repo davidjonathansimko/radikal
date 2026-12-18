@@ -20,6 +20,8 @@ export interface Unit {
   words: string[];
   /** Pauza (ms) care urmeaza dupa unitate */
   pauseMs: number;
+  /** Unitatea s-a oprit in mijlocul unei propozitii (pauza pusa de tine): vocea o citeste ca pe o virgula, nu ca pe un sfarsit. */
+  openEnd?: boolean;
 }
 
 export interface AudioTimings {
@@ -53,7 +55,13 @@ function pauseFor(lastWord: string, paragraphEnd: boolean): number {
 }
 
 const MIN_WORDS = 3;
-const MAX_WORDS = 22;
+// Bucatile sunt cat mai lungi: o propozitie intreaga se citeste dintr-o suflare, cu intonatia ei fireasca.
+// La virgula se taie doar propozitiile lungi; altfel vocea face singura pauzele mici.
+const CLAUSE_WORDS = 16;
+const MAX_WORDS = 34;
+
+/** Textul unei unitati, asa cum se trimite la voce (cu o virgula daca s-a oprit in mijlocul propozitiei). */
+export const unitSpeechInput = (u: Pick<Unit, 'text' | 'openEnd'>): string => (u.openEnd ? `${u.text.replace(/[\s,]+$/, '')},` : u.text);
 
 // Marcajele puse de tine (`[pauză]`, `[pauză lungă]`) devin jetoane speciale, care nu sunt cuvinte.
 // Jetonul poarta si durata: `\u0001P<milisecunde>`.
@@ -86,14 +94,19 @@ export function splitUnits(text: string, minWords = MIN_WORDS): { units: Unit[];
       const isLast = i === tokens.length - 1;
       if (tok.startsWith(MARK)) {
         // Pauza ceruta se adauga dupa propozitia de dinainte.
+        const hadOpen = cur.length > 0 && !END.test(cur[cur.length - 1]);
         flush(false);
         const last = units[units.length - 1];
-        if (last) last.pauseMs += Number(tok.slice(MARK.length)) || 0;
+        if (last) {
+          last.pauseMs += Number(tok.slice(MARK.length)) || 0;
+          if (hadOpen && !SEMI.test(last.words[last.words.length - 1]) && !COMMA.test(last.words[last.words.length - 1])) last.openEnd = true;
+        }
         return;
       }
       all.push(tok);
       cur.push(tok);
-      const boundary = END.test(tok) || ((SEMI.test(tok) || COMMA.test(tok) || DASH_TOKEN.test(tok)) && cur.length >= minWords);
+      const clause = (COMMA.test(tok) && cur.length >= Math.max(minWords, CLAUSE_WORDS)) || ((SEMI.test(tok) || DASH_TOKEN.test(tok)) && cur.length >= Math.max(minWords, 8));
+      const boundary = END.test(tok) || clause;
       if (isLast) flush(true);
       else if (boundary || cur.length >= MAX_WORDS) flush(false);
     });
@@ -144,27 +157,36 @@ export interface Clip {
   env: number[];
 }
 
-/** Taie linistea de la inceput si de la sfarsit (pastreaza 20 ms de jur imprejur). */
+/**
+ * Taie linistea de la inceput si de la sfarsit. Respiratiile si „oftatul" de la capete (zgomot slab, dupa ultimul cuvant)
+ * se taie si ele: se pastreaza doar putin din stingerea naturala a ultimului sunet.
+ */
 export function trimClip(pcm: Int16Array): Clip {
   const env = frameRms(pcm);
   const sorted = [...env].sort((a, b) => a - b);
   const p95 = sorted[Math.floor(sorted.length * 0.95)] || 1;
-  const thr = Math.max(p95 * 0.05, 60);
-  let a = env.findIndex((e) => e > thr);
+  const weak = Math.max(p95 * 0.05, 60);
+  const strong = Math.max(p95 * 0.12, 120);
+  let a = env.findIndex((e) => e > weak);
   let b = env.length - 1;
-  while (b > 0 && env[b] <= thr) b--;
+  while (b > 0 && env[b] <= weak) b--;
   if (a < 0) return { pcm, env };
-  a = Math.max(0, a - 2);
-  b = Math.min(env.length - 1, b + 2);
+  // Inceputul: de la primul sunet clar (inspiratia slaba de dinainte nu intra), cu 30 ms de rasuflare.
+  const firstStrong = env.findIndex((e) => e > strong);
+  if (firstStrong > a) a = Math.max(a, firstStrong - 3);
+  // Sfarsitul: ultimul sunet clar + cel mult 80 ms de stingere.
+  let lastStrong = env.length - 1;
+  while (lastStrong > 0 && env[lastStrong] <= strong) lastStrong--;
+  if (lastStrong < b) b = Math.min(b, lastStrong + 8);
+  a = Math.max(0, a - 1);
+  b = Math.min(env.length - 1, b + 1);
   const trimmed = pcm.slice(a * FRAME, Math.min(pcm.length, (b + 1) * FRAME));
   const out = new Int16Array(trimmed);
-  // intrare/iesire usoara, ca sa nu pocneasca la lipire
-  const fade = Math.min(Math.floor(SAMPLE_RATE * 0.008), Math.floor(out.length / 4));
-  for (let i = 0; i < fade; i++) {
-    const g = i / fade;
-    out[i] = Math.round(out[i] * g);
-    out[out.length - 1 - i] = Math.round(out[out.length - 1 - i] * g);
-  }
+  // intrare scurta si iesire mai lunga, ca sa nu pocneasca la lipire si sa nu ramana „suflu" la capat
+  const fadeIn = Math.min(Math.floor(SAMPLE_RATE * 0.01), Math.floor(out.length / 4));
+  const fadeOut = Math.min(Math.floor(SAMPLE_RATE * 0.035), Math.floor(out.length / 3));
+  for (let i = 0; i < fadeIn; i++) out[i] = Math.round(out[i] * (i / fadeIn));
+  for (let i = 0; i < fadeOut; i++) out[out.length - 1 - i] = Math.round(out[out.length - 1 - i] * (i / fadeOut));
   return { pcm: out, env: env.slice(a, b + 1) };
 }
 

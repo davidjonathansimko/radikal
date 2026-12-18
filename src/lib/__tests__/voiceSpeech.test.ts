@@ -1,5 +1,5 @@
 import { speechText, stripPauseMarkers, pauseTag } from '@/lib/speechText';
-import { splitUnits } from '@/lib/audioTimings';
+import { splitUnits, unitSpeechInput } from '@/lib/audioTimings';
 import { applyGlossary, countPauseMarks, insertAt, replaceWord, scriptFromContent, withoutPauseMarks } from '@/lib/voiceScript';
 
 describe('speechText: liniutele nu se mai citesc „minus"', () => {
@@ -40,10 +40,21 @@ describe('pauze', () => {
     expect(units[0].pauseMs).toBeGreaterThan(inside);
   });
 
-  it('liniuta singura intre cuvinte taie propozitia si pune o mica pauza', () => {
-    const { units } = splitUnits('Acesta este - acela fiind altul');
-    expect(units.length).toBe(2);
-    expect(units[0].pauseMs).toBeGreaterThan(120);
+  it('bucatile sunt lungi: la virgula nu se taie propozitiile scurte, iar liniuta scurta nu o sparge (vocea face singura pauza)', () => {
+    expect(splitUnits('Acesta este - acela fiind altul').units.length).toBe(1);
+    expect(splitUnits('Primul lucru, al doilea lucru, al treilea lucru.').units.length).toBe(1);
+    const long = splitUnits('Acesta este un text destul de lung, scris ca sa se vada - acela fiind altul si inca ceva dupa el.');
+    expect(long.units.length).toBe(2);
+    expect(long.units[0].pauseMs).toBeGreaterThan(120);
+  });
+
+  it('o pauza pusa in mijlocul propozitiei: bucata se citeste cu virgula la capat, ca sa nu sune a sfarsit', () => {
+    const a = splitUnits('Fratele meu a venit [pauză] la noi acasa.').units;
+    expect(a[0].openEnd).toBe(true);
+    expect(unitSpeechInput(a[0])).toBe('Fratele meu a venit,');
+    const b = splitUnits('Fratele meu a venit. [pauză] La noi acasa.').units;
+    expect(b[0].openEnd).toBeFalsy();
+    expect(unitSpeechInput(b[0])).toBe('Fratele meu a venit.');
   });
 
   it('pauza cu durata aleasa de tine: [pauză 2,5s] = 2500 ms, intre 0,2 si 10 s', () => {

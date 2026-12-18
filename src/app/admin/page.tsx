@@ -114,6 +114,48 @@ export default function AdminPage() {
     }
   }, [mainTab, subTab]);
 
+  // La intoarcerea in admin (de pe pagina principala etc.) pagina se aseaza exact unde erai: acelasi loc de derulare.
+  useEffect(() => {
+    if (initialLoading || !isAdmin) return;
+    const key = `radikalAdminScroll:${mainTab}:${subTab}`;
+    let saved = 0;
+    try {
+      const raw = JSON.parse(localStorage.getItem(key) || 'null') as { y: number; at: number } | null;
+      if (raw && Date.now() - raw.at < 12 * 3600 * 1000) saved = raw.y;
+    } catch {
+      /* nu conteaza */
+    }
+    let tries = 0;
+    let timer = 0;
+    if (saved > 0) {
+      timer = window.setInterval(() => {
+        tries += 1;
+        // Continutul vine in pasi: asteptam sa fie destul de inalt.
+        if (document.documentElement.scrollHeight - window.innerHeight >= saved || tries > 20) {
+          window.clearInterval(timer);
+          window.scrollTo(0, saved);
+        }
+      }, 150);
+    }
+    let pending = 0;
+    const onScroll = () => {
+      window.clearTimeout(pending);
+      pending = window.setTimeout(() => {
+        try {
+          localStorage.setItem(key, JSON.stringify({ y: window.scrollY, at: Date.now() }));
+        } catch {
+          /* nu conteaza */
+        }
+      }, 250);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(pending);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [initialLoading, isAdmin, mainTab, subTab]);
+
   // Pasul 2308005 (D) — cate cereri asteapta aprobarea (bulina rosie)
   const [pendingCount, setPendingCount] = useState(0);
   const [showCreateForm, setShowCreateForm] = useState(false);

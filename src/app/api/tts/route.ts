@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import { synthesizeWav } from '@/lib/googleTts';
-import { splitUnits, trimClip, pcmFromWav, joinClips, encodeMp3 } from '@/lib/audioTimings';
+import { splitUnits, unitSpeechInput, trimClip, pcmFromWav, joinClips, encodeMp3 } from '@/lib/audioTimings';
 import { speechText, stripPauseMarkers } from '@/lib/speechText';
 import { getAdminClient, getUserFromRequest } from '@/lib/serverSupabase';
 
@@ -257,7 +257,7 @@ async function synthesizeWithPauses(text: string, language: string, speakingRate
       for (;;) {
         const i = next++;
         if (i >= units.length) return;
-        const wav = await synthesizeWav(units[i].text, language, speakingRate, apiKey);
+        const wav = await synthesizeWav(unitSpeechInput(units[i]), language, speakingRate, apiKey);
         clips[i] = trimClip(pcmFromWav(wav));
       }
     }),

@@ -68,9 +68,33 @@ function Choice<T extends string>({
 }
 
 // Sectiune pliabila; mai multe pot fi deschise in acelasi timp (fiecare <details> e independent).
+// Ce era deschis se tine minte: dupa ce te intorci in admin, sectiunile sunt unde le-ai lasat.
+const OPEN_SECTS_KEY = 'radikalAdminOpenSects';
+function readOpenSects(): Record<string, boolean> {
+  try {
+    return JSON.parse(localStorage.getItem(OPEN_SECTS_KEY) || '{}') as Record<string, boolean>;
+  } catch {
+    return {};
+  }
+}
+
 function Sect({ title, children }: { title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(Boolean(readOpenSects()[title])), [title]);
   return (
-    <details className="group rounded-xl border border-black/10 dark:border-white/15">
+    <details
+      open={open}
+      onToggle={(e) => {
+        const now = (e.currentTarget as HTMLDetailsElement).open;
+        setOpen(now);
+        try {
+          localStorage.setItem(OPEN_SECTS_KEY, JSON.stringify({ ...readOpenSects(), [title]: now }));
+        } catch {
+          /* nu conteaza */
+        }
+      }}
+      className="group rounded-xl border border-black/10 dark:border-white/15"
+    >
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3 text-sm font-semibold text-black dark:text-white [&::-webkit-details-marker]:hidden">
         <span>{title}</span>
         <svg className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">

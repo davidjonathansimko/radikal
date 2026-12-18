@@ -5,13 +5,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
-import { hub, useAudioHub, queueOn } from '@/lib/audioHub';
+import { hub, useAudioHub, getNav } from '@/lib/audioHub';
 import { useUiSettings } from '@/lib/uiSettings';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 import { useBackClose, backCloseLeavingByLink } from '@/hooks/useBackClose';
 import { useTrackTitles, useCategories, categoryOf } from '@/hooks/useTrackTitles';
-import { Cover, PlayIcon, fmt } from '@/components/MiniPlayerParts';
+import { Cover, PlayIcon, ReplayIcon, fmt } from '@/components/MiniPlayerParts';
 import ModernSheet from '@/components/MiniPlayerSheet';
 
 const T = {
@@ -95,7 +95,7 @@ function Sheet({ onClose }: { onClose: () => void }) {
             <PlayIcon playing={s.playing} size={24} />
           </button>
           <button type="button" className={btn} onClick={() => hub.seekBy(30)} aria-label="+30">+30</button>
-          {queueOn(ui.queue, s.queue) && (
+          {getNav(s).hasNext && (
             <button type="button" className={btn} onClick={() => void hub.playNext()}>{t.next}</button>
           )}
         </div>
@@ -252,6 +252,8 @@ export default function MiniPlayer() {
     >
       {s.loading ? (
         <span className="block animate-spin rounded-full border-2 border-current border-t-transparent" style={{ width: Math.round(size * 0.45), height: Math.round(size * 0.45) }} />
+      ) : s.ended ? (
+        <ReplayIcon size={Math.round(size * 0.5)} />
       ) : (
         <PlayIcon playing={s.playing} size={Math.round(size * 0.5)} />
       )}
@@ -262,7 +264,7 @@ export default function MiniPlayer() {
       RADIKAL.{cat ? ` · ${t.category}: ${cat}` : ''}
       {s.loading ? ` · ${s.buildPct}%` : ''}
       {s.error ? ` · ${t.unavailable}` : ''}
-      {queueOn(ui.queue, s.queue) ? ` · +${s.queue.length}` : ''}
+      {s.list.length - s.listIndex - 1 > 0 ? ` · +${s.list.length - s.listIndex - 1}` : ''}
     </span>
   );
   const titleBtn = (cls = '') => (
