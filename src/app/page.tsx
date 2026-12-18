@@ -539,7 +539,6 @@ export default function HomePage() {
           bgs={uiSettings.launcherBgs}
           customs={uiSettings.launcherCustom}
           verseStyle={uiSettings.heroVerseStyle}
-          showLatest={uiSettings.heroLatest}
         />
         <LauncherHomeTour variant={homeVariant} ui={uiSettings} />
       </>

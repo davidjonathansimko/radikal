@@ -5,7 +5,8 @@
 //   launcher  = versetul mare
 //   launcher2 = versetul compact: rubricile raman la vedere cu playerul mic deschis; fara derulare daca incap
 //   launcher3 = ca launcher2, cu gradient gri pe fundal, iar dedesubt ultimele bloguri
-//   launcher4..6 = stiluri cu imagine (vezi LauncherHero, LauncherVertical, LauncherWallpaper)
+//   launcher4, launcher4b = imagine pe tot ecranul (LauncherHero): A fara liste sub rubrici, B cu ultimele bloguri / marturii
+//   launcher5..6 = stiluri cu imagine (vezi LauncherVertical, LauncherWallpaper)
 //   launcher7..9 = stiluri fara imagine (Swiss Editorial, Cronologie, Schita in creion)
 
 import React, { useState } from 'react';
@@ -41,12 +42,13 @@ export interface LauncherHomeProps {
   customs: LauncherCustoms;
   /** Launcher 04: fontul versetului (vezi `heroVerseStyles`). */
   verseStyle?: HeroVerseStyle;
-  /** Launcher 04: ultimele bloguri / marturii sub rubrici (se opreste din admin). */
+  /** Launcher 04 B: ultimele bloguri / marturii sub rubrici. */
   showLatest?: boolean;
 }
 
 export default function LauncherHome(props: LauncherHomeProps) {
-  if (props.variant === 'launcher4') return <LauncherHero {...props} />;
+  if (props.variant === 'launcher4') return <LauncherHero {...props} showLatest={false} />;
+  if (props.variant === 'launcher4b') return <LauncherHero {...props} showLatest />;
   if (props.variant === 'launcher5') return <LauncherVertical {...props} />;
   if (props.variant === 'launcher6') return <LauncherWallpaper {...props} />;
   if (props.variant === 'launcher7') return <LauncherSwiss {...props} />;

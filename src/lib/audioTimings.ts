@@ -6,7 +6,7 @@
 // micile pauze reale din semnal. Rezultatul se salveaza langa mp3, ca fisier .json.
 
 import { Mp3Encoder } from '@breezystack/lamejs';
-import { PAUSE_LONG_MS, PAUSE_SHORT_MS, pauseMarkRegex } from '@/lib/speechText';
+import { pauseMarkRegex, pauseMsFromMatch } from '@/lib/speechText';
 
 export const SAMPLE_RATE = 24000;
 // Fisierul MP3 fara antet LAME porneste cu ~1105 de esantioane de „liniste” la redare.
@@ -56,11 +56,11 @@ const MIN_WORDS = 3;
 const MAX_WORDS = 22;
 
 // Marcajele puse de tine (`[pauză]`, `[pauză lungă]`) devin jetoane speciale, care nu sunt cuvinte.
-const MARK_SHORT = '\u0001S';
-const MARK_LONG = '\u0001L';
+// Jetonul poarta si durata: `\u0001P<milisecunde>`.
+const MARK = '\u0001P';
 
 export function splitUnits(text: string, minWords = MIN_WORDS): { units: Unit[]; words: string[] } {
-  const marked = text.replace(pauseMarkRegex(), (_m, long: string | undefined) => (long ? ` ${MARK_LONG} ` : ` ${MARK_SHORT} `));
+  const marked = text.replace(pauseMarkRegex(), (_m, long: string | undefined, secs: string | undefined) => ` ${MARK}${pauseMsFromMatch(long, secs)} `);
   const paragraphs = marked
     .split(/\n\s*\n/)
     .map((p) => p.replace(/\s+/g, ' ').trim())
@@ -84,11 +84,11 @@ export function splitUnits(text: string, minWords = MIN_WORDS): { units: Unit[];
     };
     tokens.forEach((tok, i) => {
       const isLast = i === tokens.length - 1;
-      if (tok === MARK_SHORT || tok === MARK_LONG) {
+      if (tok.startsWith(MARK)) {
         // Pauza ceruta se adauga dupa propozitia de dinainte.
         flush(false);
         const last = units[units.length - 1];
-        if (last) last.pauseMs += tok === MARK_LONG ? PAUSE_LONG_MS : PAUSE_SHORT_MS;
+        if (last) last.pauseMs += Number(tok.slice(MARK.length)) || 0;
         return;
       }
       all.push(tok);

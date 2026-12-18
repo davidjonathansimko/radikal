@@ -1,4 +1,4 @@
-import { speechText, stripPauseMarkers } from '@/lib/speechText';
+import { speechText, stripPauseMarkers, pauseTag } from '@/lib/speechText';
 import { splitUnits } from '@/lib/audioTimings';
 import { applyGlossary, countPauseMarks, insertAt, replaceWord, scriptFromContent, withoutPauseMarks } from '@/lib/voiceScript';
 
@@ -44,6 +44,19 @@ describe('pauze', () => {
     const { units } = splitUnits('Acesta este - acela fiind altul');
     expect(units.length).toBe(2);
     expect(units[0].pauseMs).toBeGreaterThan(120);
+  });
+
+  it('pauza cu durata aleasa de tine: [pauză 2,5s] = 2500 ms, intre 0,2 si 10 s', () => {
+    const base = splitUnits('Erster Satz hier. Zweiter Satz hier.').units[0].pauseMs;
+    const at = (tag: string) => splitUnits(`Erster Satz hier. ${tag} Zweiter Satz hier.`);
+    expect(at('[pauză 2,5s]').units[0].pauseMs - base).toBe(2500);
+    expect(at('[pauză 3 s]').units[0].pauseMs - base).toBe(3000);
+    expect(at('[pauză 99s]').units[0].pauseMs - base).toBe(10000);
+    expect(at('[pauză 0s]').units[0].pauseMs - base).toBe(200);
+    expect(at('[pauză 2s]').words).toEqual(splitUnits('Erster Satz hier. Zweiter Satz hier.').words);
+    expect(pauseTag(1.5)).toBe('[pauză 1,5s]');
+    expect(countPauseMarks(`a ${pauseTag(2)} b`)).toBe(1);
+    expect(stripPauseMarkers('Hallo [pauză 2s] Welt').replace(/\s+/g, ' ')).toBe('Hallo Welt');
   });
 
   it('marcajele se scot din textul trimis ca o singura cerere', () => {

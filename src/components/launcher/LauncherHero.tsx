@@ -23,7 +23,7 @@ const END_SCALE = 0.4;
 const END_TOP = 24;
 const END_RIGHT = 14;
 
-export default function LauncherHero({ verse, reference, enabledPages, instant, bgs, customs, featuredId, verseStyle, showLatest = true }: LauncherHomeProps) {
+export default function LauncherHero({ verse, reference, enabledPages, instant, bgs, customs, featuredId, verseStyle, showLatest = false }: LauncherHomeProps) {
   const { language } = useLanguage();
   const lang = ['de', 'en', 'ro', 'ru'].includes(language) ? language : 'de';
   const { theme } = useTheme();

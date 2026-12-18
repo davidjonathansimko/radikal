@@ -8,10 +8,29 @@ export const PAUSE_LONG_TAG = '[pauză lungă]';
 export const PAUSE_SHORT_MS = 700;
 export const PAUSE_LONG_MS = 1400;
 
-const PAUSE_MARK_SOURCE = String.raw`\[\s*(?:pauz[aă]|pause|pausa)(?:\s+(lung[aă]|long|lang|lange))?\s*\]`;
+/** Pauza cu durata aleasa de tine: `[pauză 2s]`, `[pauză 1,5 s]`. Intre 0,2 si 10 secunde. */
+export const PAUSE_MIN_S = 0.2;
+export const PAUSE_MAX_S = 10;
 
-/** O regula noua la fiecare folosire (regex-urile globale tin minte pozitia). */
+const PAUSE_MARK_SOURCE = String.raw`\[\s*(?:pauz[aă]|pause|pausa)(?:\s+(?:(lung[aă]|long|lang|lange)|(\d+(?:[.,]\d+)?)\s*(?:s|sec|secunde?|seconds?|sek)?))?\s*\]`;
+
+/** O regula noua la fiecare folosire (regex-urile globale tin minte pozitia). Grupa 1 = „lungă", grupa 2 = secunde. */
 export const pauseMarkRegex = () => new RegExp(PAUSE_MARK_SOURCE, 'gi');
+
+/** Durata in milisecunde a unui marcaj gasit cu `pauseMarkRegex` (grupele 1 si 2). */
+export function pauseMsFromMatch(long: string | undefined, seconds: string | undefined): number {
+  if (seconds) {
+    const s = Math.min(PAUSE_MAX_S, Math.max(PAUSE_MIN_S, parseFloat(seconds.replace(',', '.')) || 0));
+    return Math.round(s * 1000);
+  }
+  return long ? PAUSE_LONG_MS : PAUSE_SHORT_MS;
+}
+
+/** Marcajul pentru o pauza de `seconds` secunde. */
+export function pauseTag(seconds: number): string {
+  const s = Math.min(PAUSE_MAX_S, Math.max(PAUSE_MIN_S, seconds));
+  return `[pauză ${String(Math.round(s * 10) / 10).replace('.', ',')}s]`;
+}
 
 /** Scoate marcajele de pauza (de pilda cand vocea se cere dintr-o singura bucata, fara pauze reale). */
 export function stripPauseMarkers(text: string): string {

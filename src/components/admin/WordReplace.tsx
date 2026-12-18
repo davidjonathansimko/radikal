@@ -15,9 +15,11 @@ interface Props {
   onRemember?: (rule: GlossaryRule) => void;
   /** Aspect: `dark` = panou intunecat (audio), `auto` = urmeaza tema paginii. */
   tone?: 'dark' | 'auto';
+  /** Dupa o inlocuire reusita (de ex. ca sa aplici aceeasi schimbare si in alt text). */
+  onReplaced?: (rule: GlossaryRule) => void;
 }
 
-export default function WordReplace({ text, onText, langName, onRemember, tone = 'auto' }: Props) {
+export default function WordReplace({ text, onText, langName, onRemember, tone = 'auto', onReplaced }: Props) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [remember, setRemember] = useState(true);
@@ -25,9 +27,9 @@ export default function WordReplace({ text, onText, langName, onRemember, tone =
 
   const input =
     tone === 'dark'
-      ? 'w-full rounded-lg border border-white/20 bg-black/40 px-3 py-2 text-sm text-white placeholder-white/35 focus:outline-none focus:ring-2 focus:ring-white/30'
+      ? 'w-full rounded-lg border border-white/25 bg-[#111] px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-white/30'
       : 'w-full rounded-lg border border-black/15 bg-white px-3 py-2 text-sm text-black placeholder-black/35 focus:outline-none focus:ring-2 focus:ring-black/20 dark:border-white/20 dark:bg-black dark:text-white dark:placeholder-white/35';
-  const label = tone === 'dark' ? 'text-white/60' : 'text-black/60 dark:text-white/60';
+  const label = tone === 'dark' ? 'text-white/70' : 'text-black/60 dark:text-white/60';
 
   const run = () => {
     if (!from.trim() || !to.trim()) {
@@ -40,6 +42,7 @@ export default function WordReplace({ text, onText, langName, onRemember, tone =
       return;
     }
     onText(res.text);
+    onReplaced?.({ from: from.trim(), to: to.trim() });
     if (remember) onRemember?.({ from: from.trim(), to: to.trim() });
     setMsg(`Înlocuit de ${res.count} ${res.count === 1 ? 'dată' : 'ori'}: „${from.trim()}” → „${to.trim()}”.`);
     setFrom('');

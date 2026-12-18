@@ -239,14 +239,8 @@ export default function UiSettingsAdmin() {
         <p className="mt-2 text-xs text-black/55 dark:text-white/55">Pentru fiecare stil (04, 05, 06) și pentru tema întunecată și cea luminoasă poți încărca o imagine proprie (din telefon sau calculator), poți lua una deja urcată (bloguri, versete, reels) sau poți alege una din imaginile aplicației. „Auto” alege singur o imagine potrivită. Culoarea textului se detectează singură (o poți schimba). Se previzualizează imediat; apasă „Salvează”.</p>
       </Sect>
 
-      <Sect title="Launcher 03 și 04: listele de sub rubrici (ultimele 6)">
-        <label className="mb-2 flex cursor-pointer items-start gap-3 rounded-lg border border-black/10 p-2.5 dark:border-white/15">
-          <input type="checkbox" checked={s.heroLatest} onChange={(e) => update({ ...s, heroLatest: e.target.checked })} className="mt-1" />
-          <span>
-            <span className="block text-sm font-semibold text-black dark:text-white">Launcher 04: arată listele sub rubrici</span>
-            <span className="block text-xs text-black/55 dark:text-white/55">Oprit = la derulare apar doar rubricile, ca la început. Pornit = dedesubt apar listele alese mai jos (Launcher 03 le arată oricum).</span>
-          </span>
-        </label>
+      <Sect title="Launcher 03 și 04 B: listele de sub rubrici (ultimele 6)">
+        <p className="mb-2 text-xs text-black/55 dark:text-white/55">Se văd la Launcher 03 și la Launcher 04 B. Launcher 04 A rămâne doar cu rubricile, ca la început.</p>
         <div className="space-y-2">
           {([
             ['latestBlogs', 'Letzte Blogs', 'Primul blog apare mare, restul pe rânduri.'],

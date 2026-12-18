@@ -29,7 +29,7 @@ const FOCUS: Record<string, { on: string; off: string }> = {
   ru: { on: 'Режим фокуса', off: 'Показать панель' },
 };
 const HIDDEN_PREFIXES = ['/admin', '/auth', '/reels', '/offline'];
-const IMAGE_STYLE: Partial<Record<AppLayout, LauncherStyleKey>> = { launcher4: 'hero', launcher5: 'vertical', launcher6: 'wallpaper' };
+const IMAGE_STYLE: Partial<Record<AppLayout, LauncherStyleKey>> = { launcher4: 'hero', launcher4b: 'hero', launcher5: 'vertical', launcher6: 'wallpaper' };
 
 export default function DesktopSplit() {
   const ui = useUiSettings();
@@ -99,7 +99,7 @@ export default function DesktopSplit() {
         data-testid="desktop-split-panel"
       >
         {photo && (
-          <div className="absolute inset-0" aria-hidden="true" style={{ WebkitMaskImage: variant === 'launcher4' ? smokeMask(0.55) : undefined, maskImage: variant === 'launcher4' ? smokeMask(0.55) : undefined }}>
+          <div className="absolute inset-0" aria-hidden="true" style={{ WebkitMaskImage: variant === 'launcher4' || variant === 'launcher4b' ? smokeMask(0.55) : undefined, maskImage: variant === 'launcher4' || variant === 'launcher4b' ? smokeMask(0.55) : undefined }}>
             <LauncherPhoto img={photo} quality={85} sizes="420px" objectPosition="50% 40%" />
             <div className={`absolute inset-0 ${dark ? 'bg-black/45' : 'bg-white/40'}`} />
           </div>

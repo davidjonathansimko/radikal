@@ -7,7 +7,7 @@ async function setup(page: Page, layout = 'launcher', rawExtra: Record<string, u
   await page.setViewportSize(viewport);
   if (!tour) {
     await page.addInitScript(() => {
-      for (const id of ['home-launcher-n', 'home-launcher2-n', 'home-launcher3-l', 'home-launcher3-n', 'home-launcher4-l', 'home-launcher4-n', 'launcher-blogs-1', 'launcher-marturii-1']) {
+      for (const id of ['home-launcher-n', 'home-launcher2-n', 'home-launcher3-l', 'home-launcher3-n', 'home-launcher4-l', 'home-launcher4-n', 'home-launcher4b-l', 'home-launcher4b-n', 'launcher-blogs-1', 'launcher-marturii-1']) {
         localStorage.setItem(`radikalTour:${id}`, '1');
       }
     });
@@ -173,26 +173,25 @@ test('launcher 04: imagine pe tot ecranul, rubricile curg la derulare', async ({
   await expect(page.locator('#launcher-home a[href="/blogs"]').first()).toBeInViewport();
   // Titlul s-a micsorat si s-a rotit pe marginea dreapta.
   await expect.poll(async () => page.getByTestId('hero-title').evaluate((el) => (el as HTMLElement).style.transform)).toContain('rotate(-90');
-  // Dedesubt, ca la Launcher 03: ultimele bloguri si ultimele marturii.
-  await expect(page.getByTestId('launcher-latest')).toBeAttached();
-  await expect(page.getByTestId('launcher-latest-tests')).toBeAttached();
-});
-
-test('launcher 04: listele de sub rubrici se pot opri din admin', async ({ page }) => {
-  await setup(page, 'launcher4', { heroLatest: false });
-  await page.goto('/');
-  await expect(page.getByTestId('hero-title')).toBeVisible();
-  await expect(page.locator('#launcher-home a[href="/blogs"]').first()).toBeAttached();
+  // 04 A: doar rubricile, fara liste cu ultimele bloguri / marturii (ca la inceput).
   await expect(page.getByTestId('launcher-latest')).toHaveCount(0);
   await expect(page.getByTestId('launcher-latest-tests')).toHaveCount(0);
 });
 
+test('launcher 04 B: dedesubt apar ultimele bloguri si marturii', async ({ page }) => {
+  await setup(page, 'launcher4b');
+  await page.goto('/');
+  await expect(page.getByTestId('hero-title')).toBeVisible();
+  await expect(page.getByTestId('launcher-latest')).toBeAttached();
+  await expect(page.getByTestId('launcher-latest-tests')).toBeAttached();
+});
+
 test('tutorial: fiecare aspect al paginii principale are propriul tutorial', async ({ page }) => {
-  await setup(page, 'launcher4', { heroLatest: false, tour: true });
+  await setup(page, 'launcher4', { tour: true });
   await page.addInitScript(() => {
-    // Tutorialul variantei cu liste a fost deja vazut: nu trebuie sa-l inlocuiasca pe cel fara liste.
+    // Tutorialul lui 04 B a fost deja vazut: nu trebuie sa-l inlocuiasca pe cel al lui 04 A.
     localStorage.removeItem('radikalTour:home-launcher4-n');
-    localStorage.setItem('radikalTour:home-launcher4-l', '1');
+    localStorage.setItem('radikalTour:home-launcher4b-l', '1');
   });
   await page.goto('/');
   await expect(page.getByRole('dialog', { name: 'Versetul zilei' })).toBeVisible({ timeout: 12000 });

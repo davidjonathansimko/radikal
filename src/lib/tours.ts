@@ -17,7 +17,7 @@ const join = (...parts: (Txt | false | null | undefined)[]): Txt => {
 export const TOUR_IDS = { blogs: 'blogs-2', article: 'article-1', reels: 'reels-1', launcherBlogs: 'launcher-blogs-1', launcherMarturii: 'launcher-marturii-1' } as const;
 
 /** Pagina principala are tutorial propriu pentru fiecare aspect: Launcher 01-04, iar la 04 cu sau fara liste sub rubrici. */
-export const homeTourVariants = ['launcher', 'launcher2', 'launcher3', 'launcher4'] as const;
+export const homeTourVariants = ['launcher', 'launcher2', 'launcher3', 'launcher4', 'launcher4b'] as const;
 export const homeTourId = (variant: string, lists: boolean) => `home-${variant}-${lists ? 'l' : 'n'}`;
 
 const miniPlayerStep = (zeugnisse: boolean): TourStep => ({
@@ -50,7 +50,7 @@ const miniPlayerStep = (zeugnisse: boolean): TourStep => ({
 
 /** Tutorialul paginii principale in stil Launcher; se adapteaza la aspect, la listele de sub rubrici si la playerul mic. */
 export function getLauncherHomeTour(variant: string, ui: Pick<UiSettings, 'miniPlayer'> & { lists: boolean }): TourStep[] {
-  const hero = variant === 'launcher4';
+  const hero = variant === 'launcher4' || variant === 'launcher4b';
   const steps: TourStep[] = [
     {
       target: '[data-tour="home-verse"]',

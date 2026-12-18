@@ -26,9 +26,9 @@ export type MiniSheetFx = 'none' | 'rise' | 'fade' | 'zoom' | 'blur' | 'spring' 
 export type UiToggleKey = 'queue' | 'resumePos' | 'sleepTimer' | 'offlineAudio' | 'hideInlinePlayer' | 'todayStreak' | 'todayListen' | 'searchSuggest' | 'seriesProgress' | 'calmEffects' | 'launcherInstant';
 
 /** Cum arata aplicatia pe telefon: `classic`, `launcher` .. `launcher9` (vezi APP_LAYOUTS pentru ce face fiecare). */
-export type AppLayout = 'classic' | 'launcher' | 'launcher2' | 'launcher3' | 'launcher4' | 'launcher5' | 'launcher6' | 'launcher7' | 'launcher8' | 'launcher9';
+export type AppLayout = 'classic' | 'launcher' | 'launcher2' | 'launcher3' | 'launcher4' | 'launcher4b' | 'launcher5' | 'launcher6' | 'launcher7' | 'launcher8' | 'launcher9';
 
-export const LAUNCHER_LAYOUTS: AppLayout[] = ['launcher', 'launcher2', 'launcher3', 'launcher4', 'launcher5', 'launcher6', 'launcher7', 'launcher8', 'launcher9'];
+export const LAUNCHER_LAYOUTS: AppLayout[] = ['launcher', 'launcher2', 'launcher3', 'launcher4', 'launcher4b', 'launcher5', 'launcher6', 'launcher7', 'launcher8', 'launcher9'];
 export const isLauncherLayout = (l: AppLayout | undefined): boolean => LAUNCHER_LAYOUTS.includes(l as AppLayout);
 
 /** Aspectul pe desktop (de la 1024 px): `classic` = ca pana acum, `split` = panou fix in stanga + spatiu de lectura. */
@@ -47,8 +47,6 @@ export interface UiSettings extends Record<UiToggleKey, boolean> {
   listStyle: ListStyle;
   /** Launcher 04: fontul versetului de pe prima pagina. */
   heroVerseStyle: HeroVerseStyle;
-  /** Launcher 04: dedesubt rubrici apar ultimele bloguri / marturii (oprit = doar rubricile, ca inainte). */
-  heroLatest: boolean;
   playBtn: PlayBtn;
   /** Pagina principala in stil Launcher: arata „Vers des Tages" in lista rubricilor. */
   homeVerseItem: boolean;
@@ -84,7 +82,6 @@ export const UI_DEFAULTS: UiSettings = {
   langIcon: 'flag',
   listStyle: 'auto',
   heroVerseStyle: 'elegant',
-  heroLatest: true,
   playBtn: 'solid',
   homeVerseItem: true,
   homeContact: false,
@@ -135,8 +132,13 @@ export const APP_LAYOUTS: { id: AppLayout; title: string; text: string }[] = [
   },
   {
     id: 'launcher4',
-    title: 'Launcher 04 (imagine pe tot ecranul), doar pe telefon',
-    text: 'Primul ecran e o imagine mare (alta pe tema luminoasă, alegi tu care), cu „Vers des Tages”, referința mare și versetul scris elegant pe ea, iar jos „Mehr entdecken”. Derulezi în jos: imaginea se topește lin ca ceața, titlul se micșorează și se rotește pe marginea dreaptă, iar rubricile curg una după alta.',
+    title: 'Launcher 04 A (imagine pe tot ecranul, ca până acum), doar pe telefon',
+    text: 'Primul ecran e o imagine mare (alta pe tema luminoasă, alegi tu care), cu „Vers des Tages”, referința mare și versetul scris elegant pe ea, iar jos „Mehr entdecken”. Derulezi în jos: imaginea se topește lin ca ceața, titlul se micșorează și se rotește pe marginea dreaptă, iar dedesubt sunt doar rubricile (fără liste cu ultimele bloguri).',
+  },
+  {
+    id: 'launcher4b',
+    title: 'Launcher 04 B (ca 04 A, cu „Letzte Blogs” și „Letzte Zeugnisse”), doar pe telefon',
+    text: 'La fel ca Launcher 04 A, dar dedesubt, după rubrici, apar ultimele 6 bloguri (primul mare), ultimele mărturii și, dacă vrei, ultimele reels. Ce liste se văd alegi tu mai jos, din grupul „Listele de sub rubrici”.',
   },
   {
     id: 'launcher5',
@@ -393,7 +395,6 @@ function normalize(v: Partial<UiSettings> | null | undefined): UiSettings {
     langIcon: ONE_OF(o.langIcon, ['flag', 'globe', 'code'] as const, UI_DEFAULTS.langIcon),
     listStyle: ONE_OF(o.listStyle, ['auto', 'launcher', 'classic'] as const, UI_DEFAULTS.listStyle),
     heroVerseStyle: ONE_OF(o.heroVerseStyle, HERO_VERSE_STYLES.map((x) => x.id), UI_DEFAULTS.heroVerseStyle),
-    heroLatest: typeof o.heroLatest === 'boolean' ? o.heroLatest : UI_DEFAULTS.heroLatest,
     playBtn: ONE_OF(o.playBtn, ['solid', 'glass'] as const, UI_DEFAULTS.playBtn),
     homeVerseItem: typeof o.homeVerseItem === 'boolean' ? o.homeVerseItem : UI_DEFAULTS.homeVerseItem,
     homeContact: typeof o.homeContact === 'boolean' ? o.homeContact : UI_DEFAULTS.homeContact,
