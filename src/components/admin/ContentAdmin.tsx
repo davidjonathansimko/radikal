@@ -182,7 +182,7 @@ export default function ContentAdmin({ kind }: { kind: ContentKind }) {
           kind,
           title: title.trim(),
           slug: slugify(title),
-          excerpt: excerpt.trim() || null,
+          excerpt: excerpt.trim(),
           content: content.trim(),
           image_url: imageUrl.trim() || null,
           published,

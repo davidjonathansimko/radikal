@@ -116,7 +116,7 @@ export default function MarturiiAdmin() {
 
   const say = useCallback((kind: 'ok' | 'err', text: string) => {
     setNote({ kind, text });
-    setTimeout(() => setNote(null), 6000);
+    setTimeout(() => setNote(null), kind === 'err' ? 15000 : 6000);
   }, []);
 
   // ---- Citim rubricile și mărturiile
@@ -201,7 +201,8 @@ export default function MarturiiAdmin() {
         const payload: Record<string, unknown> = {
           title: title.trim(),
           slug: slugify(title),
-          excerpt: excerpt.trim() || null,
+          // Coloana `excerpt` e obligatorie in baza de date: rezumat gol = text gol, nu `null`.
+          excerpt: excerpt.trim(),
           content: content.trim(),
           image_url: imageUrl.trim() || null,
           published,
@@ -623,6 +624,20 @@ export default function MarturiiAdmin() {
             </button>
           )}
         </div>
+
+        {/* Raspunsul apare chiar langa buton, ca sa-l vezi fara sa derulezi la inceputul paginii. */}
+        {note && (
+          <p
+            role="status"
+            className={`mt-3 rounded-lg px-4 py-2 text-sm ${
+              note.kind === 'ok'
+                ? 'border border-green-500/30 bg-green-500/10 text-green-700 dark:text-green-300'
+                : 'border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-300'
+            }`}
+          >
+            {note.text}
+          </p>
+        )}
       </form>
         </>,
       )}
