@@ -1,11 +1,12 @@
 'use client';
 
-// Swipe stanga/dreapta intre cele 6 bloguri afisate in lista (cele mai noi).
+// Swipe stanga/dreapta intre articole: la bloguri intre cele 6 mai noi, la marturii intre cele din aceeasi rubrica (in ordinea cuprinsului).
 // Se foloseste `replace`, ca „inapoi" sa duca la lista si nu prin toate articolele rasfoite.
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getSupabaseClient } from '@/lib/supabase';
+import { fetchTestimonyOrder } from '@/lib/testimonyCatalog';
 
 const COUNT = 6;
 
@@ -23,14 +24,15 @@ function blocked(target: EventTarget | null): boolean {
   return false;
 }
 
-export function useArticleSwipe(opts: { enabled: boolean; currentSlug: string; basePath: string }) {
-  const { enabled, currentSlug, basePath } = opts;
+export function useArticleSwipe(opts: { enabled: boolean; currentSlug: string; basePath: string; kind?: 'blogs' | 'testimonies' }) {
+  const { enabled, currentSlug, basePath, kind = 'blogs' } = opts;
   const router = useRouter();
   const [slugs, setSlugs] = useState<string[]>([]);
   const slugsRef = useRef<string[]>([]);
 
+  // Blogs: cele 6 mai noi.
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || kind !== 'blogs') return;
     let alive = true;
     (async () => {
       try {
@@ -51,7 +53,22 @@ export function useArticleSwipe(opts: { enabled: boolean; currentSlug: string; b
     return () => {
       alive = false;
     };
-  }, [enabled]);
+  }, [enabled, kind]);
+
+  // Marturii: toate din rubrica in care ești, in ordinea cuprinsului (capitol dupa capitol).
+  useEffect(() => {
+    if (!enabled || kind !== 'testimonies' || !currentSlug) return;
+    if (slugsRef.current.includes(currentSlug)) return;
+    let alive = true;
+    void fetchTestimonyOrder(currentSlug).then((list) => {
+      if (!alive || list.length === 0) return;
+      slugsRef.current = list;
+      setSlugs(list);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [enabled, kind, currentSlug]);
 
   const index = slugs.indexOf(currentSlug);
 

@@ -5,7 +5,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
-import { hub, useAudioHub } from '@/lib/audioHub';
+import { hub, useAudioHub, queueOn } from '@/lib/audioHub';
 import { useUiSettings } from '@/lib/uiSettings';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
@@ -95,7 +95,7 @@ function Sheet({ onClose }: { onClose: () => void }) {
             <PlayIcon playing={s.playing} size={24} />
           </button>
           <button type="button" className={btn} onClick={() => hub.seekBy(30)} aria-label="+30">+30</button>
-          {ui.queue && s.queue.length > 0 && (
+          {queueOn(ui.queue, s.queue) && (
             <button type="button" className={btn} onClick={() => void hub.playNext()}>{t.next}</button>
           )}
         </div>
@@ -262,7 +262,7 @@ export default function MiniPlayer() {
       RADIKAL.{cat ? ` · ${t.category}: ${cat}` : ''}
       {s.loading ? ` · ${s.buildPct}%` : ''}
       {s.error ? ` · ${t.unavailable}` : ''}
-      {s.queue.length > 0 && ui.queue ? ` · +${s.queue.length}` : ''}
+      {queueOn(ui.queue, s.queue) ? ` · +${s.queue.length}` : ''}
     </span>
   );
   const titleBtn = (cls = '') => (

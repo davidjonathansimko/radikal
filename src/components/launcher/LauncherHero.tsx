@@ -73,9 +73,10 @@ export default function LauncherHero({ verse, reference, enabledPages, instant, 
       const xEnd = geo.vw - END_RIGHT - geo.h * END_SCALE;
       const yEnd = END_TOP + geo.w * END_SCALE;
       const x = geo.x0 + (xEnd - geo.x0) * e;
-      // Dupa ce a ajuns pe margine, titlul ramane „lipit" de pagina si pleaca odata cu ea: nu trece peste rubrici si liste.
+      // 04 A: titlul ramane pe marginea dreapta, sus, pe tot parcursul derularii (ca la inceput).
+      // 04 B: dupa ce a ajuns pe margine, ramane „lipit" de pagina si pleaca odata cu ea, ca sa nu treaca peste liste.
       const carried = Math.max(0, window.scrollY - geo.range);
-      const y = (geo.y0 - window.scrollY) * (1 - e) + yEnd * e - carried;
+      const y = showLatest ? (geo.y0 - window.scrollY) * (1 - e) + yEnd * e - carried : geo.y0 + (yEnd - geo.y0) * e;
       fly.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${(-90 * e).toFixed(2)}deg) scale(${s.toFixed(3)})`;
       const isLate = e > 0.5;
       if (isLate !== lateNow) {
@@ -104,7 +105,7 @@ export default function LauncherHero({ verse, reference, enabledPages, instant, 
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
     };
-  }, [mounted, book, nums, bookSize]);
+  }, [mounted, book, nums, bookSize, showLatest]);
 
   const title = (
     <>

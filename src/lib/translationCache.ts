@@ -28,9 +28,13 @@ export async function fetchReaderTranslations(text: string, sourceLang: string):
   return out.translations ?? {};
 }
 
-/** Salveaza traducerea corectata de tine: de acum o vad cititorii. */
-export async function saveReaderTranslation(text: string, sourceLang: string, targetLang: string, translated: string): Promise<void> {
-  await call({ action: 'save', text, sourceLang, targetLang, translated });
+/** Sterge traducerea din baza de date: cititorii vor cere una noua de la DeepL la urmatoarea deschidere. */
+export async function deleteReaderTranslation(text: string, sourceLang: string, targetLang: string): Promise<void> {
+  await call({ action: 'delete', text, sourceLang, targetLang });
+  clearLocalCache();
+}
+
+function clearLocalCache() {
   // Pe acest dispozitiv, traducerea veche ar mai ramane in memoria locala a site-ului.
   try {
     localStorage.removeItem('radikal-translation-cache');
@@ -38,4 +42,10 @@ export async function saveReaderTranslation(text: string, sourceLang: string, ta
   } catch {
     /* ignora */
   }
+}
+
+/** Salveaza traducerea corectata de tine: de acum o vad cititorii. */
+export async function saveReaderTranslation(text: string, sourceLang: string, targetLang: string, translated: string): Promise<void> {
+  await call({ action: 'save', text, sourceLang, targetLang, translated });
+  clearLocalCache();
 }

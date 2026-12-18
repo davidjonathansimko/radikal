@@ -16,6 +16,9 @@ export type HubLang = 'de' | 'en' | 'ru' | 'ro';
 /** Ce se intampla cand se termina un blog: `stop` = ca pana acum (urmeaza lista, apoi gata), `continue` = urmatorul din lista oficiala, `repeat` = acelasi blog. */
 export type HubMode = 'stop' | 'continue' | 'repeat';
 
+/** Lista de ascultare lucreaza daca e pornita din admin sau daca a fost umpluta cu „ascultă tot” (capitol / rubrică). */
+export const queueOn = (setting: boolean, queue: { fromList?: boolean }[]) => queue.length > 0 && (setting || queue.some((q) => q.fromList));
+
 export interface HubTrack {
   /** Cheia sub care se tine locul ramas si identitatea in lista (include prefixul rubricii). */
   slug: string;
@@ -32,6 +35,8 @@ export interface HubTrack {
   /** Doar `blog_posts` si `testimonies` pot fi construite din text (daca nu exista audio pregenerat). */
   table?: 'blog_posts' | 'testimonies';
   rawSlug?: string;
+  /** Pusa in lista de `playList` (ascultare in ordine a unei rubrici / unui capitol). */
+  fromList?: boolean;
 }
 
 export interface HubState {
@@ -116,7 +121,7 @@ function loadQueue() {
 /** Anteriorul / urmatorul exista? Lista oficiala si istoricul se folosesc doar cu fereastra noua a playerului (nu cu cea clasica). */
 export function getNav(s: HubState): { hasNext: boolean; hasPrev: boolean } {
   const ui = getUiSettingsSync();
-  const queued = ui.queue && s.queue.length > 0;
+  const queued = queueOn(ui.queue, s.queue);
   if (ui.miniPlayerSheet === 'classic') return { hasNext: queued, hasPrev: false };
   const all = getCatalogSync()?.all ?? [];
   const i = s.track ? all.findIndex((t) => t.slug === s.track!.slug) : -1;
@@ -240,7 +245,7 @@ function bind(a: HTMLAudioElement) {
       void a.play().catch(() => {});
       return;
     }
-    if (ui.queue && state.queue.length) {
+    if (queueOn(ui.queue, state.queue)) {
       void hub.playNext();
       return;
     }
@@ -442,6 +447,16 @@ export const hub = {
     await hub.playBlog(item);
   },
 
+  /** Porneste prima piesa din lista data; restul urmeaza in ordine (in lista de ascultare, care inlocuieste ce era). */
+  async playList(tracks: Omit<HubTrack, 'lang'>[]): Promise<void> {
+    loadQueue();
+    if (state.external || tracks.length === 0) return;
+    const [first, ...rest] = tracks;
+    emit({ queue: rest.map((t) => ({ ...t, lang: hubLang, fromList: true })) });
+    persistQueue();
+    await hub.playBlog(first);
+  },
+
   /**
    * Porneste un blog in limba aplicatiei: intai fisierul pregenerat, altfel vocea se construieste din text.
    * Orice alt sunet in curs se opreste inainte. Intoarce `false` daca nu se poate reda.
@@ -512,7 +527,7 @@ export const hub = {
   async next(): Promise<void> {
     loadQueue();
     if (state.external) return;
-    if (getUiSettingsSync().queue && state.queue.length) return hub.playNext();
+    if (queueOn(getUiSettingsSync().queue, state.queue)) return hub.playNext();
     if (getUiSettingsSync().miniPlayerSheet === 'classic') return;
     const all = (await fetchCatalog()).all;
     const i = all.findIndex((t) => t.slug === state.track?.slug);
@@ -529,7 +544,7 @@ export const hub = {
       await hub.playBlog(h[h.length - 1], { noHistory: true });
       return;
     }
-    if (getUiSettingsSync().queue && state.queue.length) return;
+    if (queueOn(getUiSettingsSync().queue, state.queue)) return;
     const all = (await fetchCatalog()).all;
     const i = all.findIndex((t) => t.slug === state.track?.slug);
     if (i > 0) await hub.playBlog(all[i - 1]);

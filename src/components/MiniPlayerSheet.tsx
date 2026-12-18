@@ -177,6 +177,16 @@ function Cat({ name, className = '' }: { name: string; className?: string }) {
   return <span className={`block truncate font-cinzel text-[10px] font-semibold uppercase tracking-[0.16em] ${className}`}>{name}</span>;
 }
 
+function Eq() {
+  return (
+    <span className="mini-eq" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+    </span>
+  );
+}
+
 function Row({
   n,
   track,
@@ -196,10 +206,13 @@ function Row({
   onPlay: () => void;
   onRemove?: () => void;
 }) {
+  const hubState = useAudioHub();
+  const now = active && hubState.playing;
   return (
-    <li className={`flex items-center gap-1 rounded-2xl border ${active ? pal.activeRow : pal.idleRow}`}>
-      <button type="button" onClick={onPlay} className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left" style={{ minHeight: 0 }}>
-        <span className={`w-5 shrink-0 text-center text-sm ${active ? `font-bold ${pal.ink}` : pal.soft}`}>{n}</span>
+    <li className={`flex items-center gap-1 rounded-2xl border ${active ? pal.activeRow : pal.idleRow}`} data-now-playing={now ? 'true' : undefined}>
+      {/* Piesa care ruleaza: atingerea o pune pe pauza (si invers), nu o reia de la capat. */}
+      <button type="button" onClick={active && !onRemove ? () => hub.toggle() : onPlay} className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left" style={{ minHeight: 0 }} aria-label={`${now ? 'Pause' : 'Play'}: ${title}`}>
+        <span className={`flex w-5 shrink-0 items-center justify-center text-center text-sm ${active ? `font-bold ${pal.ink}` : pal.soft}`}>{now ? <Eq /> : n}</span>
         <Cover src={track.imageUrl} size={46} radius={10} />
         <span className="min-w-0 flex-1">
           <span className={`block truncate text-sm font-semibold ${pal.ink}`}>{title || '\u00a0'}</span>
@@ -207,7 +220,7 @@ function Row({
         </span>
         {!onRemove && (
           <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${pal.primary}`} aria-hidden="true">
-            <PlayIcon playing={false} size={15} />
+            <PlayIcon playing={now} size={15} />
           </span>
         )}
       </button>
@@ -244,6 +257,10 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const [offline, setOffline] = useState<'idle' | 'busy' | 'saved'>('idle');
   useBodyScrollLock(true);
   const drag = useSheetDrag(onClose);
+  const scroller = useRef<HTMLDivElement>(null);
+  const listAnchor = useRef<HTMLDivElement>(null);
+  const [atTop, setAtTop] = useState(true);
+  const [canScroll, setCanScroll] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -261,6 +278,19 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   }, [onClose]);
 
   const track = s.track;
+  // Daca dedesubt mai e de derulat (lista de ascultare, serii, marturii), apare o sageata care o arata.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const measure = () => setCanScroll(el.scrollHeight - el.clientHeight > 60);
+    measure();
+    const t = window.setTimeout(measure, 600);
+    window.addEventListener('resize', measure);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('resize', measure);
+    };
+  }, [track?.slug, catalog, groups, s.queue.length]);
   useEffect(() => {
     if (!track || !ui.offlineAudio) return;
     let alive = true;
@@ -301,7 +331,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
     { id: 'continue', label: t.modeContinue },
     { id: 'repeat', label: t.modeRepeat },
   ];
-  const coverSize = Math.min(260, Math.round((typeof window !== 'undefined' ? window.innerWidth : 360) * 0.62));
+  const coverSize = Math.min(210, Math.round((typeof window !== 'undefined' ? window.innerWidth : 360) * 0.5));
   const sepia = variant === 'paper' ? { filter: 'sepia(0.3)' } : undefined;
 
   const openLink = (cls = '') => (
@@ -448,19 +478,21 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             {variant === 'cover' && <span className="absolute inset-0 bg-black/55" />}
           </div>
         )}
-        <div className="scrollbar-hide relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom,0px)+20px)] pt-2" style={{ scrollbarWidth: 'none' }}>
-          {/* Zona de sus: glisata in jos, inchide fereastra. */}
-          <div
-            {...drag.handlers}
-            className={`${variant === 'poster' ? 'absolute inset-x-0 top-0 z-10 h-10' : '-mx-4 -mt-2 mb-1 flex h-9 justify-center pt-2'} cursor-grab touch-none`}
-            aria-hidden="true"
-          >
-            {variant !== 'poster' && <div className="h-1 w-10 rounded-full bg-current opacity-25" />}
-          </div>
-          <div className={variant === 'poster' ? 'absolute right-2 top-2 z-10' : 'flex justify-end'}>
-            <button type="button" onClick={onClose} aria-label={t.close} className={`h-10 w-10 rounded-full text-lg ${variant === 'poster' ? 'bg-black/40 text-white' : pal.soft}`}>✕</button>
-          </div>
-
+        {/* Zona de sus si ✕ raman mereu la vedere, chiar daca derulezi lista. Glisarea in jos din mijloc inchide fereastra. */}
+        <div
+          {...drag.handlers}
+          className="absolute inset-x-12 top-0 z-20 flex h-10 cursor-grab touch-none justify-center pt-2"
+          aria-hidden="true"
+        >
+          <div className="h-1 w-10 rounded-full bg-current opacity-30" />
+        </div>
+        <button type="button" onClick={onClose} aria-label={t.close} className="absolute right-2 top-2 z-30 h-10 w-10 rounded-full bg-black/35 text-lg text-white backdrop-blur-md" style={{ minHeight: 0, minWidth: 0 }}>✕</button>
+        <div
+          ref={scroller}
+          onScroll={(e) => setAtTop((e.currentTarget as HTMLDivElement).scrollTop < 24)}
+          className={`scrollbar-hide relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom,0px)+20px)] ${variant === 'poster' ? 'pt-2' : 'pt-12'}`}
+          style={{ scrollbarWidth: 'none' }}
+        >
           {header}
 
           <div className="mt-5">
@@ -571,7 +603,8 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             </button>
           )}
 
-          {ui.queue &&
+          <div ref={listAnchor} className="scroll-mt-12" aria-hidden="true" />
+          {(ui.queue || s.queue.length > 0) &&
             section(
               t.queue,
               <>
@@ -667,6 +700,20 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             {t.stop}
           </button>
         </div>
+        {canScroll && atTop && (
+          <button
+            type="button"
+            onClick={() => listAnchor.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="mini-hint force-white-text absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/60 px-4 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-md"
+            style={{ minHeight: 0 }}
+            aria-label={t.queue}
+          >
+            <svg className="mini-hint-arrow h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+            {t.queue}
+          </button>
+        )}
       </div>
       </div>
     </div>,

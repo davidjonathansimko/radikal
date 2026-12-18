@@ -65,5 +65,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
+  if (action === 'delete') {
+    const targetLang: string = body?.targetLang;
+    if (!LANGS.includes(targetLang) || targetLang === sourceLang) return NextResponse.json({ error: 'Limbă nevalidă.' }, { status: 400 });
+    const { error } = await db
+      .from('translation_cache')
+      .delete()
+      .eq('original_text_hash', hash)
+      .eq('source_lang', sourceLang)
+      .eq('target_lang', targetLang);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true });
+  }
+
   return NextResponse.json({ error: 'Acțiune necunoscută.' }, { status: 400 });
 }

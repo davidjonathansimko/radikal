@@ -9,7 +9,7 @@ export type TestimonyGroups = Record<string, CatalogTrack[]>;
 
 type Result = PromiseLike<{ data: unknown; error: unknown }>;
 
-let cache: Promise<TestimonyGroups> | null = null;
+let cache: Promise<Record<string, Record<string, unknown>[]>> | null = null;
 
 const SECTION_COLUMNS = ['id, parent_id', 'id'];
 const TESTIMONY_COLUMNS = ['id, slug, title, title_de, title_en, title_ru, image_url, created_at, category_ids, section_ids', 'id, slug, title, image_url, created_at, section_ids'];
@@ -23,8 +23,28 @@ async function load(sets: string[], run: (cols: string) => Result): Promise<Reco
   return [];
 }
 
-/** Rubrica principala (id) -> marturiile ei, in ordinea capitolelor; cele mai vechi primele in fiecare capitol. */
-export function fetchTestimonyGroups(): Promise<TestimonyGroups> {
+function toTrack(r: Record<string, unknown>): CatalogTrack {
+  const slug = r.slug as string;
+  return {
+    slug: `m-${slug}`,
+    audioSlug: `m-${slug}`,
+    rawSlug: slug,
+    table: 'testimonies',
+    title: (r.title as string) ?? '',
+    titles: { de: r.title_de as string, en: r.title_en as string, ru: r.title_ru as string },
+    categoryIds: (r.category_ids as string[] | null) ?? [],
+    href: `/marturii/m/${slug}`,
+    imageUrl: (r.image_url as string | null) ?? null,
+  };
+}
+
+/** O piesa pentru playerul mic, dintr-un rand al listei de marturii (slug, titlu, imagine). */
+export function testimonyTrack(r: { slug: string; title?: string | null; image_url?: string | null }): CatalogTrack {
+  return toTrack({ slug: r.slug, title: r.title ?? '', image_url: r.image_url ?? null });
+}
+
+/** Rubrica principala (id) -> TOATE marturiile ei, in ordinea din cuprins: capitolele pe rand, iar in fiecare cele mai vechi primele. */
+function fetchFullGroups(): Promise<Record<string, Record<string, unknown>[]>> {
   if (cache) return cache;
   cache = (async () => {
     try {
@@ -33,7 +53,7 @@ export function fetchTestimonyGroups(): Promise<TestimonyGroups> {
         sb.from('testimony_sections').select(cols).eq('published', true).order('sort_order', { ascending: true }).order('created_at', { ascending: true }) as unknown as Result,
       );
       const rows = await load(TESTIMONY_COLUMNS, (cols) =>
-        sb.from('testimonies').select(cols).eq('published', true).order('created_at', { ascending: true }).limit(500) as unknown as Result,
+        sb.from('testimonies').select(cols).eq('published', true).order('created_at', { ascending: true }).limit(1000) as unknown as Result,
       );
 
       const children = new Map<string, string[]>();
@@ -49,37 +69,22 @@ export function fetchTestimonyGroups(): Promise<TestimonyGroups> {
         for (const sid of (r.section_ids as string[] | null) ?? []) bySection.set(sid, [...(bySection.get(sid) ?? []), r]);
       }
 
-      const toTrack = (r: Record<string, unknown>): CatalogTrack => {
-        const slug = r.slug as string;
-        return {
-          slug: `m-${slug}`,
-          audioSlug: `m-${slug}`,
-          rawSlug: slug,
-          table: 'testimonies',
-          title: (r.title as string) ?? '',
-          titles: { de: r.title_de as string, en: r.title_en as string, ru: r.title_ru as string },
-          categoryIds: (r.category_ids as string[] | null) ?? [],
-          href: `/marturii/m/${slug}`,
-          imageUrl: (r.image_url as string | null) ?? null,
-        };
-      };
-
-      const out: TestimonyGroups = {};
+      const out: Record<string, Record<string, unknown>[]> = {};
       for (const root of roots) {
         const seen = new Set<string>();
-        const list: CatalogTrack[] = [];
+        const list: Record<string, unknown>[] = [];
+        // Ca in cuprinsul de pe ecran: intai capitolele (subrubricile), apoi marturiile de pe nivelul respectiv.
         const walk = (id: string) => {
+          (children.get(id) ?? []).forEach(walk);
           for (const r of bySection.get(id) ?? []) {
             const key = r.id as string;
             if (seen.has(key)) continue;
             seen.add(key);
-            list.push(toTrack(r));
+            list.push(r);
           }
-          (children.get(id) ?? []).forEach(walk);
         };
         walk(root);
-        // Prima parte a rubricii, ca fereastra sa ramana usoara si traducerea titlurilor sa nu fie uriasa.
-        out[root] = list.slice(0, 40);
+        out[root] = list;
       }
       return out;
     } catch {
@@ -88,4 +93,21 @@ export function fetchTestimonyGroups(): Promise<TestimonyGroups> {
     }
   })();
   return cache;
+}
+
+/** Pentru playerul mic: prima parte a fiecarei rubrici, ca fereastra sa ramana usoara. */
+export async function fetchTestimonyGroups(): Promise<TestimonyGroups> {
+  const full = await fetchFullGroups();
+  const out: TestimonyGroups = {};
+  for (const [root, list] of Object.entries(full)) out[root] = list.slice(0, 40).map(toTrack);
+  return out;
+}
+
+/** Adresele (slug) tuturor marturiilor din rubrica in care se afla aceasta, in ordinea cuprinsului: pentru glisarea stanga / dreapta. */
+export async function fetchTestimonyOrder(rawSlug: string): Promise<string[]> {
+  const full = await fetchFullGroups();
+  for (const list of Object.values(full)) {
+    if (list.some((r) => r.slug === rawSlug)) return list.map((r) => r.slug as string);
+  }
+  return [];
 }

@@ -96,12 +96,25 @@ test('launcher: Zeugnisse ca cuprins (titlu, capitole, puncte)', async ({ page }
   // O singura rubrica principala se desface singura.
   await expect(tree.getByText('Capitolul 1')).toBeVisible();
   await expect(tree.getByText('Primul punct')).toHaveCount(0);
-  await tree.getByRole('button', { name: /Capitolul 1/ }).click();
+  await tree.getByRole('button', { name: /^Capitolul 1/ }).click();
   await expect(tree.getByText('Primul punct')).toBeVisible();
   // „A–Z" arata lista plata, cu alfabetul val.
   await page.getByRole('button', { name: 'A–Z' }).click();
   await expect(page.getByTestId('alphabet-wave')).toBeVisible();
   await expect(page.getByText('Al doilea punct')).toBeVisible();
+});
+
+test('launcher: Zeugnisse — butoane „ascultă” si rubricile ramase desfacute dupa reincarcare', async ({ page }) => {
+  await setup(page);
+  await page.goto('/marturii');
+  const tree = page.getByTestId('launcher-tree');
+  await expect(tree.getByTestId('listen-section')).toBeVisible();
+  await expect(tree.getByTestId('listen-chapter').first()).toBeVisible();
+  await tree.getByRole('button', { name: /^Capitolul 1/ }).click();
+  await expect(tree.getByText('Primul punct')).toBeVisible();
+  // Cuprinsul pastreaza ce era desfacut (ca la „inapoi" dintr-o marturie).
+  await page.reload();
+  await expect(page.getByTestId('launcher-tree').getByText('Primul punct')).toBeVisible();
 });
 
 test('launcher 02: versetul compact lasa toate rubricile la vedere', async ({ page }) => {
@@ -176,6 +189,17 @@ test('launcher 04: imagine pe tot ecranul, rubricile curg la derulare', async ({
   // 04 A: doar rubricile, fara liste cu ultimele bloguri / marturii (ca la inceput).
   await expect(page.getByTestId('launcher-latest')).toHaveCount(0);
   await expect(page.getByTestId('launcher-latest-tests')).toHaveCount(0);
+});
+
+test('launcher 04 A: titlul rotit ramane sus, pe marginea dreapta, tot timpul derularii', async ({ page }) => {
+  await setup(page, 'launcher4');
+  await page.goto('/');
+  await expect(page.getByTestId('hero-title')).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(async () => page.getByTestId('hero-title').evaluate((el) => (el as HTMLElement).style.transform)).toContain('rotate(-90');
+  const top = await page.getByTestId('hero-title').evaluate((el) => el.getBoundingClientRect().top);
+  expect(top).toBeGreaterThanOrEqual(0);
+  expect(top).toBeLessThan(120);
 });
 
 test('launcher 04 B: dedesubt apar ultimele bloguri si marturii', async ({ page }) => {

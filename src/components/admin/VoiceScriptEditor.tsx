@@ -10,7 +10,7 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { deeplTranslate } from '@/lib/adminTranslate';
 import { loadScripts, saveScript, deleteScript } from '@/lib/audioScripts';
-import { fetchReaderTranslations, saveReaderTranslation } from '@/lib/translationCache';
+import { fetchReaderTranslations, saveReaderTranslation, deleteReaderTranslation } from '@/lib/translationCache';
 import { PAUSE_LONG_TAG, PAUSE_SHORT_TAG, PAUSE_MAX_S, PAUSE_MIN_S, pauseTag } from '@/lib/speechText';
 import { applyGlossary, countPauseMarks, insertAt, replaceWord, scriptFromContent, withoutPauseMarks, type GlossaryRule } from '@/lib/voiceScript';
 import WordReplace from '@/components/admin/WordReplace';
@@ -211,6 +211,19 @@ const VoiceScriptEditor = forwardRef<VoiceScriptHandle, Props>(function VoiceScr
       );
     });
 
+  const removeReader = () =>
+    run(async () => {
+      if (!reader || reader.origin !== 'cache') return;
+      if (!window.confirm(`Ștergi traducerea ${langName} din baza de date? Cititorii vor cere una nouă de la DeepL (cost) când deschid articolul în această limbă, sau o generezi tu de aici.`)) return;
+      await deleteReaderTranslation(sourceText, sourceLanguage, open);
+      setReaders((prev) => {
+        const next = { ...prev };
+        delete next[open];
+        return next;
+      });
+      setMsg(`Traducerea ${langName} a fost ștearsă din baza de date.`);
+    });
+
   // ----- 2. Textul pentru voce ----------------------------------------------------------------------------------
   const recopy = () => {
     if (cur.script.trim() && !window.confirm('Textul pentru voce de acum (cu pauzele tale) se înlocuiește cu o copie a traducerii. Continui?')) return;
@@ -322,6 +335,9 @@ const VoiceScriptEditor = forwardRef<VoiceScriptHandle, Props>(function VoiceScr
                     Salvează traducerea
                   </button>
                   {readerDirty && <span className="text-[11px] text-yellow-200">schimbări nesalvate</span>}
+                  <button type="button" onClick={() => void removeReader()} disabled={busy || disabled} className={smallBtn} style={{ minHeight: 0 }}>
+                    Șterge traducerea din baza de date
+                  </button>
                 </div>
               </>
             ) : (

@@ -241,9 +241,10 @@ export default function ArticleDetail({ source = BLOG_SOURCE }: { source?: Artic
   const { isGuest } = useGuestMode();
   const featureFlags = useFeatureFlags();
   const swipe = useArticleSwipe({
-    enabled: featureFlags.swipe && source.basePath === '/blogs',
+    enabled: featureFlags.swipe && (source.basePath === '/blogs' || source.basePath === '/marturii/m'),
     currentSlug: safeDecode(slugString),
     basePath: source.basePath,
+    kind: source.basePath === '/marturii/m' ? 'testimonies' : 'blogs',
   });
   // Din admin: vizitatorii au voie sa citeasca? null = inca nu stim.
   const [guestReadAllowed, setGuestReadAllowed] = useState<boolean | null>(null);
