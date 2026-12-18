@@ -13,6 +13,7 @@ import {
   DESKTOP_LAYOUTS,
   LANG_FX,
   LANG_ICONS,
+  LIST_STYLES,
   MINI_PLAYERS,
   MINI_SHEETS,
   MINI_SHEET_FX,
@@ -27,6 +28,7 @@ import {
   type UiSettings,
 } from '@/lib/uiSettings';
 import { type LauncherBgKey } from '@/lib/launcherBg';
+import { HERO_VERSE_STYLES } from '@/lib/heroVerseStyles';
 import LauncherBgPicker from './LauncherBgPicker';
 
 const BG_PICKERS: { key: LauncherBgKey; title: string }[] = [
@@ -212,7 +214,7 @@ export default function UiSettingsAdmin() {
         <p className="mt-2 text-xs text-black/55 dark:text-white/55">Pentru fiecare stil (04, 05, 06) și pentru tema întunecată și cea luminoasă poți încărca o imagine proprie (din telefon sau calculator), poți lua una deja urcată (bloguri, versete, reels) sau poți alege una din imaginile aplicației. „Auto” alege singur o imagine potrivită. Culoarea textului se detectează singură (o poți schimba). Se previzualizează imediat; apasă „Salvează”.</p>
       </Sect>
 
-      <Sect title="Launcher 03: listele de sub rubrici (ultimele 6)">
+      <Sect title="Launcher 03 și 04: listele de sub rubrici (ultimele 6)">
         <div className="space-y-2">
           {([
             ['latestBlogs', 'Letzte Blogs', 'Primul blog apare mare, restul pe rânduri.'],
@@ -247,6 +249,27 @@ export default function UiSettingsAdmin() {
             </span>
           </label>
         </div>
+      </Sect>
+
+      <Sect title="Launcher 04: fontul versetului de pe prima pagină">
+        <div className="space-y-2">
+          {HERO_VERSE_STYLES.map((o) => (
+            <label key={o.id} className="flex cursor-pointer items-start gap-3 rounded-lg border border-black/10 p-2.5 dark:border-white/15">
+              <input type="radio" name="hero-verse-style" checked={s.heroVerseStyle === o.id} onChange={() => update({ ...s, heroVerseStyle: o.id })} className="mt-1" />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-black dark:text-white">{o.title}</span>
+                <span className="block text-xs text-black/55 dark:text-white/55">{o.text}</span>
+                <span className="mt-1.5 block text-black dark:text-white" style={{ ...o.css, fontSize: `${(1.15 * o.scale).toFixed(2)}rem` }}>
+                  Mögen Barmherzigkeit, Friede und Liebe bei euch sein.
+                </span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </Sect>
+
+      <Sect title="Paginile Blogs și Zeugnisse: stilul listei (pe telefon)">
+        <Choice name="list-style" value={s.listStyle} options={LIST_STYLES} onChange={(v) => update({ ...s, listStyle: v })} />
       </Sect>
 
       <Sect title="Aspectul pe desktop: Clasic sau Split-Screen Editorial">

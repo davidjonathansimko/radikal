@@ -12,6 +12,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import type { AppLayout } from '@/lib/uiSettings';
 import type { LauncherBgs, LauncherCustoms } from '@/lib/launcherBg';
+import type { HeroVerseStyle } from '@/lib/heroVerseStyles';
 import LauncherIcon from '@/components/launcher/LauncherIcon';
 import LauncherLatest from '@/components/launcher/LauncherLatest';
 import LauncherFog from '@/components/launcher/LauncherFog';
@@ -38,6 +39,8 @@ export interface LauncherHomeProps {
   bgs: LauncherBgs;
   /** Imaginile proprii (din admin), care au prioritate fata de `bgs`. */
   customs: LauncherCustoms;
+  /** Launcher 04: fontul versetului (vezi `heroVerseStyles`). */
+  verseStyle?: HeroVerseStyle;
 }
 
 export default function LauncherHome(props: LauncherHomeProps) {

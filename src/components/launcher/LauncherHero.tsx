@@ -10,7 +10,10 @@ import Image from 'next/image';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useTheme } from '@/hooks/useTheme';
 import { VERSE_LABEL, launcherImage, smokeMask, splitReference } from '@/lib/launcherBg';
+import { heroVerseStyle } from '@/lib/heroVerseStyles';
 import LauncherMenuList from '@/components/launcher/LauncherMenuList';
+import LauncherLatest from '@/components/launcher/LauncherLatest';
+import LauncherPhoto from '@/components/launcher/LauncherPhoto';
 import type { LauncherHomeProps } from '@/components/launcher/LauncherHome';
 
 const MORE: Record<string, string> = { de: 'Mehr entdecken', en: 'Discover more', ro: 'Descoperă mai mult', ru: 'Узнать больше' };
@@ -20,12 +23,13 @@ const END_SCALE = 0.4;
 const END_TOP = 24;
 const END_RIGHT = 14;
 
-export default function LauncherHero({ verse, reference, enabledPages, instant, bgs, customs }: LauncherHomeProps) {
+export default function LauncherHero({ verse, reference, enabledPages, instant, bgs, customs, featuredId, verseStyle }: LauncherHomeProps) {
   const { language } = useLanguage();
   const lang = ['de', 'en', 'ro', 'ru'].includes(language) ? language : 'de';
   const { theme } = useTheme();
   const mode = theme === 'light' ? 'light' : 'dark';
-  const { src, tone, optimized } = launcherImage('hero', mode, bgs[`hero-${mode}`], customs[`hero-${mode}`]);
+  const img = launcherImage('hero', mode, bgs[`hero-${mode}`], customs[`hero-${mode}`]);
+  const tone = img.tone;
   const menuRef = useRef<HTMLElement>(null);
   const holdRef = useRef<HTMLDivElement>(null);
   const flyRef = useRef<HTMLDivElement>(null);
@@ -35,7 +39,8 @@ export default function LauncherHero({ verse, reference, enabledPages, instant, 
   const { book, nums } = splitReference(reference);
   const bookSize = book.length <= 8 ? 'text-[2.7rem]' : book.length <= 11 ? 'text-[2.15rem]' : book.length <= 16 ? 'text-[1.8rem]' : 'text-[1.45rem]';
   const n = verse.length;
-  const verseSize = n > 260 ? 'text-[1.02rem]' : n > 170 ? 'text-[1.14rem]' : n > 100 ? 'text-[1.28rem]' : 'text-[1.42rem]';
+  const vs = heroVerseStyle(verseStyle);
+  const baseRem = n > 260 ? 1.02 : n > 170 ? 1.14 : n > 100 ? 1.28 : 1.42;
   const rise = (d: number) => (instant ? undefined : { animationDelay: `${d}s` });
   const riseClass = instant ? '' : 'launcher-rise';
   const dark = tone === 'dark';
@@ -112,7 +117,7 @@ export default function LauncherHero({ verse, reference, enabledPages, instant, 
     <div id="launcher-home" className="relative -mt-12">
       <section className="relative flex min-h-[100svh] flex-col overflow-hidden">
         <div className="absolute inset-0" style={{ WebkitMaskImage: mask, maskImage: mask }} aria-hidden="true">
-          <Image src={src} alt="" fill priority quality={90} sizes="100vw" unoptimized={!optimized} className="object-cover" style={{ objectPosition: '50% 40%' }} />
+          <LauncherPhoto img={img} objectPosition="50% 40%" />
           <div className={`absolute inset-0 ${dark ? 'bg-black/35' : 'bg-white/25'}`} />
         </div>
         <div className="launcher-mist" aria-hidden="true" />
@@ -132,8 +137,8 @@ export default function LauncherHero({ verse, reference, enabledPages, instant, 
               “
             </span>
             <p
-              className={`max-w-[21rem] font-verse ${verseSize} font-medium italic leading-[1.5] tracking-[0.01em]`}
-              style={{ textShadow: shadow, ...(n > 330 ? { display: '-webkit-box', WebkitLineClamp: 9, WebkitBoxOrient: 'vertical', overflow: 'hidden' } : {}) }}
+              className="max-w-[21rem]"
+              style={{ ...vs.css, fontSize: `${(baseRem * vs.scale).toFixed(3)}rem`, textShadow: shadow, ...(n > 330 ? { display: '-webkit-box', WebkitLineClamp: 9, WebkitBoxOrient: 'vertical', overflow: 'hidden' } : {}) }}
             >
               {verse}
             </p>
@@ -162,6 +167,8 @@ export default function LauncherHero({ verse, reference, enabledPages, instant, 
 
       <section ref={menuRef} className="mx-auto w-full max-w-md scroll-mt-3 px-7 pt-4 text-black dark:text-white" style={{ paddingBottom: 'calc(var(--mini-space, 0px) + 20px)' }}>
         <LauncherMenuList enabledPages={enabledPages} instant={instant} mode="reveal" />
+        {/* Dedesubt, ca la Launcher 03: ultimele bloguri (primul mare), ultimele marturii, optional reels. */}
+        <LauncherLatest lang={lang} instant={instant} featuredId={featuredId} />
       </section>
 
       {mounted &&

@@ -264,7 +264,8 @@ export default function DailyVersePage() {
       markerRef.current = null;
       exitVerse();
     };
-    let wasFullscreen = false;
+    // Ecranul complet a fost pornit la deschiderea paginii, inainte de acest efect: „inapoi" de pe telefon il inchide intai pe el.
+    let wasFullscreen = Boolean(document.fullscreenElement);
     const onFullscreen = () => {
       if (document.fullscreenElement) {
         wasFullscreen = true;

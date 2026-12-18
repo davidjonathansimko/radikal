@@ -1,16 +1,23 @@
 // Imaginile de fundal ale stilurilor Launcher 04-06: fisiere din public/ (1.jpg ... 29.jpg), alese separat
 // pentru fiecare stil si pentru fiecare tema (intunecata / luminoasa).
 
+import { DEFAULT_IMAGE_EFFECTS, effectsFilter, type ImageEffectSettings } from '@/components/ImageEffectLayers';
+
 export type LauncherStyleKey = 'hero' | 'vertical' | 'wallpaper';
 export type LauncherTone = 'dark' | 'light';
 export type LauncherTheme = 'dark' | 'light';
 /** Cheia unei alegeri din admin: `hero-dark`, `hero-light`, `vertical-dark` ... */
 export type LauncherBgKey = `${LauncherStyleKey}-${LauncherTheme}`;
 export type LauncherBgs = Record<LauncherBgKey, number>;
-/** Imagine proprie pentru un stil si o tema: adresa ei si culoarea textului potrivita (`dark` = imagine intunecata, text alb). */
+/** Imagine proprie pentru un stil si o tema: adresa ei, culoarea textului potrivita (`dark` = imagine intunecata, text alb) si editarea (efecte + lumina / contrast / incetosare). */
 export interface LauncherCustom {
   url: string;
   tone: LauncherTone;
+  fx: ImageEffectSettings;
+  /** Lumina, contrast: 50-150 (100 = neschimbat); incetosare: 0-20 px. */
+  brightness: number;
+  contrast: number;
+  blur: number;
 }
 export type LauncherCustoms = Record<LauncherBgKey, LauncherCustom>;
 
@@ -19,7 +26,7 @@ export const LAUNCHER_BG_KEYS: LauncherBgKey[] = LAUNCHER_STYLE_KEYS.flatMap((s)
 export const LAUNCHER_BG_COUNT = 29;
 export const LAUNCHER_BG_DEFAULTS = Object.fromEntries(LAUNCHER_BG_KEYS.map((k) => [k, 0])) as LauncherBgs;
 export const LAUNCHER_CUSTOM_DEFAULTS = Object.fromEntries(
-  LAUNCHER_BG_KEYS.map((k) => [k, { url: '', tone: k.endsWith('light') ? 'light' : 'dark' }]),
+  LAUNCHER_BG_KEYS.map((k) => [k, { url: '', tone: k.endsWith('light') ? 'light' : 'dark', fx: { ...DEFAULT_IMAGE_EFFECTS }, brightness: 100, contrast: 100, blur: 0 }]),
 ) as LauncherCustoms;
 
 const AUTO: Record<LauncherStyleKey, Record<LauncherTheme, number>> = {
@@ -36,6 +43,24 @@ export function isOptimizableUrl(url: string): boolean {
   return /^https:\/\/[^/]+\.supabase\.co\//.test(url);
 }
 
+/** Filtrul CSS al unei imagini proprii: lumina, contrast, incetosare, apoi alb-negru / sepia (ca la reels). */
+export function customBaseFilter(c: Pick<LauncherCustom, 'brightness' | 'contrast' | 'blur'>): string {
+  const parts: string[] = [];
+  if (c.brightness !== 100) parts.push(`brightness(${c.brightness}%)`);
+  if (c.contrast !== 100) parts.push(`contrast(${c.contrast}%)`);
+  if (c.blur > 0) parts.push(`blur(${c.blur}px)`);
+  return parts.join(' ');
+}
+
+export interface LauncherImageInfo {
+  src: string;
+  tone: LauncherTone;
+  optimized: boolean;
+  /** Filtrul CSS complet si efectele (doar la imaginea proprie). */
+  filter?: string;
+  fx?: ImageEffectSettings;
+}
+
 /**
  * Imaginea (si culoarea textului potrivita) pentru un stil. `custom` = imaginea proprie din admin (are prioritate),
  * `chosen` = una din cele 29 din public (0 = aleasa automat).
@@ -45,8 +70,11 @@ export function launcherImage(
   theme: LauncherTheme,
   chosen: number | undefined,
   custom?: LauncherCustom,
-): { src: string; tone: LauncherTone; optimized: boolean } {
-  if (custom?.url) return { src: custom.url, tone: custom.tone === 'light' ? 'light' : 'dark', optimized: isOptimizableUrl(custom.url) };
+): LauncherImageInfo {
+  if (custom?.url) {
+    const filter = `${customBaseFilter(custom)} ${effectsFilter(custom.fx) ?? ''}`.trim();
+    return { src: custom.url, tone: custom.tone === 'light' ? 'light' : 'dark', optimized: isOptimizableUrl(custom.url), filter: filter || undefined, fx: custom.fx };
+  }
   const ok = Number.isInteger(chosen) && (chosen as number) >= 1 && (chosen as number) <= LAUNCHER_BG_COUNT;
   const n = ok ? (chosen as number) : AUTO[style][theme];
   return { src: `/${n}.jpg`, tone: LIGHT_IMAGES.has(n) ? 'light' : 'dark', optimized: true };

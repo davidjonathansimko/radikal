@@ -21,8 +21,8 @@ import BlogsBandsSkeleton from '@/components/BlogsBandsSkeleton';
 import HomeButtonGate from '@/components/HomeButtonGate';
 import PageTour from '@/components/PageTour';
 import { getBlogsTour, TOUR_IDS } from '@/lib/tours';
-import { useUiSettings, isLauncherLayout } from '@/lib/uiSettings';
-import { useMobileLayout } from '@/hooks/useMobileLayout';
+import { useUiSettings } from '@/lib/uiSettings';
+import { useLauncherList } from '@/hooks/useLauncherList';
 import LauncherBlogs from '@/components/launcher/LauncherBlogs';
 import ContinueReading from '@/components/ContinueReading';
 import NewsletterSubscribe from '@/components/NewsletterSubscribe';
@@ -43,8 +43,7 @@ function BlogsPageContent() {
   // Get language and theme context / Sprach- und Themenkontext abrufen / Obține contextul limbii și temei
   const { language } = useLanguage();
   const uiSettings = useUiSettings();
-  const isMobileLayout = useMobileLayout();
-  const launcherBlogs = isLauncherLayout(uiSettings.appLayout) && isMobileLayout;
+  const launcherBlogs = useLauncherList();
   const blogsTour = useMemo(
     () => getBlogsTour(uiSettings),
     // eslint-disable-next-line react-hooks/exhaustive-deps

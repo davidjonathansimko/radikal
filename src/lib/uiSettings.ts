@@ -6,6 +6,8 @@
 import { useEffect, useState } from 'react';
 import { getSupabaseClient } from '@/lib/supabase';
 import { LAUNCHER_BG_COUNT, LAUNCHER_BG_DEFAULTS, LAUNCHER_BG_KEYS, LAUNCHER_CUSTOM_DEFAULTS, type LauncherBgs, type LauncherCustoms } from '@/lib/launcherBg';
+import { HERO_VERSE_STYLES, type HeroVerseStyle } from '@/lib/heroVerseStyles';
+import { DEFAULT_IMAGE_EFFECTS, type ImageEffectSettings } from '@/components/ImageEffectLayers';
 
 /** Stilul de culoare al intregii aplicatii (fiecare are varianta intunecata si cea luminoasa). */
 export type ThemeStyle = 'classic' | 'paper' | 'midnight' | 'forest' | 'stone' | 'glass' | 'ocean' | 'lavender' | 'sand' | 'rose' | 'graphite' | 'ember' | 'cream';
@@ -33,6 +35,8 @@ export const isLauncherLayout = (l: AppLayout | undefined): boolean => LAUNCHER_
 export type DesktopLayout = 'classic' | 'split';
 /** Pictograma limbii din bara de jos: steag colorat, glob cu contur sau codul limbii („DE"). */
 export type LangIcon = 'flag' | 'globe' | 'code';
+/** Paginile Blogs si Zeugnisse pe telefon: `auto` = in stilul Launcher doar daca e ales un Launcher; `launcher` = mereu lista curata (stil Spotify / Niagara); `classic` = lista de pana acum. */
+export type ListStyle = 'auto' | 'launcher' | 'classic';
 /** Butonul Play al playerului mic: alb/negru plin sau transparent (sticla). */
 export type PlayBtn = 'solid' | 'glass';
 
@@ -40,6 +44,9 @@ export interface UiSettings extends Record<UiToggleKey, boolean> {
   appLayout: AppLayout;
   desktopLayout: DesktopLayout;
   langIcon: LangIcon;
+  listStyle: ListStyle;
+  /** Launcher 04: fontul versetului de pe prima pagina. */
+  heroVerseStyle: HeroVerseStyle;
   playBtn: PlayBtn;
   /** Pagina principala in stil Launcher: arata „Vers des Tages" in lista rubricilor. */
   homeVerseItem: boolean;
@@ -73,6 +80,8 @@ export const UI_DEFAULTS: UiSettings = {
   appLayout: 'classic',
   desktopLayout: 'classic',
   langIcon: 'flag',
+  listStyle: 'auto',
+  heroVerseStyle: 'elegant',
   playBtn: 'solid',
   homeVerseItem: true,
   homeContact: false,
@@ -166,6 +175,12 @@ export const LANG_ICONS: { id: LangIcon; title: string; text: string }[] = [
   { id: 'flag', title: 'Steag colorat (ca până acum)', text: 'Steagul limbii alese, în bara de jos.' },
   { id: 'globe', title: 'Glob pământesc (monocrom)', text: 'Pictogramă cu contur, în stilul celorlalte pictograme din bară, fără culori stridente.' },
   { id: 'code', title: 'Codul limbii („DE”)', text: 'Doar textul DE / EN / RO / RU, în stilul celorlalte pictograme.' },
+];
+
+export const LIST_STYLES: { id: ListStyle; title: string; text: string }[] = [
+  { id: 'auto', title: 'Automat (ca până acum)', text: 'Dacă ai ales un Launcher, paginile Blogs și Zeugnisse sunt în stilul lui (listă curată, cu alfabetul „val”); la „Clasic” rămân ca până acum.' },
+  { id: 'launcher', title: 'Mereu lista curată (stil Launcher 01 / Spotify)', text: 'Blogs și Zeugnisse arată ca la Launcher 01, indiferent de launcherul ales pentru pagina principală (și la Clasic). Doar pe telefon.' },
+  { id: 'classic', title: 'Mereu lista clasică', text: 'Blogs și Zeugnisse arată ca înainte de launchere, chiar dacă pagina principală e în stil Launcher.' },
 ];
 
 export const PLAY_BTNS: { id: PlayBtn; title: string; text: string }[] = [
@@ -323,13 +338,46 @@ function normalizeBgs(v: unknown, legacy: unknown): LauncherBgs {
   return out;
 }
 
+const NUM = (v: unknown, min: number, max: number, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback);
+
+/** Efectele imaginii: doar campurile cunoscute, cu valori in limite (restul ramane cel implicit). */
+function normalizeFx(v: unknown): ImageEffectSettings {
+  const src = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const d = DEFAULT_IMAGE_EFFECTS;
+  return {
+    effectNoise: src.effectNoise === true,
+    effectGrain: src.effectGrain === true,
+    effectSepia: src.effectSepia === true,
+    effectVignette: src.effectVignette === true,
+    effectBw: src.effectBw === true,
+    effectBloom: src.effectBloom === true,
+    effectLetterbox: src.effectLetterbox === true,
+    effectLightLeak: src.effectLightLeak === true,
+    sepiaIntensity: NUM(src.sepiaIntensity, 0, 100, d.sepiaIntensity),
+    vignetteIntensity: NUM(src.vignetteIntensity, 0, 100, d.vignetteIntensity),
+    grainOpacity: NUM(src.grainOpacity, 0, 100, d.grainOpacity),
+    noiseIntensity: NUM(src.noiseIntensity, 0, 100, d.noiseIntensity ?? 35),
+    bwIntensity: NUM(src.bwIntensity, 0, 100, d.bwIntensity ?? 50),
+    bloomIntensity: NUM(src.bloomIntensity, 0, 100, d.bloomIntensity ?? 50),
+    letterboxSize: NUM(src.letterboxSize, 2, 20, d.letterboxSize ?? 8),
+    lightLeakIntensity: NUM(src.lightLeakIntensity, 0, 100, d.lightLeakIntensity ?? 50),
+  };
+}
+
 function normalizeCustom(v: unknown): LauncherCustoms {
-  const src = (v && typeof v === 'object' ? v : {}) as Record<string, { url?: unknown; tone?: unknown } | undefined>;
+  const src = (v && typeof v === 'object' ? v : {}) as Record<string, Record<string, unknown> | undefined>;
   const out = { ...LAUNCHER_CUSTOM_DEFAULTS };
   for (const k of LAUNCHER_BG_KEYS) {
     const mine = src[k];
     const url = typeof mine?.url === 'string' && /^https?:\/\//.test(mine.url) ? mine.url : '';
-    out[k] = { url, tone: mine?.tone === 'light' || mine?.tone === 'dark' ? mine.tone : LAUNCHER_CUSTOM_DEFAULTS[k].tone };
+    out[k] = {
+      url,
+      tone: mine?.tone === 'light' || mine?.tone === 'dark' ? mine.tone : LAUNCHER_CUSTOM_DEFAULTS[k].tone,
+      fx: normalizeFx(mine?.fx),
+      brightness: NUM(mine?.brightness, 50, 150, 100),
+      contrast: NUM(mine?.contrast, 50, 150, 100),
+      blur: NUM(mine?.blur, 0, 20, 0),
+    };
   }
   return out;
 }
@@ -340,6 +388,8 @@ function normalize(v: Partial<UiSettings> | null | undefined): UiSettings {
     appLayout: ONE_OF(o.appLayout, ['classic', ...LAUNCHER_LAYOUTS] as const, UI_DEFAULTS.appLayout),
     desktopLayout: ONE_OF(o.desktopLayout, ['classic', 'split'] as const, UI_DEFAULTS.desktopLayout),
     langIcon: ONE_OF(o.langIcon, ['flag', 'globe', 'code'] as const, UI_DEFAULTS.langIcon),
+    listStyle: ONE_OF(o.listStyle, ['auto', 'launcher', 'classic'] as const, UI_DEFAULTS.listStyle),
+    heroVerseStyle: ONE_OF(o.heroVerseStyle, HERO_VERSE_STYLES.map((x) => x.id), UI_DEFAULTS.heroVerseStyle),
     playBtn: ONE_OF(o.playBtn, ['solid', 'glass'] as const, UI_DEFAULTS.playBtn),
     homeVerseItem: typeof o.homeVerseItem === 'boolean' ? o.homeVerseItem : UI_DEFAULTS.homeVerseItem,
     homeContact: typeof o.homeContact === 'boolean' ? o.homeContact : UI_DEFAULTS.homeContact,

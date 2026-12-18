@@ -29,8 +29,8 @@ export interface HubTrack {
   categoryIds?: string[];
   href: string;
   imageUrl?: string | null;
-  /** Doar `blog_posts` poate fi construit din text (daca nu exista audio pregenerat). */
-  table?: 'blog_posts';
+  /** Doar `blog_posts` si `testimonies` pot fi construite din text (daca nu exista audio pregenerat). */
+  table?: 'blog_posts' | 'testimonies';
   rawSlug?: string;
 }
 
@@ -373,6 +373,13 @@ export const hub = {
   /** Se deschide Play Blog: playerul mic se opreste din redat; notificarea apartine acum modalului. */
   beginExternal() {
     if (audio && !audio.paused) audio.pause();
+    // Un blog care inca se incarca nu trebuie sa porneasca singur peste povestea sau modalul deschis.
+    if (state.loading) {
+      ++playToken;
+      dropAudio(true);
+      emit({ external: true, loading: false, buildPct: 0, playing: false, restored: Boolean(state.track) });
+      return;
+    }
     emit({ external: true });
   },
   endExternal() {
@@ -478,8 +485,8 @@ export const hub = {
         /* cadem pe constructia din text */
       }
       if (token !== playToken) return false;
-      if (!url && t.table === 'blog_posts' && t.rawSlug) {
-        const text = await loadSpeechText(t.rawSlug, t.lang);
+      if (!url && t.table && t.rawSlug) {
+        const text = await loadSpeechText(t.rawSlug, t.lang, t.table);
         if (token !== playToken) return false;
         if (text) {
           url = await buildSpeechUrl(text, t.lang, { slug: t.slug, title: t.title }, (pct) => token === playToken && emit({ buildPct: pct }), () => token !== playToken);

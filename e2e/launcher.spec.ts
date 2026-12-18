@@ -157,13 +157,24 @@ test('launcher 04: imagine pe tot ecranul, rubricile curg la derulare', async ({
   await expect(page.locator('[data-mobile-nav="top"]')).toHaveCount(0);
   // Fara data si fara ora: doar „Versetul zilei" deasupra titlului.
   await expect(page.locator('#launcher-home').getByText('Versetul zilei')).toBeVisible();
-  await expect(page.locator('#launcher-home a[href="/blogs"]')).not.toBeInViewport();
+  await expect(page.locator('#launcher-home a[href="/blogs"]').first()).not.toBeInViewport();
   await expect(page.getByRole('button', { name: /Descoperă mai mult/ })).toBeVisible();
   await expect(page.getByText('Derulează', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: /Descoperă mai mult/ }).click();
-  await expect(page.locator('#launcher-home a[href="/blogs"]')).toBeInViewport();
+  await expect(page.locator('#launcher-home a[href="/blogs"]').first()).toBeInViewport();
   // Titlul s-a micsorat si s-a rotit pe marginea dreapta.
   await expect.poll(async () => page.getByTestId('hero-title').evaluate((el) => (el as HTMLElement).style.transform)).toContain('rotate(-90');
+  // Dedesubt, ca la Launcher 03: ultimele bloguri si ultimele marturii.
+  await expect(page.getByTestId('launcher-latest')).toBeAttached();
+  await expect(page.getByTestId('launcher-latest-tests')).toBeAttached();
+});
+
+test('launcher 04: fontul versetului se alege din admin', async ({ page }) => {
+  await setup(page, 'launcher4', { heroVerseStyle: 'caps' });
+  await page.goto('/');
+  await expect(page.getByTestId('hero-title')).toBeVisible();
+  const font = await page.locator('#launcher-home p').filter({ hasText: /\w{4}/ }).last().evaluate((el) => getComputedStyle(el).textTransform);
+  expect(font).toBe('uppercase');
 });
 
 for (const layout of ['launcher5', 'launcher6']) {

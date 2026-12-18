@@ -132,9 +132,9 @@ async function mp3PartsToWav(parts: Uint8Array[]): Promise<Blob | null> {
   }
 }
 
-/** Textul de citit al unui blog (din `blog_posts`), tradus in limba ceruta. `null` daca nu se poate. */
-export async function loadSpeechText(rawSlug: string, lang: string): Promise<string | null> {
-  const { data } = await getSupabaseClient().from('blog_posts').select('content').eq('slug', rawSlug).maybeSingle();
+/** Textul de citit al unui blog sau al unei marturii (din `blog_posts` / `testimonies`), tradus in limba ceruta. `null` daca nu se poate. */
+export async function loadSpeechText(rawSlug: string, lang: string, table: 'blog_posts' | 'testimonies' = 'blog_posts'): Promise<string | null> {
+  const { data } = await getSupabaseClient().from(table).select('content').eq('slug', rawSlug).maybeSingle();
   const content = (data as { content?: string } | null)?.content;
   if (!content) return null;
   let text = cleanSpeech(content);

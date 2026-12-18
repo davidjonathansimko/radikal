@@ -1,4 +1,6 @@
-import { launcherImage, smokeMask, softFade, splitReference } from '@/lib/launcherBg';
+import { LAUNCHER_CUSTOM_DEFAULTS, launcherImage, smokeMask, softFade, splitReference } from '@/lib/launcherBg';
+
+const base = LAUNCHER_CUSTOM_DEFAULTS['hero-dark'];
 
 describe('launcherImage', () => {
   it('foloseste imaginea aleasa din admin, cu culoarea de text potrivita', () => {
@@ -8,9 +10,22 @@ describe('launcherImage', () => {
 
   it('imaginea proprie are prioritate; doar Supabase trece prin optimizator', () => {
     const own = 'https://abc.supabase.co/storage/v1/object/public/reels-media/launcher/x.jpg';
-    expect(launcherImage('hero', 'dark', 14, { url: own, tone: 'dark' })).toEqual({ src: own, tone: 'dark', optimized: true });
-    expect(launcherImage('hero', 'dark', 14, { url: 'https://example.com/a.jpg', tone: 'light' })).toMatchObject({ tone: 'light', optimized: false });
-    expect(launcherImage('hero', 'dark', 14, { url: '', tone: 'dark' }).src).toBe('/14.jpg');
+    expect(launcherImage('hero', 'dark', 14, { ...base, url: own })).toMatchObject({ src: own, tone: 'dark', optimized: true });
+    expect(launcherImage('hero', 'dark', 14, { ...base, url: 'https://example.com/a.jpg', tone: 'light' })).toMatchObject({ tone: 'light', optimized: false });
+    expect(launcherImage('hero', 'dark', 14, base).src).toBe('/14.jpg');
+  });
+
+  it('imaginea proprie editata primeste filtrul cu lumina, contrast si efecte', () => {
+    const own = 'https://abc.supabase.co/storage/v1/object/public/reels-media/launcher/x.jpg';
+    const edited = { ...base, url: own, brightness: 120, blur: 3, fx: { ...base.fx, effectBw: true, effectSepia: true, sepiaIntensity: 20 } };
+    const { filter, fx } = launcherImage('hero', 'dark', 0, edited);
+    expect(filter).toContain('brightness(120%)');
+    expect(filter).toContain('blur(3px)');
+    expect(filter).toContain('grayscale(1)');
+    expect(filter).toContain('sepia(20%)');
+    expect(fx?.effectBw).toBe(true);
+    // Needitata: fara filtru.
+    expect(launcherImage('hero', 'dark', 0, { ...base, url: own }).filter).toBeUndefined();
   });
 
   it('alege singur imaginea, dupa stil si tema, cand e „Auto" sau alegerea nu e valida', () => {

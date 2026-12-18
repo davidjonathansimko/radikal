@@ -6,8 +6,10 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import { createClient } from '@/lib/supabase';
-import { LAUNCHER_BG_COUNT, type LauncherCustom, type LauncherTone } from '@/lib/launcherBg';
+import { LAUNCHER_BG_COUNT, LAUNCHER_CUSTOM_DEFAULTS, customBaseFilter, type LauncherCustom, type LauncherTone } from '@/lib/launcherBg';
+import { downloadEditedImage } from '@/lib/imageEffectsRender';
 import MediaUpload from '@/components/admin/MediaUpload';
+import ImageEffectsEditor from '@/components/admin/ImageEffectsEditor';
 
 interface GalleryItem {
   url: string;
@@ -89,12 +91,26 @@ export default function LauncherBgPicker({ title, value, custom, onChange, onCus
   const [busy, setBusy] = useState(false);
 
   const pickUrl = async (url: string) => {
-    onCustom({ url, tone: custom.tone });
+    onCustom({ ...custom, url });
     if (!url) return;
     setBusy(true);
     const tone = await detectTone(url);
     setBusy(false);
-    if (tone) onCustom({ url, tone });
+    if (tone) onCustom({ ...custom, url, tone });
+  };
+
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const download = async () => {
+    setSaving(true);
+    setSaveError('');
+    try {
+      await downloadEditedImage(custom, `launcher-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`);
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : 'Nu am putut salva imaginea.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const openGallery = (open: boolean) => {
@@ -142,12 +158,58 @@ export default function LauncherBgPicker({ title, value, custom, onChange, onCus
                   {t === 'dark' ? 'Alb (imagine închisă)' : 'Negru (imagine deschisă)'}
                 </button>
               ))}
-              <button type="button" onClick={() => onCustom({ url: '', tone: custom.tone })} className="rounded-full px-3 py-1 text-red-600 dark:text-red-400" style={{ minHeight: 0 }}>
+              <button type="button" onClick={() => onCustom({ ...custom, url: '' })} className="rounded-full px-3 py-1 text-red-600 dark:text-red-400" style={{ minHeight: 0 }}>
                 Folosește imaginile aplicației
               </button>
             </div>
           )}
         </div>
+
+        {hasCustom && (
+          <div className="space-y-3 rounded-lg border border-black/10 p-2.5 dark:border-white/15">
+            <p className="text-sm font-semibold text-black dark:text-white">Editează imaginea (rezultatul se vede live, apoi apeși „Salvează”)</p>
+            {([
+              ['brightness', 'Lumină', 50, 150, '%'],
+              ['contrast', 'Contrast', 50, 150, '%'],
+              ['blur', 'Încețoșare', 0, 20, 'px'],
+            ] as const).map(([key, label, min, max, unit]) => (
+              <label key={key} className="block text-xs font-semibold uppercase tracking-wide text-black/60 dark:text-white/60">
+                {label}: {custom[key]}
+                {unit}
+                <input type="range" min={min} max={max} value={custom[key]} onChange={(e) => onCustom({ ...custom, [key]: Number(e.target.value) })} className="mt-1 w-full accent-black dark:accent-white" />
+              </label>
+            ))}
+            <ImageEffectsEditor
+              title="Efecte (noise, grain, sepia, alb-negru, vignette...)"
+              hint="Aceleași efecte ca la reels. Bifezi un efect și îl reglezi; imaginea de dedesubt arată exact cum va fi pe prima pagină."
+              imageUrl={custom.url}
+              value={custom.fx}
+              onChange={(fx) => onCustom({ ...custom, fx })}
+              previewAspect="9/16"
+              baseFilter={customBaseFilter(custom)}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void download()}
+                className="rounded-lg border border-black/20 px-3 py-2 text-sm font-medium text-black transition-colors hover:bg-black/5 disabled:opacity-50 dark:border-white/20 dark:text-white dark:hover:bg-white/10"
+              >
+                {saving ? 'Se pregătește…' : 'Bild herunterladen (imaginea editată)'}
+              </button>
+              <button
+                type="button"
+                onClick={() => onCustom({ ...custom, fx: { ...LAUNCHER_CUSTOM_DEFAULTS['hero-dark'].fx }, brightness: 100, contrast: 100, blur: 0 })}
+                className="rounded-lg px-3 py-2 text-sm text-black/70 dark:text-white/70"
+                style={{ minHeight: 0 }}
+              >
+                Șterge editarea
+              </button>
+            </div>
+            {saveError && <p className="text-xs text-red-600 dark:text-red-400">{saveError}</p>}
+            <p className="text-xs text-black/55 dark:text-white/55">Se salvează un fișier JPG (sau PNG, dacă imaginea e PNG) cu lumina, contrastul și efectele de mai sus. Un GIF animat se salvează ca imagine fixă.</p>
+          </div>
+        )}
 
         <details className="rounded-lg border border-black/10 dark:border-white/15" onToggle={(e) => openGallery((e.currentTarget as HTMLDetailsElement).open)}>
           <summary className="cursor-pointer list-none p-2.5 text-sm font-semibold text-black dark:text-white [&::-webkit-details-marker]:hidden">Din imaginile deja urcate (bloguri, versete, reels)</summary>

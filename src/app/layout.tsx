@@ -175,7 +175,7 @@ export default function RootLayout({
         {/* The stylesheet link below loads Cinzel anyway; preload duplicated the request with mismatched weights */}
         {/* Google Fonts: Cinzel + EB Garamond + Montserrat (with cyrillic) - optimized weights */}
         <link 
-          href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Montserrat:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400;1,500;1,600&family=Caveat:wght@400;500;600&display=swap&subset=cyrillic,latin-ext" 
+          href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Montserrat:wght@300;400;500;600;700&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400;1,500;1,600&family=Caveat:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;1,400;1,500&family=Libre+Baskerville:ital,wght@0,400;1,400&family=Bodoni+Moda:ital,wght@0,400;1,400;1,500&family=Marck+Script&display=swap&subset=cyrillic,latin-ext" 
           rel="stylesheet" 
         />
         {/* Favicon / Favicon / Favicon */}

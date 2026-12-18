@@ -184,7 +184,8 @@ export default function MiniPlayer() {
   useEffect(() => setMounted(true), []);
   const titleOf = useTrackTitles(s.track ? [s.track] : [], lang);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const visible = mounted && ui.miniPlayer !== 'off' && Boolean(s.track);
+  // Cat timp se deschide ceva care are sunetul lui (povestea „Entdecke radikal", Play Blog), playerul mic se ascunde.
+  const visible = mounted && ui.miniPlayer !== 'off' && Boolean(s.track) && !s.external;
 
   // Sageata „inapoi sus” si alte elemente fixe se ridica deasupra playerului (variabila --mini-raw).
   useEffect(() => {
@@ -204,8 +205,8 @@ export default function MiniPlayer() {
     };
   }, [visible, ui.miniPlayer]);
 
-  if (!mounted || ui.miniPlayer === 'off' || !s.track) return null;
-  const track = s.track;
+  if (!visible) return null;
+  const track = s.track as NonNullable<typeof s.track>;
   const style = ui.miniPlayer;
   const pct = s.duration > 0 ? Math.min(100, (s.position / s.duration) * 100) : 0;
   const title = titleOf(track) || '\u00a0';

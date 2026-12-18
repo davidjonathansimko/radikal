@@ -20,6 +20,7 @@ import { useUiSettings, type AppLayout } from '@/lib/uiSettings';
 import { VERSE_LABEL, launcherImage, smokeMask, splitReference, type LauncherStyleKey } from '@/lib/launcherBg';
 import LauncherIcon from '@/components/launcher/LauncherIcon';
 import LauncherFog from '@/components/launcher/LauncherFog';
+import LauncherPhoto from '@/components/launcher/LauncherPhoto';
 
 const FOCUS: Record<string, { on: string; off: string }> = {
   de: { on: 'Fokus-Modus', off: 'Panel zeigen' },
@@ -99,7 +100,7 @@ export default function DesktopSplit() {
       >
         {photo && (
           <div className="absolute inset-0" aria-hidden="true" style={{ WebkitMaskImage: variant === 'launcher4' ? smokeMask(0.55) : undefined, maskImage: variant === 'launcher4' ? smokeMask(0.55) : undefined }}>
-            <Image src={photo.src} alt="" fill priority quality={85} sizes="420px" unoptimized={!photo.optimized} className="object-cover" style={{ objectPosition: '50% 40%' }} />
+            <LauncherPhoto img={photo} quality={85} sizes="420px" objectPosition="50% 40%" />
             <div className={`absolute inset-0 ${dark ? 'bg-black/45' : 'bg-white/40'}`} />
           </div>
         )}

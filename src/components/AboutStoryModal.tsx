@@ -15,6 +15,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useStoryPhrases } from '@/hooks/useStoryContent';
+import { hub } from '@/lib/audioHub';
 
 interface AboutStoryModalProps {
   onComplete: () => void;
@@ -100,6 +101,13 @@ export default function AboutStoryModal({ onComplete, onSkip }: AboutStoryModalP
   const phraseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const progressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const bgMusicRef = useRef<HTMLAudioElement | null>(null);
+
+  // Povestea se asculta in liniste: ce rula in playerul mic se pune pe pauza, iar playerul dispare cat timp povestea e deschisa.
+  // La iesire (sfarsit sau „Uberspringen") playerul reapare de unde a ramas, pe pauza, pana apesi tu Play.
+  useEffect(() => {
+    hub.beginExternal();
+    return () => hub.endExternal();
+  }, []);
 
   // Pasul 2108002: textul din cod se afiseaza instant; daca adminul a editat
   // textul, versiunea din baza de date il inlocuieste imediat ce soseste.

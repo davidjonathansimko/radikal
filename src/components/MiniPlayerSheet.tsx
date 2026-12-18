@@ -15,6 +15,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 import { backCloseLeavingByLink } from '@/hooks/useBackClose';
 import { useTestimonyRubrics } from '@/hooks/useTestimonyRubrics';
+import { fetchTestimonyGroups, type TestimonyGroups } from '@/lib/testimonyCatalog';
 import { useTrackTitles, useCategories, categoryOf } from '@/hooks/useTrackTitles';
 import { useSeriesTitle } from '@/lib/blogSeries';
 import AnimatedPlayIcon from '@/components/AnimatedPlayIcon';
@@ -239,6 +240,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const cats = useCategories();
   const rubrics = useTestimonyRubrics(lang);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [groups, setGroups] = useState<TestimonyGroups | null>(null);
   const [offline, setOffline] = useState<'idle' | 'busy' | 'saved'>('idle');
   useBodyScrollLock(true);
   const drag = useSheetDrag(onClose);
@@ -246,6 +248,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   useEffect(() => {
     let alive = true;
     void fetchCatalog().then((c) => alive && setCatalog(c));
+    void fetchTestimonyGroups().then((g) => alive && setGroups(g));
     return () => {
       alive = false;
     };
@@ -273,9 +276,15 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
 
   const latest = useMemo(() => (catalog?.all ?? []).slice(0, 8), [catalog]);
   const all = useMemo<HubTrack[]>(() => {
-    const list: CatalogTrack[] = [...s.queue, ...(catalog?.recommended ?? []), ...latest, ...(catalog?.series.flatMap((x) => x.tracks) ?? [])];
+    const list: CatalogTrack[] = [
+      ...s.queue,
+      ...(catalog?.recommended ?? []),
+      ...latest,
+      ...(catalog?.series.flatMap((x) => x.tracks) ?? []),
+      ...Object.values(groups ?? {}).flat(),
+    ];
     return [...(track ? [track] : []), ...list.map((x) => ({ ...x, lang }))];
-  }, [track, s.queue, catalog, latest, lang]);
+  }, [track, s.queue, catalog, latest, groups, lang]);
   const titleOf = useTrackTitles(all, lang);
   const seriesTitle = useSeriesTitle(catalog ? catalog.series.map((x) => x.series) : null, lang);
 
@@ -602,7 +611,22 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             ),
           )}
 
+          {/* Marturiile fiecarei rubrici, direct cu Play (fara subrubrici), in ordinea capitolelor. */}
+          {rubrics.map((r) => {
+            const list = groups?.[r.id] ?? [];
+            if (list.length === 0) return null;
+            return section(
+              r.name || TESTIMONIES[lang],
+              list.map((x, i) => (
+                <Row key={x.slug} n={i + 1} track={x} active={x.slug === track.slug} title={titleOf({ ...x, lang })} category={TESTIMONIES[lang]} pal={pal} onPlay={() => play(x)} />
+              )),
+              `testimonies-${r.id}`,
+            );
+          })}
+
+          {/* Pana se incarca marturiile (sau daca rubricile n-au niciuna), ramane lista de rubrici, ca pana acum. */}
           {rubrics.length > 0 &&
+            (groups === null || rubrics.every((r) => (groups[r.id] ?? []).length === 0)) &&
             section(
               TESTIMONIES[lang],
               rubrics.map((r) => (

@@ -535,6 +535,7 @@ export default function HomePage() {
         featuredId={uiSettings.featuredBlogId}
         bgs={uiSettings.launcherBgs}
         customs={uiSettings.launcherCustom}
+        verseStyle={uiSettings.heroVerseStyle}
       />
     );
   }
