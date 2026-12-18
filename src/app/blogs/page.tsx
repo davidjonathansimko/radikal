@@ -24,6 +24,7 @@ import { getBlogsTour, TOUR_IDS } from '@/lib/tours';
 import { useUiSettings } from '@/lib/uiSettings';
 import { useLauncherList } from '@/hooks/useLauncherList';
 import LauncherBlogs from '@/components/launcher/LauncherBlogs';
+import LauncherListTour from '@/components/launcher/LauncherListTour';
 import ContinueReading from '@/components/ContinueReading';
 import NewsletterSubscribe from '@/components/NewsletterSubscribe';
 import { CircularReadingProgress } from '@/components/ReadingProgress';
@@ -133,6 +134,7 @@ function BlogsPageContent() {
     return (
       <div className="px-5 pt-3">
         <LauncherBlogs filterYear={filterYear} filterMonth={filterMonth} monthLabel={monthLabel} />
+        <LauncherListTour kind="blogs" ui={uiSettings} />
         <HomeButtonGate>
           <BackToHome className="mb-8 flex justify-center" />
         </HomeButtonGate>

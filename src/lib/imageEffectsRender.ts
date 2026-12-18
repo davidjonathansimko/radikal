@@ -1,8 +1,12 @@
 // Imaginea proprie a Launcher-ului, cu editarea din admin (lumina, contrast, incetosare, alb-negru, sepia, noise, grain, vignette,
 // halation, scurgere de lumina, bare de film), desenata intr-un canvas ca sa o poti descarca asa cum o vezi in previzualizare.
+// Pentru GIF-uri animate, fiecare cadru este editat la fel si rezultatul se salveaza tot ca GIF animat.
 
+import { applyPalette, GIFEncoder, quantize } from 'gifenc';
 import { effectsFilter } from '@/components/ImageEffectLayers';
 import { customBaseFilter, type LauncherCustom } from '@/lib/launcherBg';
+
+type Drawable = CanvasImageSource & { width?: number; height?: number };
 
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -41,21 +45,13 @@ function grain(ctx: CanvasRenderingContext2D, w: number, h: number, strength: nu
   ctx.restore();
 }
 
-export async function renderEditedImage(custom: LauncherCustom, maxEdge = 2400): Promise<Blob> {
-  const img = await loadImage(custom.url);
-  const scale = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight));
-  const w = Math.round(img.naturalWidth * scale);
-  const h = Math.round(img.naturalHeight * scale);
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas indisponibil.');
-
+/** Deseneaza o sursa (imagine sau cadru de GIF) cu toate setarile de editare. */
+function paintEdited(ctx: CanvasRenderingContext2D, src: Drawable, w: number, h: number, custom: LauncherCustom) {
   const fx = custom.fx;
+  ctx.clearRect(0, 0, w, h);
   const filter = `${customBaseFilter(custom)} ${effectsFilter(fx) ?? ''}`.trim();
-  if (filter) ctx.filter = filter;
-  ctx.drawImage(img, 0, 0, w, h);
+  ctx.filter = filter || 'none';
+  ctx.drawImage(src, 0, 0, w, h);
   ctx.filter = 'none';
 
   // Halation: luminile se difuzeaza usor (o copie incetosata, adunata peste imagine).
@@ -64,7 +60,7 @@ export async function renderEditedImage(custom: LauncherCustom, maxEdge = 2400):
     ctx.globalCompositeOperation = 'screen';
     ctx.globalAlpha = Math.min(0.6, level(fx.bloomIntensity, 50) / 200);
     ctx.filter = `blur(${Math.max(4, Math.round(w * 0.012))}px) brightness(1.1) sepia(0.3)`;
-    ctx.drawImage(img, 0, 0, w, h);
+    ctx.drawImage(src, 0, 0, w, h);
     ctx.restore();
   }
 
@@ -97,6 +93,24 @@ export async function renderEditedImage(custom: LauncherCustom, maxEdge = 2400):
     ctx.fillRect(0, 0, w, bar);
     ctx.fillRect(0, h - bar, w, bar);
   }
+}
+
+function makeCanvas(w: number, h: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('Canvas indisponibil.');
+  return { canvas, ctx };
+}
+
+export async function renderEditedImage(custom: LauncherCustom, maxEdge = 2400): Promise<Blob> {
+  const img = await loadImage(custom.url);
+  const scale = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.round(img.naturalWidth * scale);
+  const h = Math.round(img.naturalHeight * scale);
+  const { canvas, ctx } = makeCanvas(w, h);
+  paintEdited(ctx, img, w, h, custom);
 
   const png = /\.png(\?|$)/i.test(custom.url);
   return new Promise((resolve, reject) => {
@@ -109,14 +123,107 @@ export async function renderEditedImage(custom: LauncherCustom, maxEdge = 2400):
   });
 }
 
-/** Salveaza imaginea editata ca fisier (jpg sau png). */
-export async function downloadEditedImage(custom: LauncherCustom, name = 'launcher-bild'): Promise<void> {
-  const blob = await renderEditedImage(custom);
+export const isGifUrl = (url: string) => /\.gif(\?|$)/i.test(url);
+
+const GIF_MAX_EDGE = 540;
+const GIF_MAX_FRAMES = 120;
+
+interface DecodedFrame {
+  bitmap: ImageBitmap;
+  delay: number;
+}
+
+/** Decodeaza toate cadrele unui GIF (Chromium: ImageDecoder). Intoarce null daca browserul nu poate. */
+async function decodeGifFrames(url: string): Promise<DecodedFrame[] | null> {
+  const Decoder = (window as any).ImageDecoder;
+  if (!Decoder) return null;
+  const res = await fetch(url, { mode: 'cors' });
+  if (!res.ok) throw new Error('GIF-ul nu a putut fi descarcat.');
+  const buffer = await res.arrayBuffer();
+  const decoder = new Decoder({ data: buffer, type: 'image/gif' });
+  await decoder.tracks.ready;
+  const count: number = decoder.tracks.selectedTrack?.frameCount ?? 1;
+  if (count < 2) {
+    decoder.close?.();
+    return null;
+  }
+  const step = Math.max(1, Math.ceil(count / GIF_MAX_FRAMES));
+  const frames: DecodedFrame[] = [];
+  let pending = 0;
+  for (let i = 0; i < count; i++) {
+    const { image } = await decoder.decode({ frameIndex: i });
+    // Durata e in microsecunde; cadrele sarite se aduna la cel pastrat.
+    pending += (image.duration ?? 100000) / 1000;
+    if (i % step === 0 || i === count - 1) {
+      const bitmap = await createImageBitmap(image);
+      frames.push({ bitmap, delay: Math.max(20, Math.round(pending)) });
+      pending = 0;
+    }
+    image.close?.();
+  }
+  decoder.close?.();
+  return frames;
+}
+
+const tick = () => new Promise<void>((r) => window.setTimeout(r, 0));
+
+/** GIF animat, editat cadru cu cadru. Intoarce null daca nu se poate (atunci se foloseste imaginea statica). */
+export async function renderEditedGif(custom: LauncherCustom, onProgress?: (done: number, total: number) => void): Promise<Blob | null> {
+  const frames = await decodeGifFrames(custom.url);
+  if (!frames || frames.length < 2) return null;
+  try {
+    const first = frames[0].bitmap;
+    const scale = Math.min(1, GIF_MAX_EDGE / Math.max(first.width, first.height));
+    const w = Math.max(2, Math.round(first.width * scale));
+    const h = Math.max(2, Math.round(first.height * scale));
+    const { ctx } = makeCanvas(w, h);
+    const encoder = GIFEncoder();
+    for (let i = 0; i < frames.length; i++) {
+      paintEdited(ctx, frames[i].bitmap, w, h, custom);
+      const { data } = ctx.getImageData(0, 0, w, h);
+      const palette = quantize(data, 256);
+      const index = applyPalette(data, palette);
+      encoder.writeFrame(index, w, h, { palette, delay: frames[i].delay, repeat: 0 });
+      onProgress?.(i + 1, frames.length);
+      await tick();
+    }
+    encoder.finish();
+    return new Blob([encoder.bytes() as BlobPart], { type: 'image/gif' });
+  } finally {
+    frames.forEach((f) => f.bitmap.close?.());
+  }
+}
+
+function saveBlob(blob: Blob, filename: string) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `${name}.${blob.type === 'image/png' ? 'png' : 'jpg'}`;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
   window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/** Salveaza imaginea editata (jpg, png sau GIF animat). Intoarce o nota daca GIF-ul a trebuit salvat ca imagine statica. */
+export async function downloadEditedImage(
+  custom: LauncherCustom,
+  name = 'launcher-bild',
+  onProgress?: (done: number, total: number) => void,
+): Promise<string | null> {
+  let notice: string | null = null;
+  if (isGifUrl(custom.url)) {
+    try {
+      const gif = await renderEditedGif(custom, onProgress);
+      if (gif) {
+        saveBlob(gif, `${name}.gif`);
+        return null;
+      }
+      notice = 'Acest browser nu poate prelucra GIF-ul animat (foloseste Chrome sau Edge). Am salvat o imagine statica.';
+    } catch {
+      notice = 'GIF-ul animat nu a putut fi prelucrat. Am salvat o imagine statica.';
+    }
+  }
+  const blob = await renderEditedImage(custom);
+  saveBlob(blob, `${name}.${blob.type === 'image/png' ? 'png' : 'jpg'}`);
+  return notice;
 }

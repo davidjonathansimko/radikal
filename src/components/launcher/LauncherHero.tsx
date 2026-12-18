@@ -23,7 +23,7 @@ const END_SCALE = 0.4;
 const END_TOP = 24;
 const END_RIGHT = 14;
 
-export default function LauncherHero({ verse, reference, enabledPages, instant, bgs, customs, featuredId, verseStyle }: LauncherHomeProps) {
+export default function LauncherHero({ verse, reference, enabledPages, instant, bgs, customs, featuredId, verseStyle, showLatest = true }: LauncherHomeProps) {
   const { language } = useLanguage();
   const lang = ['de', 'en', 'ro', 'ru'].includes(language) ? language : 'de';
   const { theme } = useTheme();
@@ -73,7 +73,9 @@ export default function LauncherHero({ verse, reference, enabledPages, instant, 
       const xEnd = geo.vw - END_RIGHT - geo.h * END_SCALE;
       const yEnd = END_TOP + geo.w * END_SCALE;
       const x = geo.x0 + (xEnd - geo.x0) * e;
-      const y = geo.y0 + (yEnd - geo.y0) * e;
+      // Dupa ce a ajuns pe margine, titlul ramane „lipit" de pagina si pleaca odata cu ea: nu trece peste rubrici si liste.
+      const carried = Math.max(0, window.scrollY - geo.range);
+      const y = (geo.y0 - window.scrollY) * (1 - e) + yEnd * e - carried;
       fly.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${(-90 * e).toFixed(2)}deg) scale(${s.toFixed(3)})`;
       const isLate = e > 0.5;
       if (isLate !== lateNow) {
@@ -132,7 +134,7 @@ export default function LauncherHero({ verse, reference, enabledPages, instant, 
             {title}
           </div>
           <div className={`${riseClass} my-5 h-px w-14 bg-current opacity-50`} style={rise(0.3)} aria-hidden="true" />
-          <div className={riseClass} style={rise(0.35)}>
+          <div className={riseClass} style={rise(0.35)} data-tour="home-verse">
             <span className="block font-cinzel text-[2.6rem] leading-[0.6] opacity-40" aria-hidden="true">
               “
             </span>
@@ -155,6 +157,7 @@ export default function LauncherHero({ verse, reference, enabledPages, instant, 
             type="button"
             onClick={() => menuRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
             className={`${riseClass} flex flex-col items-center gap-1 rounded-full px-5 py-1.5 text-black dark:text-white`}
+            data-tour="home-more"
             style={rise(0.6)}
           >
             <svg className="launcher-nudge h-5 w-5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -166,9 +169,15 @@ export default function LauncherHero({ verse, reference, enabledPages, instant, 
       </section>
 
       <section ref={menuRef} className="mx-auto w-full max-w-md scroll-mt-3 px-7 pt-4 text-black dark:text-white" style={{ paddingBottom: 'calc(var(--mini-space, 0px) + 20px)' }}>
-        <LauncherMenuList enabledPages={enabledPages} instant={instant} mode="reveal" />
-        {/* Dedesubt, ca la Launcher 03: ultimele bloguri (primul mare), ultimele marturii, optional reels. */}
-        <LauncherLatest lang={lang} instant={instant} featuredId={featuredId} />
+        <div data-tour="home-menu">
+          <LauncherMenuList enabledPages={enabledPages} instant={instant} mode="reveal" />
+        </div>
+        {/* Dedesubt, ca la Launcher 03: ultimele bloguri (primul mare), ultimele marturii, optional reels. Se poate opri din admin. */}
+        {showLatest && (
+          <div className="mt-14" data-tour="home-latest">
+            <LauncherLatest lang={lang} instant={instant} featuredId={featuredId} />
+          </div>
+        )}
       </section>
 
       {mounted &&

@@ -9,6 +9,7 @@ import { getSupabaseClient } from '@/lib/supabase';
 export function cleanSpeech(raw: string): string {
   return raw
     .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<\/(p|div|h[1-6]|li|blockquote|section|article)>/gi, '\n\n')
     .replace(/<\/?(p|div|h[1-6]|li|ul|ol|blockquote|section|article|header|footer|tr|td|th)[^>]*>/gi, ' ')
     .replace(/<[^>]*>/g, '')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
@@ -20,8 +21,11 @@ export function cleanSpeech(raw: string): string {
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&[a-zA-Z]+;/g, ' ')
+    // Paragrafele (randurile goale) se pastreaza: ele devin pauze mai lungi in voce.
+    .replace(/[ \t\f\r]+/g, ' ')
+    .replace(/ ?\n ?/g, '\n')
+    .replace(/(?<!\n)\n(?!\n)/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
-    .replace(/\s+/g, ' ')
     .trim();
 }
 

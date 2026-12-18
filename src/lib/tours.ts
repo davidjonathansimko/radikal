@@ -14,7 +14,190 @@ const join = (...parts: (Txt | false | null | undefined)[]): Txt => {
 };
 
 /** Identificatorii tutorialelor (cheia salvata e `radikalTour:<id>`). */
-export const TOUR_IDS = { blogs: 'blogs-2', article: 'article-1', reels: 'reels-1' } as const;
+export const TOUR_IDS = { blogs: 'blogs-2', article: 'article-1', reels: 'reels-1', launcherBlogs: 'launcher-blogs-1', launcherMarturii: 'launcher-marturii-1' } as const;
+
+/** Pagina principala are tutorial propriu pentru fiecare aspect: Launcher 01-04, iar la 04 cu sau fara liste sub rubrici. */
+export const homeTourVariants = ['launcher', 'launcher2', 'launcher3', 'launcher4'] as const;
+export const homeTourId = (variant: string, lists: boolean) => `home-${variant}-${lists ? 'l' : 'n'}`;
+
+const miniPlayerStep = (zeugnisse: boolean): TourStep => ({
+  target: '[data-tour="mini-player"]',
+  gesture: 'tap',
+  optional: true,
+  title: { de: 'Der kleine Player', en: 'The mini player', ro: 'Playerul mic', ru: 'Мини-плеер' },
+  text: join(
+    {
+      de: 'Solange etwas läuft, bleibt dieser Player unten, auch wenn du die Seite wechselst. Mit dem X schließt du ihn.',
+      en: 'While something plays, this player stays at the bottom, even when you change pages. Close it with the X.',
+      ro: 'Cât timp rulează ceva, acest player rămâne jos, chiar dacă schimbi pagina. Îl închizi cu X.',
+      ru: 'Пока что-то играет, этот плеер остаётся внизу, даже при смене страницы. Закройте его крестиком.',
+    },
+    zeugnisse
+      ? {
+          de: 'Tippe darauf: dort findest du die Hörliste, weitere Blogs und die Zeugnisse, direkt zum Abspielen.',
+          en: 'Tap it to open the listening list, more blogs and the testimonies, ready to play.',
+          ro: 'Atinge-l: acolo găsești lista de ascultare, alte bloguri și mărturiile, direct de pornit.',
+          ru: 'Нажмите на него: там список прослушивания, другие блоги и свидетельства — сразу для воспроизведения.',
+        }
+      : {
+          de: 'Tippe darauf: dort findest du die Hörliste und weitere Blogs.',
+          en: 'Tap it to open the listening list and more blogs.',
+          ro: 'Atinge-l: acolo găsești lista de ascultare și alte bloguri.',
+          ru: 'Нажмите на него: там список прослушивания и другие блоги.',
+        },
+  ),
+});
+
+/** Tutorialul paginii principale in stil Launcher; se adapteaza la aspect, la listele de sub rubrici si la playerul mic. */
+export function getLauncherHomeTour(variant: string, ui: Pick<UiSettings, 'miniPlayer'> & { lists: boolean }): TourStep[] {
+  const hero = variant === 'launcher4';
+  const steps: TourStep[] = [
+    {
+      target: '[data-tour="home-verse"]',
+      gesture: 'tap',
+      title: { de: 'Vers des Tages', en: 'Verse of the day', ro: 'Versetul zilei', ru: 'Стих дня' },
+      text: {
+        de: 'Jeden Tag ein neuer Vers, mit der Bibelstelle.',
+        en: 'A new verse every day, with its Bible reference.',
+        ro: 'În fiecare zi un verset nou, cu referința biblică.',
+        ru: 'Каждый день новый стих, со ссылкой на Писание.',
+      },
+    },
+  ];
+  if (hero) {
+    steps.push({
+      target: '[data-tour="home-more"]',
+      gesture: 'scroll',
+      title: { de: 'Mehr entdecken', en: 'Discover more', ro: 'Descoperă mai mult', ru: 'Открыть больше' },
+      text: {
+        de: 'Tippe hier oder wische nach oben: Das Bild gleitet weich weg, die Überschrift rutscht an den Rand und das Menü erscheint.',
+        en: 'Tap here or swipe up: the picture slides away softly, the heading moves to the edge and the menu appears.',
+        ro: 'Atinge aici sau glisează în sus: imaginea se retrage lin, titlul se mută pe margine și apare meniul.',
+        ru: 'Нажмите здесь или проведите вверх: картинка плавно уходит, заголовок смещается к краю и появляется меню.',
+      },
+    });
+  }
+  steps.push({
+    target: '[data-tour="home-menu"]',
+    gesture: 'tap',
+    title: { de: 'Das Menü', en: 'The menu', ro: 'Meniul', ru: 'Меню' },
+    text: {
+      de: 'Tippe auf eine Rubrik, um sie zu öffnen. Unter „Mehr“ findest du alles Übrige, auch den Kontakt.',
+      en: 'Tap a section to open it. Under “More” you find everything else, including the contact.',
+      ro: 'Atinge o rubrică ca s-o deschizi. La „Mehr” găsești restul, inclusiv contactul.',
+      ru: 'Нажмите на раздел, чтобы открыть его. В «Ещё» всё остальное, включая контакты.',
+    },
+  });
+  if (ui.lists) {
+    steps.push({
+      target: '[data-tour="home-latest"]',
+      gesture: 'scroll',
+      optional: true,
+      title: { de: 'Das Neueste', en: 'The latest', ro: 'Cele mai noi', ru: 'Новое' },
+      text: {
+        de: 'Wische nach oben: unter dem Menü stehen die neuesten Blogs (der erste groß) und Zeugnisse. Tippe auf einen Eintrag, um ihn zu öffnen.',
+        en: 'Swipe up: below the menu are the latest blogs (the first one large) and testimonies. Tap an entry to open it.',
+        ro: 'Glisează în sus: sub meniu sunt cele mai noi bloguri (primul mare) și mărturii. Atinge o intrare ca s-o deschizi.',
+        ru: 'Проведите вверх: под меню — новые блоги (первый крупно) и свидетельства. Нажмите на запись, чтобы открыть.',
+      },
+    });
+  }
+  if (ui.miniPlayer !== 'off') steps.push(miniPlayerStep(true));
+  return steps;
+}
+
+/** Tutorialul listei in stil Launcher, la Blogs sau Zeugnisse (alfabetul „val", pastilele, cuprinsul pe rubrici). */
+export function getLauncherListTour(kind: 'blogs' | 'marturii', ui: Pick<UiSettings, 'miniPlayer'>): TourStep[] {
+  const steps: TourStep[] = [
+    {
+      target: '[data-tour="lb-pills"]',
+      gesture: 'swipe',
+      title: { de: 'Sortieren und filtern', en: 'Sort and filter', ro: 'Sortare și filtre', ru: 'Сортировка и фильтры' },
+      text: join(
+        {
+          de: 'Wische nach links und rechts: neueste zuerst, A–Z oder eine Kategorie.',
+          en: 'Swipe left and right: newest first, A–Z or a category.',
+          ro: 'Glisează la stânga și la dreapta: cele mai noi, A–Z sau o categorie.',
+          ru: 'Листайте влево и вправо: сначала новые, A–Z или категория.',
+        },
+        kind === 'marturii' && {
+          de: 'Mit „Rubriken“ siehst du das Inhaltsverzeichnis.',
+          en: '“Sections” shows the table of contents.',
+          ro: 'Cu „Rubrici” vezi cuprinsul.',
+          ru: '«Разделы» показывает оглавление.',
+        },
+      ),
+    },
+  ];
+  if (kind === 'marturii') {
+    steps.push({
+      target: '[data-testid="launcher-tree"]',
+      gesture: 'tap',
+      optional: true,
+      title: { de: 'Rubriken', en: 'Sections', ro: 'Rubrici', ru: 'Разделы' },
+      text: {
+        de: 'Tippe auf eine Rubrik, um ihre Zeugnisse aufzuklappen, in der Reihenfolge der Kapitel.',
+        en: 'Tap a section to unfold its testimonies, in chapter order.',
+        ro: 'Atinge o rubrică ca să-i deschizi mărturiile, în ordinea capitolelor.',
+        ru: 'Нажмите на раздел, чтобы раскрыть его свидетельства — в порядке глав.',
+      },
+    });
+  }
+  steps.push(
+    {
+      target: '[data-tour="lb-row"]',
+      gesture: 'tap',
+      optional: true,
+      title: kind === 'blogs' ? { de: 'Die Liste', en: 'The list', ro: 'Lista', ru: 'Список' } : { de: 'Die Zeugnisse', en: 'The testimonies', ro: 'Mărturiile', ru: 'Свидетельства' },
+      text: {
+        de: 'Tippe auf einen Eintrag, um zu lesen. Rechts siehst du, wann er erschien und wie lange das Lesen dauert; ein Häkchen zeigt, was du schon gelesen hast.',
+        en: 'Tap an entry to read it. You see when it appeared and how long it takes to read; a check mark shows what you have already read.',
+        ro: 'Atinge o intrare ca s-o citești. Vezi când a apărut și cât durează citirea; o bifă arată ce ai citit deja.',
+        ru: 'Нажмите на запись, чтобы читать. Видно, когда она вышла и сколько занимает чтение; галочка отмечает прочитанное.',
+      },
+    },
+    {
+      target: '[data-testid="alphabet-wave"]',
+      gesture: 'scroll',
+      optional: true,
+      title: { de: 'Alphabet-Welle', en: 'Alphabet wave', ro: 'Valul alfabetului', ru: 'Алфавитная волна' },
+      text: {
+        de: 'Streiche am rechten Rand über die Buchstaben (bei A–Z), um sofort zu einem Anfangsbuchstaben zu springen.',
+        en: 'Slide your finger over the letters on the right edge (in A–Z) to jump straight to an initial.',
+        ro: 'Trage degetul peste litere, pe marginea din dreapta (la A–Z), ca să sari direct la o inițială.',
+        ru: 'Проведите пальцем по буквам у правого края (в режиме A–Z), чтобы сразу перейти к нужной букве.',
+      },
+    },
+  );
+  if (ui.miniPlayer !== 'off') steps.push(miniPlayerStep(kind === 'marturii'));
+  steps.push({
+    target: '[data-tour="archive"]',
+    gesture: 'tap',
+    optional: true,
+    title: { de: 'Archiv', en: 'Archive', ro: 'Arhivă', ru: 'Архив' },
+    text: {
+      de: 'Hier findest du alles, geordnet nach Jahr und Monat.',
+      en: 'Here you find everything, sorted by year and month.',
+      ro: 'Aici găsești totul, aranjat pe ani și luni.',
+      ru: 'Здесь всё, по годам и месяцам.',
+    },
+  });
+  if (kind === 'blogs') {
+    steps.push({
+      target: '[data-tour="series"]',
+      gesture: 'tap',
+      optional: true,
+      title: { de: 'Serien', en: 'Series', ro: 'Serii', ru: 'Серии' },
+      text: {
+        de: 'Zusammengehörige Blogs, in der Reihenfolge gelesen, in der sie gedacht sind.',
+        en: 'Blogs that belong together, to be read in the order they were meant to be.',
+        ro: 'Bloguri care merg împreună, de citit în ordinea gândită.',
+        ru: 'Связанные между собой блоги — читайте в задуманном порядке.',
+      },
+    });
+  }
+  return steps;
+}
 
 /** Prezentarea paginii Reels (lista cu reels). */
 export function getReelsTour(): TourStep[] {

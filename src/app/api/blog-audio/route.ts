@@ -24,7 +24,7 @@ import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import { splitUnits, pcmFromWav, trimClip, assemble, encodeMp3, type AudioTimings, type Clip } from '@/lib/audioTimings';
 import { synthesizeWav } from '@/lib/googleTts';
-import { speechText } from '@/lib/speechText';
+import { speechText, pauseMarkRegex } from '@/lib/speechText';
 
 // Generarea cere zeci de cereri scurte catre Google + codare MP3.
 export const maxDuration = 300;
@@ -66,9 +66,14 @@ function admin() {
   });
 }
 
-/** Taie textul in bucati, DOAR la capat de propozitie */
+/** Taie textul in bucati, DOAR la capat de propozitie. Paragrafele (randurile goale) si marcajele de pauza se pastreaza. */
 function splitIntoChunks(text: string, max = MAX_CHUNK_CHARS): string[] {
-  const clean = text.replace(/\s+/g, ' ').trim();
+  const clean = text
+    .replace(/[ \t\f\r]+/g, ' ')
+    .replace(/ ?\n ?/g, '\n')
+    .replace(/(?<!\n)\n(?!\n)/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
   if (!clean) return [];
   if (clean.length <= max) return [clean];
 
@@ -84,7 +89,17 @@ function splitIntoChunks(text: string, max = MAX_CHUNK_CHARS): string[] {
     }
   }
   if (current.trim()) out.push(current.trim());
-  return out;
+
+  // O pauza ceruta chiar la granita dintre doua bucati ramane la capatul celei dinainte (altfel s-ar pierde).
+  const lead = new RegExp(`^(?:${pauseMarkRegex().source}\\s*)+`, 'i');
+  for (let i = 1; i < out.length; i++) {
+    const m = lead.exec(out[i]);
+    if (m) {
+      out[i - 1] = `${out[i - 1]} ${m[0].trim()}`;
+      out[i] = out[i].slice(m[0].length).trim();
+    }
+  }
+  return out.filter(Boolean);
 }
 
 function hashText(text: string, language: string) {

@@ -189,6 +189,7 @@ export default function LauncherList({
         className="scrollbar-hide -mx-5 mb-4 flex snap-x items-center gap-1.5 overflow-x-auto px-5 pb-1"
         style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
         data-testid="launcher-pills"
+        data-tour="lb-pills"
       >
         {renderTree && (
           <button type="button" onClick={() => { setSort('tree'); setActive(null); setCategory(null); }} aria-pressed={inTree} className={`${pill} snap-start ${inTree ? pillOn : pillOff}`}>
@@ -231,11 +232,11 @@ export default function LauncherList({
         <p className="py-16 text-center text-sm text-black/55 dark:text-white/55">{t.empty}</p>
       ) : (
         <ul>
-          {view.map(({ row, title, letter }) => {
+          {view.map(({ row, title, letter }, rowIndex) => {
             const first = sort === 'az' && title !== '' && !firstOfLetter.has(letter);
             if (first) firstOfLetter.add(letter);
             return (
-              <li key={row.id} data-first-letter={first ? letter : undefined}>
+              <li key={row.id} data-first-letter={first ? letter : undefined} data-tour={rowIndex === 0 ? 'lb-row' : undefined}>
                 <Link href={`${itemPath}/${row.slug}`} className="flex min-h-[62px] items-center gap-4 rounded-2xl py-2 pr-12 text-black transition-colors active:bg-black/[0.06] dark:text-white dark:active:bg-white/10">
                   <span className="relative flex h-[46px] w-[46px] shrink-0 items-center justify-center overflow-hidden rounded-xl bg-black/[0.06] text-black/50 dark:bg-white/10 dark:text-white/50">
                     {row.image_url ? <Image src={row.image_url} alt="" fill sizes="48px" className="object-cover" /> : <LauncherIcon id={table === 'testimonies' ? '/marturii' : '/blogs'} className="h-6 w-6" />}

@@ -101,15 +101,22 @@ export default function LauncherBgPicker({ title, value, custom, onChange, onCus
 
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [progress, setProgress] = useState('');
   const download = async () => {
     setSaving(true);
     setSaveError('');
     try {
-      await downloadEditedImage(custom, `launcher-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`);
+      const notice = await downloadEditedImage(
+        custom,
+        `launcher-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`,
+        (done, total) => setProgress(`${done}/${total}`),
+      );
+      if (notice) setSaveError(notice);
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : 'Nu am putut salva imaginea.');
     } finally {
       setSaving(false);
+      setProgress('');
     }
   };
 
@@ -195,7 +202,7 @@ export default function LauncherBgPicker({ title, value, custom, onChange, onCus
                 onClick={() => void download()}
                 className="rounded-lg border border-black/20 px-3 py-2 text-sm font-medium text-black transition-colors hover:bg-black/5 disabled:opacity-50 dark:border-white/20 dark:text-white dark:hover:bg-white/10"
               >
-                {saving ? 'Se pregătește…' : 'Bild herunterladen (imaginea editată)'}
+                {saving ? `Se pregătește…${progress ? ` (${progress})` : ''}` : 'Bild herunterladen (imaginea editată)'}
               </button>
               <button
                 type="button"
@@ -207,7 +214,7 @@ export default function LauncherBgPicker({ title, value, custom, onChange, onCus
               </button>
             </div>
             {saveError && <p className="text-xs text-red-600 dark:text-red-400">{saveError}</p>}
-            <p className="text-xs text-black/55 dark:text-white/55">Se salvează un fișier JPG (sau PNG, dacă imaginea e PNG) cu lumina, contrastul și efectele de mai sus. Un GIF animat se salvează ca imagine fixă.</p>
+            <p className="text-xs text-black/55 dark:text-white/55">Se salvează un fișier JPG (sau PNG, dacă imaginea e PNG) cu lumina, contrastul și efectele de mai sus. Un GIF animat se salvează tot ca GIF animat, editat cadru cu cadru (în Chrome sau Edge; poate dura câteva secunde și are cel mult 540 px).</p>
           </div>
         )}
 

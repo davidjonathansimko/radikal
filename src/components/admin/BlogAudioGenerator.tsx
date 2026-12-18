@@ -19,9 +19,10 @@
 //   • butonul se blocheaza cat timp lucreaza, ca sa nu apesi de doua ori
 // =====================================================================
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase';
 import { buildAudioFileName } from '@/lib/audioFilename';
+import VoiceScriptEditor, { type VoiceScriptHandle } from '@/components/admin/VoiceScriptEditor';
 
 interface BlogAudioGeneratorProps {
   slug: string;
@@ -39,6 +40,8 @@ interface BlogAudioGeneratorProps {
   customAudioLangs?: string[];
   /** Dinamic = audio cu momentele exacte ale cuvintelor (pentru Play Blog). Static = fisier simplu, ca inainte. */
   dynamic?: boolean;
+  /** Traducerile scrise de tine in formular (daca exista), ca punct de plecare pentru textul de voce. */
+  manualTranslations?: Partial<Record<string, string>>;
 }
 
 /** Limbile site-ului */
@@ -63,6 +66,7 @@ export default function BlogAudioGenerator({
   createdAt = null,
   customAudioLangs = [],
   dynamic = false,
+  manualTranslations,
 }: BlogAudioGeneratorProps) {
   /** Ce audio exista, pentru fiecare limba */
   const [infoByLang, setInfoByLang] = useState<Record<string, AudioInfo | null>>({});
@@ -73,10 +77,18 @@ export default function BlogAudioGenerator({
   const [progress, setProgress] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  /** Textele pentru voce scrise/corectate de tine (pe limbi); in limbile fara text se procedeaza ca inainte. */
+  const [scripts, setScripts] = useState<Record<string, string>>({});
+  const scriptRef = useRef<VoiceScriptHandle>(null);
 
   const charCount = text.trim().length;
+  const charsFor = (code: string) => (scripts[code]?.trim() ? scripts[code].trim().length : charCount);
   // Dinamic: propozitii scurte (~70 de caractere pe cerere). Static: bucati de ~1500. Caracterele totale raman aceleasi.
-  const requests = Math.max(1, Math.ceil(charCount / (dynamic ? 70 : 1500)));
+  const perRequest = dynamic ? 70 : 1500;
+  const requestsFor = (code: string) => Math.max(1, Math.ceil(charsFor(code) / perRequest));
+  const requests = Math.max(1, Math.ceil(charCount / perRequest));
+  const totalChars = selected.reduce((n, c) => n + charsFor(c), 0);
+  const totalRequests = selected.reduce((n, c) => n + requestsFor(c), 0);
 
   // --- Descarcare audio (doar admin) --------------------------------
   /** Limbile bifate pentru DESCARCARE (separate de cele pentru generare) */
@@ -186,12 +198,12 @@ export default function BlogAudioGenerator({
       return;
     }
 
-    const names = selected.map((c) => LANGS.find((l) => l.code === c)?.name ?? c).join(', ');
+    const names = selected.map((c) => `${LANGS.find((l) => l.code === c)?.name ?? c}${scripts[c]?.trim() ? ' (textul tău)' : ''}`).join(', ');
     const ok = window.confirm(
       `Se va genera vocea pentru „${title || slug}".\n\n` +
         `Limbi: ${names}\n` +
-        `Caractere: ${charCount.toLocaleString('ro-RO')} × ${selected.length}\n` +
-        `Cereri către Google: ${requests * selected.length}\n\n` +
+        `Caractere: ${totalChars.toLocaleString('ro-RO')}\n` +
+        `Cereri către Google: ${totalRequests}\n\n` +
         `Se face O SINGURĂ DATĂ. După aceea, toți cititorii ascultă fișierul ` +
         `salvat, fără niciun cost suplimentar.\n\nContinui?`,
     );
@@ -203,11 +215,16 @@ export default function BlogAudioGenerator({
 
     try {
       const token = await getToken();
+      // Textele tale pentru voce se salveaza intai: ce vezi in editor e ce se genereaza.
+      const saveProblem = await scriptRef.current?.saveAll();
+      if (saveProblem) setError(`Textul pentru voce nu s-a salvat (${saveProblem}), dar se folosește pentru generarea de acum.`);
 
       // Una cate una, ca sa nu suprasolicitam nici Google, nici DeepL
       for (const code of selected) {
         const name = LANGS.find((l) => l.code === code)?.name ?? code;
         setProgress(`Se lucrează la „${name}"…`);
+        // Cu text propriu, traducerea nu mai are ce face: vocea citeste exact ce ai scris tu.
+        const own = scripts[code]?.trim();
         try {
           const res = await fetch('/api/blog-audio', {
             method: 'POST',
@@ -218,9 +235,9 @@ export default function BlogAudioGenerator({
             body: JSON.stringify({
               slug,
               title,
-              text,
+              text: own || text,
               language: code,
-              sourceLanguage: language,
+              sourceLanguage: own ? code : language,
               dynamic,
             }),
           });
@@ -239,7 +256,7 @@ export default function BlogAudioGenerator({
       setBusy(false);
       setProgress('');
     }
-  }, [slug, title, text, language, charCount, requests, selected, getToken, refresh, dynamic]);
+  }, [slug, title, text, language, charCount, totalChars, totalRequests, selected, scripts, getToken, refresh, dynamic]);
 
   // --- Stergere ------------------------------------------------------
   const remove = useCallback(
@@ -332,6 +349,9 @@ export default function BlogAudioGenerator({
           : 'Articol STATIC: fi\u0219ier audio simplu, pentru ascultare \u0219i desc\u0103rcare.'}
       </p>
 
+      {/* --- Textul pentru voce: editezi traducerea, pui pauze, inlocuiesti cuvinte --- */}
+      <VoiceScriptEditor ref={scriptRef} slug={slug} sourceText={text} sourceLanguage={language} manual={manualTranslations} onChange={setScripts} disabled={busy} />
+
       {/* --- Ce limbi generăm --- */}
       <div className="mb-3 flex flex-wrap gap-2">
         {LANGS.map((l) => {
@@ -368,8 +388,8 @@ export default function BlogAudioGenerator({
       )}
 
       <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-white/50">
-        <span>Caractere: <strong className="text-white/80">{charCount.toLocaleString('ro-RO')}</strong></span>
-        <span>Cereri: <strong className="text-white/80">{requests * Math.max(1, selected.length)}</strong></span>
+        <span>Caractere: <strong className="text-white/80">{totalChars.toLocaleString('ro-RO')}</strong></span>
+        <span>Cereri: <strong className="text-white/80">{selected.length ? totalRequests : requests}</strong></span>
         <span>
           Generate:{' '}
           <strong className="text-white/80">

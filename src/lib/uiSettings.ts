@@ -47,6 +47,8 @@ export interface UiSettings extends Record<UiToggleKey, boolean> {
   listStyle: ListStyle;
   /** Launcher 04: fontul versetului de pe prima pagina. */
   heroVerseStyle: HeroVerseStyle;
+  /** Launcher 04: dedesubt rubrici apar ultimele bloguri / marturii (oprit = doar rubricile, ca inainte). */
+  heroLatest: boolean;
   playBtn: PlayBtn;
   /** Pagina principala in stil Launcher: arata „Vers des Tages" in lista rubricilor. */
   homeVerseItem: boolean;
@@ -82,6 +84,7 @@ export const UI_DEFAULTS: UiSettings = {
   langIcon: 'flag',
   listStyle: 'auto',
   heroVerseStyle: 'elegant',
+  heroLatest: true,
   playBtn: 'solid',
   homeVerseItem: true,
   homeContact: false,
@@ -390,6 +393,7 @@ function normalize(v: Partial<UiSettings> | null | undefined): UiSettings {
     langIcon: ONE_OF(o.langIcon, ['flag', 'globe', 'code'] as const, UI_DEFAULTS.langIcon),
     listStyle: ONE_OF(o.listStyle, ['auto', 'launcher', 'classic'] as const, UI_DEFAULTS.listStyle),
     heroVerseStyle: ONE_OF(o.heroVerseStyle, HERO_VERSE_STYLES.map((x) => x.id), UI_DEFAULTS.heroVerseStyle),
+    heroLatest: typeof o.heroLatest === 'boolean' ? o.heroLatest : UI_DEFAULTS.heroLatest,
     playBtn: ONE_OF(o.playBtn, ['solid', 'glass'] as const, UI_DEFAULTS.playBtn),
     homeVerseItem: typeof o.homeVerseItem === 'boolean' ? o.homeVerseItem : UI_DEFAULTS.homeVerseItem,
     homeContact: typeof o.homeContact === 'boolean' ? o.homeContact : UI_DEFAULTS.homeContact,

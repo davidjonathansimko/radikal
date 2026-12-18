@@ -16,6 +16,7 @@ import ImageUpload from '@/components/ImageUpload';
 import { cleanupReplaced, cleanupDeleted, storageFolder } from '@/lib/storageCleanup';
 import AdminListFilterBar from '@/components/admin/AdminListFilterBar';
 import BlogAudioGenerator from '@/components/admin/BlogAudioGenerator';
+import ManualTranslationTools from '@/components/admin/ManualTranslationTools';
 import CustomAudioManager from '@/components/admin/CustomAudioManager';
 import ContentSectionsAdmin from '@/components/admin/ContentSectionsAdmin';
 import SectionTreePicker from '@/components/admin/SectionTreePicker';
@@ -485,6 +486,14 @@ export default function ContentAdmin({ kind }: { kind: ContentKind }) {
                   className={`${inputClass} leading-relaxed`}
                   placeholder="Textul"
                 />
+                <ManualTranslationTools
+                  code={openLang}
+                  langName={LANGS.find((l) => l.code === openLang)?.name ?? openLang}
+                  source={{ title, excerpt, content }}
+                  value={manual[openLang]}
+                  onChange={(v) => setManual((m) => ({ ...m, [openLang]: v }))}
+                  onNote={say}
+                />
               </div>
             </div>
 
@@ -519,6 +528,7 @@ export default function ContentAdmin({ kind }: { kind: ContentKind }) {
                   createdAt={editingItem.created_at}
                   customAudioLangs={customAudioLangs}
                   dynamic={isDynamic}
+                  manualTranslations={{ de: manual.de.content, en: manual.en.content, ru: manual.ru.content }}
                 />
                 <div className="mt-4">
                   <CustomAudioManager blogId={editingItem.id} folder={storageFolder(kind, editingItem.title)} onLangsChange={setCustomAudioLangs} />

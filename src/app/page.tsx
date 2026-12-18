@@ -25,6 +25,7 @@ import { useFeatureFlags } from '@/lib/featureFlags';
 import { useUiSettings, isLauncherLayout } from '@/lib/uiSettings';
 import { useMobileLayout } from '@/hooks/useMobileLayout';
 import LauncherHome from '@/components/launcher/LauncherHome';
+import LauncherHomeTour from '@/components/launcher/LauncherHomeTour';
 import DesktopSplitHome from '@/components/DesktopSplitHome';
 import { useHeroDailyVerse } from '@/hooks/useHeroDailyVerse';
 
@@ -525,18 +526,23 @@ export default function HomePage() {
 
   // Launcher (admin, doar telefon): pagina principala devine versetul + lista rubricilor.
   if (launcherHome) {
+    const homeVariant = uiLayout === 'classic' ? 'launcher' : uiLayout;
     return (
-      <LauncherHome
-        verse={dailyHero?.text ?? t.heroVerse}
-        reference={dailyHero ? dailyHero.reference : t.heroReference}
-        enabledPages={enabledPages}
-        instant={uiSettings.launcherInstant}
-        variant={uiLayout === 'classic' ? 'launcher' : uiLayout}
-        featuredId={uiSettings.featuredBlogId}
-        bgs={uiSettings.launcherBgs}
-        customs={uiSettings.launcherCustom}
-        verseStyle={uiSettings.heroVerseStyle}
-      />
+      <>
+        <LauncherHome
+          verse={dailyHero?.text ?? t.heroVerse}
+          reference={dailyHero ? dailyHero.reference : t.heroReference}
+          enabledPages={enabledPages}
+          instant={uiSettings.launcherInstant}
+          variant={homeVariant}
+          featuredId={uiSettings.featuredBlogId}
+          bgs={uiSettings.launcherBgs}
+          customs={uiSettings.launcherCustom}
+          verseStyle={uiSettings.heroVerseStyle}
+          showLatest={uiSettings.heroLatest}
+        />
+        <LauncherHomeTour variant={homeVariant} ui={uiSettings} />
+      </>
     );
   }
 

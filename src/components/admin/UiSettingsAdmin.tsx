@@ -27,7 +27,8 @@ import {
   setUiPreview,
   type UiSettings,
 } from '@/lib/uiSettings';
-import { type LauncherBgKey } from '@/lib/launcherBg';
+import { LAUNCHER_BG_KEYS, type LauncherBgKey } from '@/lib/launcherBg';
+import { removeIfUnused } from '@/lib/storageCleanup';
 import { HERO_VERSE_STYLES } from '@/lib/heroVerseStyles';
 import LauncherBgPicker from './LauncherBgPicker';
 
@@ -92,6 +93,24 @@ export default function UiSettingsAdmin() {
   const [busy, setBusy] = useState(false);
   const demoBusy = useRef(false);
   const [posts, setPosts] = useState<PostOption[]>([]);
+  // Adresele imaginilor proprii vazute in aceasta sesiune (incarcate sau luate din baza de date).
+  const seenUrls = useRef<Set<string>>(new Set());
+  const remember = (v: UiSettings) => LAUNCHER_BG_KEYS.forEach((k) => v.launcherCustom[k].url && seenUrls.current.add(v.launcherCustom[k].url));
+
+  // Sterge din Storage imaginile care nu mai sunt folosite nicaieri (setari salvate, bloguri, marturii, reels, versete...).
+  // `removeIfUnused` verifica tot: o imagine luata dintr-un blog sau dintr-un reel NU se sterge.
+  const sweep = async (): Promise<number> => {
+    const keep = new Set(LAUNCHER_BG_KEYS.map((k) => savedRef.current.launcherCustom[k].url).filter(Boolean));
+    let removed = 0;
+    for (const url of Array.from(seenUrls.current)) {
+      if (keep.has(url)) continue;
+      seenUrls.current.delete(url);
+      if (await removeIfUnused(url)) removed++;
+    }
+    return removed;
+  };
+  const sweepRef = useRef(sweep);
+  sweepRef.current = sweep;
 
   useEffect(() => {
     let alive = true;
@@ -109,13 +128,16 @@ export default function UiSettingsAdmin() {
     void fetchUiSettings(true).then((v) => {
       if (!alive) return;
       savedRef.current = v;
+      remember(v);
       setS(v);
     });
-    // La iesirea din admin, ce nu a fost salvat dispare.
+    // La iesirea din admin, ce nu a fost salvat dispare (si imaginile incarcate si nesalvate, daca nu le foloseste nimeni).
     return () => {
       alive = false;
       setUiPreview(null);
+      void sweepRef.current();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const dirty = JSON.stringify(s) !== JSON.stringify(savedRef.current);
@@ -125,6 +147,7 @@ export default function UiSettingsAdmin() {
     setS(next);
     setMsg('');
     setUiPreview(next);
+    remember(next);
     if (demo === 'lang') runLangFx(next.langFx);
     if (demo === 'theme' && !demoBusy.current) {
       // Tema se schimba o data ca sa vezi efectul, apoi revine singura.
@@ -145,7 +168,8 @@ export default function UiSettingsAdmin() {
     try {
       await saveUiSettings(s);
       savedRef.current = s;
-      setMsg('Salvat.');
+      const removed = await sweep();
+      setMsg(removed > 0 ? `Salvat. ${removed} ${removed === 1 ? 'imagine veche, nefolosită,' : 'imagini vechi, nefolosite,'} ${removed === 1 ? 'a fost ștearsă' : 'au fost șterse'} din baza de date.` : 'Salvat.');
     } catch {
       setMsg('Nu am putut salva.');
     } finally {
@@ -157,6 +181,7 @@ export default function UiSettingsAdmin() {
     setS(savedRef.current);
     setUiPreview(null);
     setMsg('Revenit la setările salvate.');
+    void sweep();
   };
 
   const saveBar = (
@@ -215,6 +240,13 @@ export default function UiSettingsAdmin() {
       </Sect>
 
       <Sect title="Launcher 03 și 04: listele de sub rubrici (ultimele 6)">
+        <label className="mb-2 flex cursor-pointer items-start gap-3 rounded-lg border border-black/10 p-2.5 dark:border-white/15">
+          <input type="checkbox" checked={s.heroLatest} onChange={(e) => update({ ...s, heroLatest: e.target.checked })} className="mt-1" />
+          <span>
+            <span className="block text-sm font-semibold text-black dark:text-white">Launcher 04: arată listele sub rubrici</span>
+            <span className="block text-xs text-black/55 dark:text-white/55">Oprit = la derulare apar doar rubricile, ca la început. Pornit = dedesubt apar listele alese mai jos (Launcher 03 le arată oricum).</span>
+          </span>
+        </label>
         <div className="space-y-2">
           {([
             ['latestBlogs', 'Letzte Blogs', 'Primul blog apare mare, restul pe rânduri.'],

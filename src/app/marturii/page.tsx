@@ -31,6 +31,8 @@ import { MARTURII_ACTIVE_KEY } from '@/lib/marturiiSession';
 import { useLauncherList } from '@/hooks/useLauncherList';
 import LauncherList from '@/components/launcher/LauncherBlogs';
 import LauncherTestimonyTree from '@/components/launcher/LauncherTestimonyTree';
+import LauncherListTour from '@/components/launcher/LauncherListTour';
+import { useUiSettings } from '@/lib/uiSettings';
 
 type Lang = 'ro' | 'de' | 'en' | 'ru';
 
@@ -54,6 +56,7 @@ export default function MarturiiPage() {
   const lang = (['ro', 'de', 'en', 'ru'].includes(language) ? language : 'de') as Lang;
   const t = usePageText('marturii', T, lang);
   const launcher = useLauncherList();
+  const uiSettings = useUiSettings();
 
   // Pasul 2608006 — ecranul de intrare apare doar când VII din altă parte.
   // Când te plimbi prin mărturii (rubrică → mărturie → înapoi) nu mai apare.
@@ -186,6 +189,7 @@ export default function MarturiiPage() {
           showSeries={false}
           renderTree={({ rows, titleOf, loading }) => <LauncherTestimonyTree rows={rows} titleOf={titleOf} loading={loading} lang={lang} />}
         />
+        <LauncherListTour kind="marturii" ui={uiSettings} />
         <HomeButtonGate>
           <div className="mb-8 text-center">
             <UpLink href="/" className="text-sm text-black/50 transition-colors hover:text-black dark:text-white/50 dark:hover:text-white">

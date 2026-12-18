@@ -9,7 +9,7 @@ import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import { synthesizeWav } from '@/lib/googleTts';
 import { splitUnits, trimClip, pcmFromWav, joinClips, encodeMp3 } from '@/lib/audioTimings';
-import { speechText } from '@/lib/speechText';
+import { speechText, stripPauseMarkers } from '@/lib/speechText';
 import { getAdminClient, getUserFromRequest } from '@/lib/serverSupabase';
 
 // Propozitiile se rostesc pe rand, cu pauze reale intre ele (ca in Play Blog); poate dura cateva secunde per bucata.
@@ -331,6 +331,8 @@ export async function POST(request: NextRequest) {
     // signal the serverless function would block until the platform timeout and
     // the player would freeze mid-article. Always bound the request.
     const synthesize = (voice: VoiceProfile, useHifi: boolean, plain = false) => {
+      // Cererea simpla nu stie de pauzele puse de tine: marcajele nu trebuie rostite.
+      const plainText = stripPauseMarkers(truncatedText).replace(/[ \t]+[-\u2010-\u2015\u2212]+[ \t]+/g, ', ');
       const ac = new AbortController();
       const timer = setTimeout(() => ac.abort(), 20000);
       // `MP3_64_KBPS` exista DOAR pe adresa v1beta1 a Google. Ceruta pe v1,
@@ -344,7 +346,7 @@ export async function POST(request: NextRequest) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             // Chirp3-HD / Studio voices reject SSML -> send plain text for them.
-            input: voice.ssml ? { ssml: buildSSML(truncatedText) } : { text: truncatedText },
+            input: voice.ssml ? { ssml: buildSSML(plainText) } : { text: plainText },
             voice: {
               languageCode: voice.languageCode,
               ...(voice.name && { name: voice.name }),

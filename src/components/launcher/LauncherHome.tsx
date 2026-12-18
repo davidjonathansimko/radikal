@@ -41,6 +41,8 @@ export interface LauncherHomeProps {
   customs: LauncherCustoms;
   /** Launcher 04: fontul versetului (vezi `heroVerseStyles`). */
   verseStyle?: HeroVerseStyle;
+  /** Launcher 04: ultimele bloguri / marturii sub rubrici (se opreste din admin). */
+  showLatest?: boolean;
 }
 
 export default function LauncherHome(props: LauncherHomeProps) {
@@ -75,7 +77,7 @@ function LauncherPlain({ verse, reference, enabledPages, instant, variant, featu
 
   const content = (
     <>
-      <section className={`${riseClass} text-center ${compact ? 'pb-3 pt-3' : 'pb-7 pt-10'}`} aria-label={reference}>
+      <section className={`${riseClass} text-center ${compact ? 'pb-3 pt-3' : 'pb-7 pt-10'}`} aria-label={reference} data-tour="home-verse">
         <p
           className={`font-cinzel ${size} font-medium tracking-wide text-black dark:text-white ${compact ? 'leading-[1.5]' : 'leading-[1.55]'}`}
           style={clamped ? { display: '-webkit-box', WebkitLineClamp: 5, WebkitBoxOrient: 'vertical', overflow: 'hidden' } : undefined}
@@ -99,7 +101,7 @@ function LauncherPlain({ verse, reference, enabledPages, instant, variant, featu
         <p className={`font-cinzel font-semibold uppercase tracking-[0.24em] text-black/60 dark:text-white/60 ${compact ? 'text-[0.72rem]' : 'text-[0.8rem]'}`}>{reference}</p>
       </section>
 
-      <nav aria-label="Menu">
+      <nav aria-label="Menu" data-tour="home-menu">
         <ul>
           {items.map((item, i) => (
             <li key={item.href} className={riseClass} style={rise(i)}>
@@ -142,7 +144,11 @@ function LauncherPlain({ verse, reference, enabledPages, instant, variant, featu
       {/* Fum lin pe toata latimea, fara chenar si fara linii: se vede si pe tema luminoasa (gri deschis pe alb) si pe cea intunecata. */}
       {graySoft ? <LauncherFog height={600} light={0.17} dark={0.17} /> : <LauncherFog height={288} light={0.06} dark={0.08} />}
       {content}
-      {graySoft && <LauncherLatest lang={lang} instant={instant} featuredId={featuredId} />}
+      {graySoft && (
+        <div data-tour="home-latest">
+          <LauncherLatest lang={lang} instant={instant} featuredId={featuredId} />
+        </div>
+      )}
     </div>
   );
 }

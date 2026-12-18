@@ -616,7 +616,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             const list = groups?.[r.id] ?? [];
             if (list.length === 0) return null;
             return section(
-              r.name || TESTIMONIES[lang],
+              `${TESTIMONIES[lang]}: ${r.name || '…'}`,
               list.map((x, i) => (
                 <Row key={x.slug} n={i + 1} track={x} active={x.slug === track.slug} title={titleOf({ ...x, lang })} category={TESTIMONIES[lang]} pal={pal} onPlay={() => play(x)} />
               )),

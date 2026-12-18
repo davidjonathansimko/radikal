@@ -6,6 +6,7 @@
 // micile pauze reale din semnal. Rezultatul se salveaza langa mp3, ca fisier .json.
 
 import { Mp3Encoder } from '@breezystack/lamejs';
+import { PAUSE_LONG_MS, PAUSE_SHORT_MS, pauseMarkRegex } from '@/lib/speechText';
 
 export const SAMPLE_RATE = 24000;
 // Fisierul MP3 fara antet LAME porneste cu ~1105 de esantioane de „liniste” la redare.
@@ -35,22 +36,32 @@ export interface AudioTimings {
 const END = /[.!?\u2026]["\u00BB\u201D')\]]*$/;
 const SEMI = /[:;]["\u00BB\u201D')\]]*$/;
 const COMMA = /[,\u2014\u2013]["\u00BB\u201D')\]]*$/;
+// O liniuta singura intre cuvinte („este - acela") e o mica pauza, nu un cuvant.
+const DASH_TOKEN = /^[-\u2010-\u2015\u2212]+$/;
+
+// Pauzele dintre propozitii (ms). Un paragraf nou (rand gol) are cea mai lunga pauza.
+const PAUSE = { paragraph: 950, ellipsis: 560, exclaim: 520, end: 480, semi: 280, comma: 180, none: 120 };
 
 function pauseFor(lastWord: string, paragraphEnd: boolean): number {
-  if (paragraphEnd) return 720;
-  if (/\u2026["\u00BB\u201D')\]]*$/.test(lastWord)) return 460;
-  if (/[!?]["\u00BB\u201D')\]]*$/.test(lastWord)) return 420;
-  if (END.test(lastWord)) return 380;
-  if (SEMI.test(lastWord)) return 230;
-  if (COMMA.test(lastWord)) return 150;
-  return 120;
+  if (paragraphEnd) return PAUSE.paragraph;
+  if (/\u2026["\u00BB\u201D')\]]*$/.test(lastWord)) return PAUSE.ellipsis;
+  if (/[!?]["\u00BB\u201D')\]]*$/.test(lastWord)) return PAUSE.exclaim;
+  if (END.test(lastWord)) return PAUSE.end;
+  if (SEMI.test(lastWord)) return PAUSE.semi;
+  if (COMMA.test(lastWord) || DASH_TOKEN.test(lastWord)) return PAUSE.comma;
+  return PAUSE.none;
 }
 
 const MIN_WORDS = 3;
 const MAX_WORDS = 22;
 
+// Marcajele puse de tine (`[pauză]`, `[pauză lungă]`) devin jetoane speciale, care nu sunt cuvinte.
+const MARK_SHORT = '\u0001S';
+const MARK_LONG = '\u0001L';
+
 export function splitUnits(text: string, minWords = MIN_WORDS): { units: Unit[]; words: string[] } {
-  const paragraphs = text
+  const marked = text.replace(pauseMarkRegex(), (_m, long: string | undefined) => (long ? ` ${MARK_LONG} ` : ` ${MARK_SHORT} `));
+  const paragraphs = marked
     .split(/\n\s*\n/)
     .map((p) => p.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
@@ -72,10 +83,17 @@ export function splitUnits(text: string, minWords = MIN_WORDS): { units: Unit[];
       cur = [];
     };
     tokens.forEach((tok, i) => {
+      const isLast = i === tokens.length - 1;
+      if (tok === MARK_SHORT || tok === MARK_LONG) {
+        // Pauza ceruta se adauga dupa propozitia de dinainte.
+        flush(false);
+        const last = units[units.length - 1];
+        if (last) last.pauseMs += tok === MARK_LONG ? PAUSE_LONG_MS : PAUSE_SHORT_MS;
+        return;
+      }
       all.push(tok);
       cur.push(tok);
-      const isLast = i === tokens.length - 1;
-      const boundary = END.test(tok) || ((SEMI.test(tok) || COMMA.test(tok)) && cur.length >= minWords);
+      const boundary = END.test(tok) || ((SEMI.test(tok) || COMMA.test(tok) || DASH_TOKEN.test(tok)) && cur.length >= minWords);
       if (isLast) flush(true);
       else if (boundary || cur.length >= MAX_WORDS) flush(false);
     });
