@@ -168,9 +168,10 @@ export function goBackSteps(n: number): void {
  * doar rubrica noua. Asa „inapoi" duce la pagina principala si apoi iese din aplicatie, nu prin toate paginile parcurse.
  * Fara pagina principala in istoric (aplicatia a fost deschisa direct pe o rubrica), intrarea curenta se inlocuieste.
  */
-export function jumpToTopLevel(href: string, push: (h: string) => void, replace: (h: string) => void): void {
+export function jumpToTopLevel(href: string, push: (h: string) => void, replace: (h: string) => void, markerOnTop = false): void {
   if (typeof window === 'undefined') return push(href);
-  if (plain(window.location.pathname) === '/') return push(href);
+  // `markerOnTop`: o fereastra (meniul) a pus o intrare in istoric peste pagina curenta; ea nu e in harta, dar sta fizic deasupra.
+  if (plain(window.location.pathname) === '/') return markerOnTop ? replace(href) : push(href);
   const steps = stepsBackTo('/');
   if (steps <= 0) return replace(href);
   let done = false;
@@ -183,5 +184,5 @@ export function jumpToTopLevel(href: string, push: (h: string) => void, replace:
   window.addEventListener('popstate', go);
   // Daca browserul nu raspunde, tot ajungem la destinatie.
   window.setTimeout(go, 700);
-  window.history.go(-steps);
+  window.history.go(-(steps + (markerOnTop ? 1 : 0)));
 }

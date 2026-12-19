@@ -30,9 +30,9 @@ import ReelsIcon from '@/components/ReelsIcon';
 import WayTitle from '@/components/WayTitle';
 import { MARTURII_ACTIVE_KEY } from '@/lib/marturiiSession';
 import { installNavTracking, trackPath, jumpToTopLevel } from '@/lib/navHistory';
+import { useBackClose, backCloseLeavingByLink } from '@/hooks/useBackClose';
 import UpLink from '@/components/content/UpLink';
 import { useGuestMode, clearGuestMode, isGuestMode } from '@/hooks/useGuestMode';
-import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 import { useVersionText } from '@/lib/appVersion';
 // Pasul 2308006-F — rubrica News apare doar cand e pornita si are continut
@@ -119,7 +119,6 @@ export default function Navigation() {
   // Modul vizitator / Guest mode / Gast-Modus
   const { isGuest } = useGuestMode();
   // Pasul 21082026 — preferinta pentru animatii reduse (implicit: nimic nu se schimba)
-  const { preference: motionPref, setPreference: setMotionPref } = useReducedMotion();
   // Bara de sus si cea de jos apar si pentru vizitatori, nu doar pentru cei logati.
   // Altfel vizitatorul ramane blocat fara logo, meniu si butoane.
   // Pasul 2708022 — ecranele care trebuie să rămână curate.
@@ -259,15 +258,30 @@ export default function Navigation() {
   };
 
   /**
-   * Din meniul hamburger: salt direct la o rubrica principala. Istoricul se intoarce la pagina principala si abia apoi
-   * se adauga rubrica noua, ca „inapoi" sa duca la pagina principala, nu prin tot drumul parcurs prin meniu.
+   * Din meniul hamburger: salt direct la o pagina. Istoricul se intoarce la pagina principala si abia apoi se adauga
+   * pagina noua, ca „inapoi" sa duca la pagina principala, nu prin tot drumul parcurs prin meniu.
    */
-  const goTopLevel = (e: React.MouseEvent, href: string) => {
-    e.preventDefault();
+  const navigateFromMenu = (href: string) => {
     setIsMobileMenuOpen(false);
     setShowMobileBlogsDropdown(false);
     setShowMobileZeugnisseDropdown(false);
-    jumpToTopLevel(href, (h) => router.push(h), (h) => router.replace(h));
+    setShowMobileRechtlichesDropdown(false);
+    backCloseLeavingByLink();
+    jumpToTopLevel(href, (h) => router.push(h), (h) => router.replace(h), true);
+  };
+  const goTopLevel = (e: React.MouseEvent, href: string) => {
+    if (e.defaultPrevented) return;
+    e.preventDefault();
+    navigateFromMenu(href);
+  };
+  // Orice link intern din meniu merge la fel (un singur loc pentru regula).
+  const onMenuClickCapture = (e: React.MouseEvent) => {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    const a = (e.target as HTMLElement).closest('a');
+    const href = a?.getAttribute('href');
+    if (!a || !href || !href.startsWith('/') || a.target === '_blank') return;
+    e.preventDefault();
+    navigateFromMenu(href);
   };
 
   // Initialize Supabase client / Supabase-Client initialisieren / Inițializează clientul Supabase
@@ -693,16 +707,21 @@ export default function Navigation() {
   // Apare DOAR daca ai pornit-o din admin ȘI exista macar o știre publicată.
   // Dacă toate știrile sunt ciorne, rubrica nu se vede deloc — nici în meniul
   // de sus, nici în hamburger. Semnul roșu (!) arată că e ceva important.
-  const navigationItems = buildMenuItems(language, enabledPages, newsMenu.visible);
+  const navigationItemsAll = buildMenuItems(language, enabledPages, newsMenu.visible);
 
   // Launcher (admin): pe pagina principala, pe telefon, nu apare bara de sus.
   // Apare doar cat timp e deschis meniul (deschis din ultimul rand al listei), ca sa ai X-ul de inchidere.
   const launcherHome = pathname === '/' && isLauncherLayout(uiSettings.appLayout);
+  // Din „Mehr” meniul arata doar ce NU e deja in lista de pe pagina principala.
+  const homeHrefs = new Set(buildMenuItems(language, enabledPages, newsMenu.visible, { verse: uiSettings.homeVerseItem, contact: uiSettings.homeContact }).map((i) => i.href));
+  const navigationItems = launcherHome ? navigationItemsAll.filter((i) => !homeHrefs.has(i.href)) : navigationItemsAll;
   useEffect(() => {
     const open = () => setIsMobileMenuOpen(true);
     window.addEventListener('radikal-open-menu', open);
     return () => window.removeEventListener('radikal-open-menu', open);
   }, []);
+  // „Inapoi" de pe telefon inchide meniul (nu navigheaza in fundal).
+  useBackClose(isMobileMenuOpen, () => setIsMobileMenuOpen(false));
 
   return (
     <>
@@ -1324,7 +1343,7 @@ export default function Navigation() {
     
     {/* ═══ MOBILE FULLSCREEN MENU ═══ */}
     {isMobileMenuOpen && (
-      <div className="mobile-menu-container fixed inset-0 z-[200] lg:hidden" style={{ animation: 'mobileMenuSlideIn 0.25s ease-out forwards' }}>
+      <div className="mobile-menu-container fixed inset-0 z-[200] lg:hidden" style={{ animation: 'mobileMenuSlideIn 0.25s ease-out forwards' }} onClickCapture={onMenuClickCapture}>
         {/* Background - adapts to theme */}
         <div className="absolute inset-0 bg-white dark:bg-black" />
         <div className="scrollbar-hide relative z-10 flex flex-col h-full text-black dark:text-white overflow-y-auto overscroll-contain">
@@ -1563,31 +1582,7 @@ export default function Navigation() {
               <p className="py-2 text-sm font-light tracking-wide text-black/45 dark:text-white/45">
                 {versionText}
               </p>
-              {/* Pasul 21082026 — Accesibilitate: reducerea animatiilor (optional, implicit "sistem") */}
-              <button
-                type="button"
-                onClick={() => setMotionPref(motionPref === 'reduced' ? 'system' : 'reduced')}
-                aria-pressed={motionPref === 'reduced'}
-                className="flex items-center gap-3 py-2 text-left text-base font-light text-black/60 dark:text-white/60 hover:text-black dark:hover:text-white transition-colors duration-200"
-              >
-                <span
-                  className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors duration-200 ${
-                    motionPref === 'reduced' ? 'bg-black dark:bg-white' : 'bg-black/20 dark:bg-white/20'
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white dark:bg-black transition-transform duration-200 ${
-                      motionPref === 'reduced' ? 'translate-x-6' : 'translate-x-1'
-                    }`}
-                  />
-                </span>
-                <span>
-                  {language === 'de' ? 'Animationen reduzieren' :
-                   language === 'en' ? 'Reduce animations' :
-                   language === 'ro' ? 'Reduce animațiile' :
-                   'Уменьшить анимацию'}
-                </span>
-              </button>
+
             </div>
           </div>
 

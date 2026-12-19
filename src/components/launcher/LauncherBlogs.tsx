@@ -87,7 +87,7 @@ export default function LauncherList({
     (async () => {
       const sb = getSupabaseClient();
       const run = (cols: string) => sb.from(table).select(cols).eq('published', true).order('created_at', { ascending: false }).limit(1000);
-      const attempts = table === 'testimonies' ? [`${BASE}, section_ids`, BASE, FALLBACK] : [BASE, FALLBACK];
+      const attempts = table === 'testimonies' ? [`${BASE}, section_ids, sort_order`, `${BASE}, section_ids`, BASE, FALLBACK] : [BASE, FALLBACK];
       let data: unknown = null;
       let failed = true;
       for (const cols of attempts) {

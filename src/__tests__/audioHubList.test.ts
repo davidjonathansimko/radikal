@@ -15,10 +15,20 @@ class FakeAudio {
   ended = false;
   volume = 1;
   preload = '';
+  private _src = '';
   private handlers: Record<string, (() => void)[]> = {};
-  constructor(public src: string) {
+  constructor() {
     FakeAudio.last = this;
   }
+  get src() {
+    return this._src;
+  }
+  set src(v: string) {
+    this._src = v;
+    this.currentTime = 0;
+    this.ended = false;
+  }
+  load() {}
   addEventListener(name: string, fn: () => void) {
     (this.handlers[name] ||= []).push(fn);
   }
@@ -111,19 +121,46 @@ describe('Hörliste: lista activa, next / previous, fereastra de 3', () => {
     jest.useRealTimers();
   });
 
-  it('intre doua piese din lista sunt 2 secunde de liniste, apoi porneste urmatoarea', async () => {
-    jest.useFakeTimers();
+  it('intre doua piese din lista sunt 2 secunde de liniste (pe acelasi element), apoi porneste urmatoarea', async () => {
     await hub.playFrom('c', four, 0);
-    FakeAudio.last!.finish();
+    const a = FakeAudio.last!;
+    a.finish();
     expect(hub.getState().gap).toBe(true);
     expect(idx()).toBe(0);
-    jest.advanceTimersByTime(1900);
-    expect(idx()).toBe(0);
-    jest.advanceTimersByTime(200);
-    jest.useRealTimers();
+    expect(a.src).toContain('data:audio/wav');
+    // Se termina liniștea: urmatoarea piesa porneste pe acelasi element audio.
+    a.finish();
+    await flush();
     await flush();
     expect(idx()).toBe(1);
     expect(hub.getState().gap).toBe(false);
+    expect(FakeAudio.last).toBe(a);
+    expect(a.src).toBe('http://x/a.mp3');
+  });
+
+  it('X pe player lasa „urechea” R.; atingerea o readuce pe pauza, in aceeasi lista si piesa', async () => {
+    await hub.playFrom('c', four, 1);
+    hub.stop();
+    const st = hub.getState();
+    expect(st.track).toBeNull();
+    expect(st.closed?.track.slug).toBe('m-t2');
+    hub.reopen();
+    const back = hub.getState();
+    expect(back.track?.slug).toBe('m-t2');
+    expect(back.restored).toBe(true);
+    expect(back.listIndex).toBe(1);
+    expect(back.closed).toBeNull();
+  });
+
+  it('Pauza in timpul celor 2 secunde opreste lista (nu porneste singura mai tarziu)', async () => {
+    await hub.playFrom('c', four, 0);
+    const a = FakeAudio.last!;
+    a.finish();
+    hub.toggle(false);
+    expect(hub.getState().gap).toBe(false);
+    a.finish();
+    await flush();
+    expect(idx()).toBe(0);
   });
 
   it('„Ascultă capitolul" continua de unde ai ramas in lista; la sfarsitul listei reincepe de la inceput', async () => {

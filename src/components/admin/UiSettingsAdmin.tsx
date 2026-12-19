@@ -318,8 +318,11 @@ export default function UiSettingsAdmin() {
         </div>
       </Sect>
 
-      <Sect title="Paginile Blogs și Zeugnisse: stilul listei (pe telefon)">
+      <Sect title="Paginile Blogs și Zeugnisse: stilul listei (pe telefon), separat pentru fiecare">
+        <p className="mb-1 text-sm font-semibold text-black dark:text-white">Blogs</p>
         <Choice name="list-style" value={s.listStyle} options={LIST_STYLES} onChange={(v) => update({ ...s, listStyle: v })} />
+        <p className="mb-1 mt-4 text-sm font-semibold text-black dark:text-white">Zeugnisse</p>
+        <Choice name="list-style-tests" value={s.listStyleTests} options={LIST_STYLES} onChange={(v) => update({ ...s, listStyleTests: v })} />
       </Sect>
 
       <Sect title="Aspectul pe desktop: Clasic sau Split-Screen Editorial">

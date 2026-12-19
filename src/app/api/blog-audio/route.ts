@@ -114,6 +114,27 @@ function hashText(text: string, language: string) {
 export async function GET(request: NextRequest) {
   const slug = request.nextUrl.searchParams.get('slug');
   const language = request.nextUrl.searchParams.get('language') || 'de';
+
+  // Durata mai multor piese odata (pentru fereastra playerului): ?slugs=a,b,c&language=de
+  const many = request.nextUrl.searchParams.get('slugs');
+  if (many) {
+    const db = admin();
+    const list = many.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 200);
+    if (!db || list.length === 0) return NextResponse.json({ durations: {} });
+    try {
+      const { data } = await db.from('blog_audio').select('slug, duration, char_count').eq('language', language).in('slug', list);
+      const durations: Record<string, { s: number; approx: boolean }> = {};
+      for (const r of data ?? []) {
+        const d = Number(r.duration);
+        // Fara durata salvata (audio mai vechi) o estimam din lungimea textului: ~14 caractere pe secunda.
+        if (Number.isFinite(d) && d > 0) durations[r.slug] = { s: Math.round(d), approx: false };
+        else if (Number(r.char_count) > 0) durations[r.slug] = { s: Math.round(Number(r.char_count) / 14), approx: true };
+      }
+      return NextResponse.json({ durations });
+    } catch {
+      return NextResponse.json({ durations: {} });
+    }
+  }
   if (!slug) return NextResponse.json({ audioUrl: null });
 
   const db = admin();
@@ -396,18 +417,24 @@ export async function POST(request: NextRequest) {
     char_count: charCount,
     text_hash: textHash,
     content_type: contentType,
+    // Durata (secunde): dinamic o stim exact; la static o aflam din marimea MP3-ului (128 kbps).
+    duration: timings?.duration ?? Math.round((merged.length * 8) / 128000),
     generated_at: new Date().toISOString(),
   };
   let { error: dbError } = await db
     .from('blog_audio')
     .upsert(audioRow, { onConflict: 'slug,language' });
 
-  // Coloana noua poate lipsi daca SQL-ul nu a fost inca rulat.
+  // Coloanele noi pot lipsi daca SQL-ul nu a fost inca rulat.
   if (dbError && (dbError.code === '42703' || dbError.code === 'PGRST204')) {
     const { content_type: _omit, ...withoutType } = audioRow;
     ({ error: dbError } = await db
       .from('blog_audio')
       .upsert(withoutType, { onConflict: 'slug,language' }));
+    if (dbError && (dbError.code === '42703' || dbError.code === 'PGRST204')) {
+      const { duration: _d, ...bare } = withoutType;
+      ({ error: dbError } = await db.from('blog_audio').upsert(bare, { onConflict: 'slug,language' }));
+    }
   }
 
   if (dbError) {

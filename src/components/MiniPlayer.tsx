@@ -15,10 +15,10 @@ import { Cover, PlayIcon, ReplayIcon, fmt } from '@/components/MiniPlayerParts';
 import ModernSheet from '@/components/MiniPlayerSheet';
 
 const T = {
-  de: { queue: 'Hörliste', sleep: 'Einschlafen', off: 'Aus', end: 'Bis zum Ende', offline: 'Offline speichern', offlineOn: 'Offline gespeichert', open: 'Artikel öffnen', stop: 'Beenden', empty: 'Die Liste ist leer.', min: 'Min.', next: 'Nächster', category: 'Kategorie', close: 'Schließen', unavailable: 'kein Audio' },
-  en: { queue: 'Listening list', sleep: 'Sleep timer', off: 'Off', end: 'Until the end', offline: 'Save offline', offlineOn: 'Saved offline', open: 'Open article', stop: 'Stop', empty: 'The list is empty.', min: 'min', next: 'Next', category: 'Category', close: 'Close', unavailable: 'no audio' },
-  ro: { queue: 'Lista de ascultare', sleep: 'Temporizator de somn', off: 'Oprit', end: 'Până la sfârșit', offline: 'Salvează pe telefon', offlineOn: 'Salvat pe telefon', open: 'Deschide articolul', stop: 'Oprește', empty: 'Lista este goală.', min: 'min', next: 'Următorul', category: 'Categorie', close: 'Închide', unavailable: 'fără audio' },
-  ru: { queue: 'Список прослушивания', sleep: 'Таймер сна', off: 'Выкл.', end: 'До конца', offline: 'Сохранить офлайн', offlineOn: 'Сохранено офлайн', open: 'Открыть статью', stop: 'Остановить', empty: 'Список пуст.', min: 'мин', next: 'Далее', category: 'Категория', close: 'Закрыть', unavailable: 'нет аудио' },
+  de: { queue: 'Hörliste', sleep: 'Einschlafen', off: 'Aus', end: 'Bis zum Ende', offline: 'Offline speichern', offlineOn: 'Offline gespeichert', open: 'Artikel öffnen', stop: 'Beenden', empty: 'Die Liste ist leer.', min: 'Min.', next: 'Nächster', category: 'Kategorie', close: 'Schließen', reopen: 'Player wieder öffnen', unavailable: 'kein Audio' },
+  en: { queue: 'Listening list', sleep: 'Sleep timer', off: 'Off', end: 'Until the end', offline: 'Save offline', offlineOn: 'Saved offline', open: 'Open article', stop: 'Stop', empty: 'The list is empty.', min: 'min', next: 'Next', category: 'Category', close: 'Close', reopen: 'Show the player again', unavailable: 'no audio' },
+  ro: { queue: 'Lista de ascultare', sleep: 'Temporizator de somn', off: 'Oprit', end: 'Până la sfârșit', offline: 'Salvează pe telefon', offlineOn: 'Salvat pe telefon', open: 'Deschide articolul', stop: 'Oprește', empty: 'Lista este goală.', min: 'min', next: 'Următorul', category: 'Categorie', close: 'Închide', reopen: 'Arată din nou playerul', unavailable: 'fără audio' },
+  ru: { queue: 'Список прослушивания', sleep: 'Таймер сна', off: 'Выкл.', end: 'До конца', offline: 'Сохранить офлайн', offlineOn: 'Сохранено офлайн', open: 'Открыть статью', stop: 'Остановить', empty: 'Список пуст.', min: 'мин', next: 'Далее', category: 'Категория', close: 'Закрыть', reopen: 'Показать плеер снова', unavailable: 'нет аудио' },
 } as const;
 
 function Sheet({ onClose }: { onClose: () => void }) {
@@ -205,6 +205,23 @@ export default function MiniPlayer() {
     };
   }, [visible, ui.miniPlayer]);
 
+  // Dupa ✕: ramane o mica „ureche” (R.) pe margine; o atingere readuce playerul unde era.
+  const showStub = mounted && ui.miniPlayer !== 'off' && !s.track && Boolean(s.closed) && !s.external;
+  if (!visible && showStub && s.closed) {
+    return (
+      <button
+        type="button"
+        onClick={() => hub.reopen()}
+        data-testid="mini-stub"
+        aria-label={t.reopen}
+        title={t.reopen}
+        className="mini-player fixed left-0 z-[205] flex items-center rounded-r-xl border border-l-0 border-black/15 bg-white/95 py-1.5 pl-2 pr-2.5 shadow-lg backdrop-blur dark:border-white/20 dark:bg-neutral-950/95"
+        style={{ bottom: 'calc(var(--bar-space, 12px) + 6px)', minHeight: 0, minWidth: 0 }}
+      >
+        <Cover src={s.closed.track.imageUrl} size={30} radius={7} />
+      </button>
+    );
+  }
   if (!visible) return null;
   const track = s.track as NonNullable<typeof s.track>;
   const style = ui.miniPlayer;

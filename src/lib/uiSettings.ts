@@ -45,6 +45,8 @@ export interface UiSettings extends Record<UiToggleKey, boolean> {
   desktopLayout: DesktopLayout;
   langIcon: LangIcon;
   listStyle: ListStyle;
+  /** Stilul listei pentru Zeugnisse (separat de Blogs). */
+  listStyleTests: ListStyle;
   /** Launcher 04: fontul versetului de pe prima pagina. */
   heroVerseStyle: HeroVerseStyle;
   playBtn: PlayBtn;
@@ -81,6 +83,7 @@ export const UI_DEFAULTS: UiSettings = {
   desktopLayout: 'classic',
   langIcon: 'flag',
   listStyle: 'auto',
+  listStyleTests: 'auto',
   heroVerseStyle: 'elegant',
   playBtn: 'solid',
   homeVerseItem: true,
@@ -394,6 +397,8 @@ function normalize(v: Partial<UiSettings> | null | undefined): UiSettings {
     desktopLayout: ONE_OF(o.desktopLayout, ['classic', 'split'] as const, UI_DEFAULTS.desktopLayout),
     langIcon: ONE_OF(o.langIcon, ['flag', 'globe', 'code'] as const, UI_DEFAULTS.langIcon),
     listStyle: ONE_OF(o.listStyle, ['auto', 'launcher', 'classic'] as const, UI_DEFAULTS.listStyle),
+    // Fara valoare proprie, Zeugnisse urmeaza alegerea de la Blogs (ca inainte sa fie separate).
+    listStyleTests: ONE_OF(o.listStyleTests ?? o.listStyle, ['auto', 'launcher', 'classic'] as const, UI_DEFAULTS.listStyleTests),
     heroVerseStyle: ONE_OF(o.heroVerseStyle, HERO_VERSE_STYLES.map((x) => x.id), UI_DEFAULTS.heroVerseStyle),
     playBtn: ONE_OF(o.playBtn, ['solid', 'glass'] as const, UI_DEFAULTS.playBtn),
     homeVerseItem: typeof o.homeVerseItem === 'boolean' ? o.homeVerseItem : UI_DEFAULTS.homeVerseItem,

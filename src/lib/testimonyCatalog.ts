@@ -12,7 +12,15 @@ type Result = PromiseLike<{ data: unknown; error: unknown }>;
 let cache: Promise<Record<string, Record<string, unknown>[]>> | null = null;
 
 const SECTION_COLUMNS = ['id, parent_id', 'id'];
-const TESTIMONY_COLUMNS = ['id, slug, title, title_de, title_en, title_ru, image_url, created_at, category_ids, section_ids', 'id, slug, title, image_url, created_at, section_ids'];
+const TESTIMONY_COLUMNS = [
+  'id, slug, title, title_de, title_en, title_ru, image_url, created_at, category_ids, section_ids, sort_order',
+  'id, slug, title, title_de, title_en, title_ru, image_url, created_at, category_ids, section_ids',
+  'id, slug, title, image_url, created_at, section_ids',
+];
+
+/** Ordinea intr-o rubrica: cea aleasa din admin (`sort_order`), apoi cea mai veche prima. */
+export const byOrder = (a: Record<string, unknown>, b: Record<string, unknown>) =>
+  Number(a.sort_order ?? 1e9) - Number(b.sort_order ?? 1e9) || String(a.created_at ?? '').localeCompare(String(b.created_at ?? ''));
 
 /** Incearca seturile de coloane pe rand (cele noi lipsesc daca SQL-urile nu au fost rulate). */
 async function load(sets: string[], run: (cols: string) => Result): Promise<Record<string, unknown>[]> {
@@ -35,6 +43,7 @@ function toTrack(r: Record<string, unknown>): CatalogTrack {
     categoryIds: (r.category_ids as string[] | null) ?? [],
     href: `/marturii/m/${slug}`,
     imageUrl: (r.image_url as string | null) ?? null,
+    ...(typeof r._chapterId === 'string' ? { chapterId: r._chapterId, num: Number(r._num ?? 0) } : {}),
   };
 }
 
@@ -68,6 +77,7 @@ function fetchFullGroups(): Promise<Record<string, Record<string, unknown>[]>> {
       for (const r of rows) {
         for (const sid of (r.section_ids as string[] | null) ?? []) bySection.set(sid, [...(bySection.get(sid) ?? []), r]);
       }
+      bySection.forEach((list) => list.sort(byOrder));
 
       const out: Record<string, Record<string, unknown>[]> = {};
       for (const root of roots) {
@@ -76,11 +86,13 @@ function fetchFullGroups(): Promise<Record<string, Record<string, unknown>[]>> {
         // Ca in cuprinsul de pe ecran: intai capitolele (subrubricile), apoi marturiile de pe nivelul respectiv.
         const walk = (id: string) => {
           (children.get(id) ?? []).forEach(walk);
+          let n = 0;
           for (const r of bySection.get(id) ?? []) {
             const key = r.id as string;
             if (seen.has(key)) continue;
             seen.add(key);
-            list.push(r);
+            // Capitolul in care sta si numarul din capitol (de la 0), pentru afisarea „00, 01, 02”.
+            list.push({ ...r, _chapterId: id, _num: n++ });
           }
         };
         walk(root);
@@ -99,7 +111,7 @@ function fetchFullGroups(): Promise<Record<string, Record<string, unknown>[]>> {
 export async function fetchTestimonyGroups(): Promise<TestimonyGroups> {
   const full = await fetchFullGroups();
   const out: TestimonyGroups = {};
-  for (const [root, list] of Object.entries(full)) out[root] = list.slice(0, 40).map(toTrack);
+  for (const [root, list] of Object.entries(full)) out[root] = list.slice(0, 120).map(toTrack);
   return out;
 }
 

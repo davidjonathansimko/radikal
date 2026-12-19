@@ -59,6 +59,8 @@ interface Testimony {
   published: boolean;
   created_at: string | null;
   section_ids: string[] | null;
+  /** Ordinea in rubrica (aleasa de tine); gol = dupa data. */
+  sort_order?: number | null;
 }
 
 /** „Și ei au fost printre noi…" -> „si-ei-au-fost-printre-noi" */
@@ -141,10 +143,19 @@ export default function MarturiiAdmin() {
         })),
       );
 
-      const { data, error } = await sb
+      // `sort_order` exista dupa ce rulezi STEP_201226_ORDINE_MARTURII.sql; pana atunci citim fara el.
+      let { data, error } = await sb
         .from('testimonies')
-        .select('id, title, slug, excerpt, content, image_url, published, created_at, section_ids')
+        .select('id, title, slug, excerpt, content, image_url, published, created_at, section_ids, sort_order')
         .order('created_at', { ascending: false });
+      if (error && (error.code === '42703' || error.code === 'PGRST204')) {
+        const retry = await sb
+          .from('testimonies')
+          .select('id, title, slug, excerpt, content, image_url, published, created_at, section_ids')
+          .order('created_at', { ascending: false });
+        data = retry.data as unknown as typeof data;
+        error = retry.error;
+      }
 
       if (error) {
         if (error.code === '42P01') setTableMissing(true);
@@ -358,7 +369,6 @@ export default function MarturiiAdmin() {
 
   // Pasul 2708004 — la editare, formularul se mută sub mărturia apăsată.
   const [editorSlot, setEditorSlot] = useState<HTMLElement | null>(null);
-  const editingInList = Boolean(editingId && filter.visible.some((it) => it.id === editingId));
   const renderInSlot = (node: React.ReactNode) => {
     if (!editingInList) return node;
     return editorSlot ? createPortal(node, editorSlot) : null;
@@ -368,6 +378,141 @@ export default function MarturiiAdmin() {
     () => (id: string) => sections.find((s) => s.id === id)?.name ?? '',
     [sections],
   );
+
+  // ---- Lista grupata pe rubrici / capitole, cu ordinea aleasa de tine ----
+  const OPEN_KEY = 'radikalAdminTestSecs';
+  const [openSecs, setOpenSecs] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    try {
+      setOpenSecs(new Set(JSON.parse(localStorage.getItem(OPEN_KEY) || '[]') as string[]));
+    } catch {
+      /* nu conteaza */
+    }
+  }, []);
+  const toggleSec = (id: string, open: boolean) =>
+    setOpenSecs((prev) => {
+      const next = new Set(prev);
+      if (open) next.add(id);
+      else next.delete(id);
+      try {
+        localStorage.setItem(OPEN_KEY, JSON.stringify(Array.from(next)));
+      } catch {
+        /* nu conteaza */
+      }
+      return next;
+    });
+  const grouped = !filter.isFiltering;
+  const byOrderAdmin = (a: Testimony, b: Testimony) =>
+    (a.sort_order ?? 1e9) - (b.sort_order ?? 1e9) || String(a.created_at ?? '').localeCompare(String(b.created_at ?? ''));
+  const itemsOf = (secId: string) => items.filter((it) => (it.section_ids ?? []).includes(secId)).sort(byOrderAdmin);
+  const deepCount = (sec: Section): number => itemsOf(sec.id).length + sections.filter((s) => s.parent_id === sec.id).reduce((n, c) => n + deepCount(c), 0);
+  const deepHasEditing = (sec: Section): boolean =>
+    Boolean(editingId) && (itemsOf(sec.id).some((x) => x.id === editingId) || sections.some((s) => s.parent_id === sec.id && deepHasEditing(s)));
+  const noSection = items.filter((it) => !(it.section_ids ?? []).some((sid) => sections.some((s) => s.id === sid)));
+  const editingInList = Boolean(editingId && (grouped ? items.some((it) => it.id === editingId) : filter.visible.some((it) => it.id === editingId)));
+
+  /** Muta o marturie mai sus / mai jos in rubrica ei; ordinea se salveaza si se vede peste tot (cuprins, player, glisare). */
+  const move = async (secId: string, id: string, dir: -1 | 1) => {
+    const list = itemsOf(secId);
+    const i = list.findIndex((x) => x.id === id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    const next = [...list];
+    [next[i], next[j]] = [next[j], next[i]];
+    setItems((prev) =>
+      prev.map((it) => {
+        const k = next.findIndex((x) => x.id === it.id);
+        return k >= 0 ? { ...it, sort_order: k } : it;
+      }),
+    );
+    const sb = createClient();
+    const results = await Promise.all(next.map((x, k) => sb.from('testimonies').update({ sort_order: k }).eq('id', x.id)));
+    const bad = results.find((r) => r.error);
+    if (bad?.error) {
+      say('err', /sort_order|column/i.test(bad.error.message) ? 'Ordinea nu s-a salvat: rulează STEP_201226_ORDINE_MARTURII.sql în Supabase.' : `Ordinea nu s-a salvat: ${bad.error.message}`);
+      void load();
+    }
+  };
+
+  let slotTaken = false;
+  const renderItem = (it: Testimony, pos?: { secId: string; index: number; count: number }) => {
+    const takeSlot = editingId === it.id && !slotTaken;
+    if (takeSlot) slotTaken = true;
+    return (
+      <li key={`${pos?.secId ?? 'x'}-${it.id}`} className="rounded-xl border border-black/10 p-4 dark:border-white/10" data-testid="admin-testimony">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 gap-3">
+            {pos && (
+              <div className="flex shrink-0 flex-col items-center gap-0.5">
+                <button type="button" onClick={() => void move(pos.secId, it.id, -1)} disabled={pos.index === 0} aria-label="Mai sus" className="h-6 w-7 rounded border border-black/15 text-xs text-black/70 disabled:opacity-30 dark:border-white/15 dark:text-white/70" style={{ minHeight: 0, minWidth: 0 }}>
+                  ▲
+                </button>
+                <span className="text-xs font-semibold tabular-nums text-black/60 dark:text-white/60">{String(pos.index).padStart(2, '0')}</span>
+                <button type="button" onClick={() => void move(pos.secId, it.id, 1)} disabled={pos.index === pos.count - 1} aria-label="Mai jos" className="h-6 w-7 rounded border border-black/15 text-xs text-black/70 disabled:opacity-30 dark:border-white/15 dark:text-white/70" style={{ minHeight: 0, minWidth: 0 }}>
+                  ▼
+                </button>
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="font-semibold text-black dark:text-white">{it.title}</p>
+              {it.excerpt && <p className="mt-1 line-clamp-2 text-sm text-black/60 dark:text-white/60">{it.excerpt}</p>}
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+                <span className={`rounded-full px-2 py-0.5 ${it.published ? 'bg-green-500/15 text-green-700 dark:text-green-300' : 'bg-black/10 text-black/60 dark:bg-white/10 dark:text-white/60'}`}>
+                  {it.published ? 'Publicat' : 'Ciornă'}
+                </span>
+                {!pos &&
+                  (it.section_ids ?? []).map((sid) => (
+                    <span key={sid} className="rounded-full bg-black/5 px-2 py-0.5 text-black/60 dark:bg-white/10 dark:text-white/60">
+                      {sectionName(sid)}
+                    </span>
+                  ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 gap-2">
+            <button type="button" onClick={() => void startEdit(it.id)} className="rounded-lg border border-black/15 px-3 py-1.5 text-xs text-black/70 transition-colors hover:bg-black/5 dark:border-white/15 dark:text-white/70 dark:hover:bg-white/10">
+              Editează
+            </button>
+            <button type="button" onClick={() => void remove(it.id, it.title)} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-500/10 dark:text-red-400">
+              Șterge
+            </button>
+          </div>
+        </div>
+
+        {/* Aici se deschide sertarul de editare pentru această mărturie */}
+        {takeSlot && <div ref={setEditorSlot} className="mt-4" />}
+      </li>
+    );
+  };
+
+  const renderSection = (sec: Section, depth: number): React.ReactNode => {
+    const list = itemsOf(sec.id);
+    const kids = sections.filter((s) => s.parent_id === sec.id);
+    const total = deepCount(sec);
+    if (total === 0) return null;
+    const editingHere = deepHasEditing(sec);
+    return (
+      <details
+        key={sec.id}
+        open={openSecs.has(sec.id) || editingHere}
+        onToggle={(e) => {
+          const o = (e.currentTarget as HTMLDetailsElement).open;
+          if (!editingHere && o !== openSecs.has(sec.id)) toggleSec(sec.id, o);
+        }}
+        className={`rounded-xl border border-black/10 dark:border-white/10 ${depth === 0 ? 'bg-black/[0.02] dark:bg-white/[0.03]' : ''}`}
+      >
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3 text-sm font-semibold text-black dark:text-white [&::-webkit-details-marker]:hidden">
+          <span>{sec.name}</span>
+          <span className="rounded-full bg-black/[0.07] px-2 py-0.5 text-xs font-normal tabular-nums text-black/60 dark:bg-white/10 dark:text-white/60">{total}</span>
+        </summary>
+        <div className="grid gap-3 px-3 pb-3">
+          {kids.map((k) => renderSection(k, depth + 1))}
+          {list.length > 0 && <ul className="grid gap-3">{list.map((it, index) => renderItem(it, { secId: sec.id, index, count: list.length }))}</ul>}
+        </div>
+      </details>
+    );
+  };
 
   const inputClass =
     'w-full rounded-lg border border-black/15 dark:border-white/15 bg-white dark:bg-black text-black dark:text-white px-3 py-2 text-sm outline-none focus:border-black/40 dark:focus:border-white/40 transition-colors';
@@ -675,72 +820,28 @@ export default function MarturiiAdmin() {
 
       {loading ? (
         <p className="text-sm text-black/50 dark:text-white/50">Se încarcă…</p>
-      ) : filter.visible.length === 0 ? (
+      ) : (grouped ? items.length : filter.visible.length) === 0 ? (
         <p className="rounded-xl border border-black/10 p-6 text-center text-sm text-black/50 dark:border-white/10 dark:text-white/50">
           Nicio mărturie încă.
         </p>
+      ) : grouped ? (
+        <div className="grid gap-3" data-testid="admin-testimony-groups">
+          {sections.filter((s) => !s.parent_id).map((s) => renderSection(s, 0))}
+          {noSection.length > 0 && (
+            <details className="rounded-xl border border-black/10 dark:border-white/10" open={openSecs.has('none') || noSection.some((x) => x.id === editingId)} onToggle={(e) => toggleSec('none', (e.currentTarget as HTMLDetailsElement).open)}>
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3 text-sm font-semibold text-black dark:text-white [&::-webkit-details-marker]:hidden">
+                <span>Fără rubrică</span>
+                <span className="rounded-full bg-black/[0.07] px-2 py-0.5 text-xs font-normal tabular-nums text-black/60 dark:bg-white/10 dark:text-white/60">{noSection.length}</span>
+              </summary>
+              <ul className="grid gap-3 px-3 pb-3">{noSection.map((it) => renderItem(it))}</ul>
+            </details>
+          )}
+        </div>
       ) : (
-        <ul className="grid gap-3">
-          {filter.visible.map((it) => (
-            <li
-              key={it.id}
-              className="rounded-xl border border-black/10 p-4 dark:border-white/10"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-semibold text-black dark:text-white">{it.title}</p>
-                  {it.excerpt && (
-                    <p className="mt-1 line-clamp-2 text-sm text-black/60 dark:text-white/60">
-                      {it.excerpt}
-                    </p>
-                  )}
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
-                    <span
-                      className={`rounded-full px-2 py-0.5 ${
-                        it.published
-                          ? 'bg-green-500/15 text-green-700 dark:text-green-300'
-                          : 'bg-black/10 text-black/60 dark:bg-white/10 dark:text-white/60'
-                      }`}
-                    >
-                      {it.published ? 'Publicat' : 'Ciornă'}
-                    </span>
-                    {(it.section_ids ?? []).map((sid) => (
-                      <span
-                        key={sid}
-                        className="rounded-full bg-black/5 px-2 py-0.5 text-black/60 dark:bg-white/10 dark:text-white/60"
-                      >
-                        {sectionName(sid)}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex shrink-0 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void startEdit(it.id)}
-                    className="rounded-lg border border-black/15 px-3 py-1.5 text-xs text-black/70 transition-colors hover:bg-black/5 dark:border-white/15 dark:text-white/70 dark:hover:bg-white/10"
-                  >
-                    Editează
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void remove(it.id, it.title)}
-                    className="rounded-lg px-3 py-1.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-500/10 dark:text-red-400"
-                  >
-                    Șterge
-                  </button>
-                </div>
-              </div>
-
-              {/* Aici se deschide sertarul de editare pentru această mărturie */}
-              {editingId === it.id && <div ref={setEditorSlot} className="mt-4" />}
-            </li>
-          ))}
-        </ul>
+        <ul className="grid gap-3">{filter.visible.map((it) => renderItem(it))}</ul>
       )}
 
-      {filter.hiddenCount > 0 && !filter.showAll && (
+      {!grouped && filter.hiddenCount > 0 && !filter.showAll && (
         <button
           type="button"
           onClick={() => filter.setShowAll(true)}

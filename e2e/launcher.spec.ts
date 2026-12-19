@@ -72,6 +72,22 @@ test('launcher: pagina principala fara bara de sus, cu rubrici', async ({ page }
   await expect(page.locator('[data-mobile-nav="top"]')).toBeVisible();
 });
 
+test('launcher: „Mehr” deschide meniul fara rubricile deja de pe pagina, iar „inapoi” il inchide', async ({ page }) => {
+  await setup(page);
+  await page.goto('/');
+  await expect(page.locator('#launcher-home a[href="/blogs"]')).toBeVisible();
+  await page.locator('#launcher-home button').click();
+  const menu = page.locator('.mobile-menu-container');
+  await expect(menu).toBeVisible();
+  await expect(menu.locator('a[href="/blogs"]')).toHaveCount(0);
+  await expect(menu.locator('a[href="/marturii"]')).toHaveCount(0);
+  await expect(menu.getByText(/animat/i)).toHaveCount(0);
+  await page.goBack();
+  await expect(menu).toBeHidden();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('#launcher-home')).toBeVisible();
+});
+
 test('launcher: Blogs cu alfabetul val care sare la litera aleasa', async ({ page }) => {
   await setup(page);
   await page.goto('/blogs');

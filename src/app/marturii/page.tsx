@@ -55,7 +55,7 @@ export default function MarturiiPage() {
   const { translateBatch } = useTranslation();
   const lang = (['ro', 'de', 'en', 'ru'].includes(language) ? language : 'de') as Lang;
   const t = usePageText('marturii', T, lang);
-  const launcher = useLauncherList();
+  const launcher = useLauncherList('tests');
   const uiSettings = useUiSettings();
 
   // Pasul 2608006 — ecranul de intrare apare doar când VII din altă parte.

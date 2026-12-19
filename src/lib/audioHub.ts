@@ -13,7 +13,7 @@ import { loadSpeechText, buildSpeechUrl } from '@/lib/blogSpeech';
 import { fetchCatalog } from '@/lib/audioCatalog';
 
 export type HubLang = 'de' | 'en' | 'ru' | 'ro';
-/** Ce se intampla cand se termina un blog: `stop` = ca pana acum (urmeaza lista, apoi gata), `continue` = urmatorul din lista oficiala, `repeat` = acelasi blog. */
+/** Ce se intampla cand se termina o piesa: `continue` = urmatoarea din lista (daca mai e), `repeat` = aceeasi piesa. (`stop` ramane doar pentru valorile vechi.) */
 export type HubMode = 'stop' | 'continue' | 'repeat';
 
 /** Lista de ascultare (din admin) e activa doar daca e pornita si are elemente. */
@@ -35,6 +35,19 @@ export interface HubTrack {
   /** Doar `blog_posts` si `testimonies` pot fi construite din text (daca nu exista audio pregenerat). */
   table?: 'blog_posts' | 'testimonies';
   rawSlug?: string;
+  /** Piesa din lista in care a fost pusa: capitolul ei (rubrica din cuprins) si numarul in capitol, de la 0. */
+  chapter?: string;
+  chapterId?: string;
+  num?: number;
+}
+
+/** Playerul inchis cu X: ce era, ca o mica „ureche” (R.) pe margine sa-l poata readuce. */
+export interface ClosedPlayer {
+  track: HubTrack;
+  list: HubTrack[];
+  listIndex: number;
+  listId: string;
+  listTitle: string;
 }
 
 export interface HubState {
@@ -63,7 +76,10 @@ export interface HubState {
   ended: boolean;
   /** Pauza scurta (2 s) intre doua piese din lista. */
   gap: boolean;
-  /** Momentul (ms) la care se opreste somnul, sau `'end'` = la sfarsitul blogului. */
+  /** Titlul listei active (de ex. rubrica din Zeugnisse). */
+  listTitle: string;
+  /** Playerul inchis cu X (pentru „urechea” care il readuce). */
+  closed: ClosedPlayer | null;  /** Momentul (ms) la care se opreste somnul, sau `'end'` = la sfarsitul blogului. */
   sleep: number | 'end' | null;
   /** Titlul si categoria in limba cititorului (le completeaza `AudioHubSync`). */
   display: { title: string; category: string } | null;
@@ -80,6 +96,7 @@ const QUEUE_KEY = 'radikalAudioQueue';
 const MODE_KEY = 'radikalAudioMode';
 const LAST_KEY = 'radikalAudioLast';
 const LIST_KEY = 'radikalAudioList';
+const CLOSED_KEY = 'radikalAudioClosed';
 const LISTPOS_PREFIX = 'radikalListPos:';
 const POS_PREFIX = 'radikalAudioPos:';
 const OFFLINE_CACHE = 'radikal-audio-offline';
@@ -106,24 +123,66 @@ let state: HubState = {
   listBack: false,
   ended: false,
   gap: false,
+  listTitle: '',
+  closed: null,
   sleep: null,
   display: null,
   external: false,
   error: false,
   history: [],
-  mode: 'stop',
+  mode: 'continue',
 };
 const listeners = new Set<() => void>();
 let sleepTimer: ReturnType<typeof setTimeout> | undefined;
-let gapTimer: ReturnType<typeof setTimeout> | undefined;
 let gapTarget: ListTarget | null = null;
 let lastSave = 0;
 let queueLoaded = false;
+
+/** Un singur element audio pentru toate piesele din player: pe telefon, trecerea la piesa urmatoare cu ecranul stins merge doar asa. */
+let shared: HTMLAudioElement | null = null;
+function sharedEl(): HTMLAudioElement {
+  if (!shared) {
+    shared = new Audio();
+    shared.preload = 'auto';
+  }
+  return shared;
+}
+
+/** 2 secunde de liniste (WAV mic): pauza dintre doua piese se masoara cu sunetul, nu cu un cronometru oprit de telefon. */
+let silence: string | null = null;
+function silenceUrl(): string {
+  if (silence) return silence;
+  const rate = 8000;
+  const n = rate * (GAP_MS / 1000);
+  const bytes = new Uint8Array(44 + n);
+  const dv = new DataView(bytes.buffer);
+  const w = (o: number, s: string) => {
+    for (let i = 0; i < s.length; i++) bytes[o + i] = s.charCodeAt(i);
+  };
+  w(0, 'RIFF');
+  dv.setUint32(4, 36 + n, true);
+  w(8, 'WAVEfmt ');
+  dv.setUint32(16, 16, true);
+  dv.setUint16(20, 1, true);
+  dv.setUint16(22, 1, true);
+  dv.setUint32(24, rate, true);
+  dv.setUint32(28, rate, true);
+  dv.setUint16(32, 1, true);
+  dv.setUint16(34, 8, true);
+  w(36, 'data');
+  dv.setUint32(40, n, true);
+  bytes.fill(128, 44);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 4096) bin += String.fromCharCode(...bytes.subarray(i, i + 4096));
+  silence = `data:audio/wav;base64,${btoa(bin)}`;
+  return silence;
+}
 
 interface ListTarget {
   id: string;
   tracks: HubTrack[];
   index: number;
+  title: string;
 }
 
 type Bound = HTMLAudioElement & { __hubUnbind?: () => void };
@@ -140,7 +199,7 @@ function loadQueue() {
     const raw = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
     if (Array.isArray(raw)) state = { ...state, queue: raw.filter((x) => x && typeof x.slug === 'string' && typeof x.href === 'string') };
     const m = localStorage.getItem(MODE_KEY);
-    if (m === 'continue' || m === 'repeat') state = { ...state, mode: m };
+    state = { ...state, mode: m === 'repeat' ? 'repeat' : 'continue' };
   } catch {
     /* ignorat */
   }
@@ -148,8 +207,8 @@ function loadQueue() {
 
 /** Urmatoarea piesa: din lista activa; de la un articol singur, lista ta personalizata (daca ai pus ceva in ea). */
 function nextTarget(): ListTarget | null {
-  if (state.listIndex < state.list.length - 1) return { id: state.listId, tracks: state.list, index: state.listIndex + 1 };
-  if (state.listId === 'single' && state.queue.length > 0) return { id: 'custom', tracks: state.queue, index: 0 };
+  if (state.listIndex < state.list.length - 1) return { id: state.listId, tracks: state.list, index: state.listIndex + 1, title: state.listTitle };
+  if (state.listId === 'single' && state.queue.length > 0) return { id: 'custom', tracks: state.queue, index: 0, title: '' };
   return null;
 }
 
@@ -199,15 +258,14 @@ function clearSavedPosition(t: HubTrack) {
 function persistListCtx() {
   try {
     if (state.list.length === 0) localStorage.removeItem(LIST_KEY);
-    else localStorage.setItem(LIST_KEY, JSON.stringify({ id: state.listId, tracks: state.list.slice(0, 120), index: state.listIndex, back: state.listBack }));
+    else localStorage.setItem(LIST_KEY, JSON.stringify({ id: state.listId, title: state.listTitle, tracks: state.list.slice(0, 120), index: state.listIndex, back: state.listBack }));
   } catch {
     /* ignorat */
   }
 }
 
+/** Anuleaza pauza dintre piese (daca era una). */
 function clearGap() {
-  clearTimeout(gapTimer);
-  gapTimer = undefined;
   gapTarget = null;
   if (state.gap) emit({ gap: false });
 }
@@ -239,7 +297,7 @@ export function getSavedRatio(slug: string, lang: string): number {
 }
 
 function savePosition(force = false) {
-  if (!audio || !state.track) return;
+  if (!audio || !state.track || gapTarget) return;
   const ui = getUiSettingsSync();
   if (!ui.resumePos && ui.miniPlayer === 'off') return;
   const d = audio.duration;
@@ -302,16 +360,35 @@ function applyMediaSession() {
 
 // ---- Evenimentele elementului audio -----------------------------------------------------------------
 function bind(a: HTMLAudioElement) {
-  const sync = () => emit({ position: a.currentTime || 0, duration: Number.isFinite(a.duration) ? a.duration : 0, playing: !a.paused && !a.ended });
+  const sync = () => {
+    // In pauza dintre piese (liniste) se afiseaza in continuare piesa terminata, nu clipul de liniste.
+    if (gapTarget) return;
+    emit({ position: a.currentTime || 0, duration: Number.isFinite(a.duration) ? a.duration : 0, playing: !a.paused && !a.ended });
+    try {
+      navigator.mediaSession.playbackState = a.paused || a.ended ? 'paused' : 'playing';
+    } catch {
+      /* ignorat */
+    }
+  };
   const onTime = () => {
+    if (gapTarget) return;
     emit({ position: a.currentTime || 0, duration: Number.isFinite(a.duration) ? a.duration : 0 });
     savePosition();
   };
   const onPause = () => {
+    if (gapTarget) return;
     savePosition(true);
     sync();
   };
   const onEnded = () => {
+    // Se termina cele 2 secunde de liniste: urmatoarea piesa porneste pe acelasi element (merge si cu ecranul stins).
+    if (gapTarget) {
+      const t = gapTarget;
+      gapTarget = null;
+      emit({ gap: false });
+      void hub.playFrom(t.id, t.tracks, t.index, t.title);
+      return;
+    }
     savePosition(true);
     try {
       localStorage.removeItem(LAST_KEY);
@@ -329,18 +406,18 @@ function bind(a: HTMLAudioElement) {
       return;
     }
     const target = nextTarget();
-    // „Danach Ende" opreste dupa piesa curenta; lista ta personalizata, pusa dupa un articol singur, merge totusi mai departe.
-    if (target && (state.mode === 'continue' || (target.id === 'custom' && state.listId === 'single'))) {
+    if (target) {
       writeListPos(target.id, target.tracks[target.index].slug, 0);
       gapTarget = target;
-      emit({ gap: true, playing: false });
-      gapTimer = setTimeout(() => {
+      emit({ gap: true });
+      a.src = silenceUrl();
+      void a.play().catch(() => {
+        // Fara sunet de liniste (redare blocata), trecem direct la urmatoarea.
         const t = gapTarget;
-        gapTimer = undefined;
         gapTarget = null;
         emit({ gap: false });
-        if (t) void hub.playFrom(t.id, t.tracks, t.index);
-      }, GAP_MS);
+        if (t) void hub.playFrom(t.id, t.tracks, t.index, t.title);
+      });
       return;
     }
     // Lista s-a terminat: playerul ramane pe ultima piesa, cu „Replay"; data viitoare lista porneste de la inceput.
@@ -398,7 +475,7 @@ export const hub = {
     audio = el;
     unbind(el);
     bind(el);
-    emit({ track, origin, background: origin === 'hub', restored: false, loading: false, buildPct: 0, error: false, ended: false });
+    emit({ track, origin, background: origin === 'hub', restored: false, loading: false, buildPct: 0, error: false, ended: false, closed: null });
     // Ascultarea simpla din articol: o lista cu un singur element (daca nu face parte din lista activa).
     if (origin === 'page' && !state.list.some((x) => x.slug === track.slug)) {
       emit({ list: [track], listIndex: 0, listId: 'single', listBack: false });
@@ -432,12 +509,18 @@ export const hub = {
 
   toggle(play?: boolean) {
     if (state.external) return;
-    // Cat timp se asteapta cele 2 secunde dintre piese: Play porneste imediat urmatoarea, Pauza o anuleaza.
-    if (gapTimer) {
+    // Cat timp se asteapta cele 2 secunde dintre piese: Play porneste imediat urmatoarea, Pauza opreste lista.
+    if (gapTarget) {
       const t = gapTarget;
-      clearGap();
-      if (play !== false && t) void hub.playFrom(t.id, t.tracks, t.index);
-      else emit({ ended: true });
+      if (play !== false && t) {
+        gapTarget = null;
+        emit({ gap: false });
+        void hub.playFrom(t.id, t.tracks, t.index, t.title);
+      } else {
+        dropAudio(true);
+        clearGap();
+        emit({ restored: true, playing: false });
+      }
       return;
     }
     if (state.restored && state.track) {
@@ -469,24 +552,60 @@ export const hub = {
     if (audio) hub.seek(audio.currentTime + d);
   },
 
-  /** Inchide playerul mic: se opreste sunetul si dispare. Lista personalizata si locul ramas in capitole / rubrici se pastreaza. */
+  /** Inchide playerul mic: se opreste sunetul si dispare, dar ramane o mica „ureche” (R.) care il readuce. Lista ta si locul ramas in capitole se pastreaza. */
   stop() {
     ++playToken;
-    clearGap();
     dropAudio(true);
+    clearGap();
     clearTimeout(sleepTimer);
+    const closed: ClosedPlayer | null = state.track
+      ? { track: state.track, list: state.list.length ? state.list : [state.track], listIndex: Math.max(0, state.listIndex), listId: state.listId, listTitle: state.listTitle }
+      : state.closed;
     try {
       localStorage.removeItem(LAST_KEY);
       localStorage.removeItem(LIST_KEY);
+      if (closed) localStorage.setItem(CLOSED_KEY, JSON.stringify({ ...closed, list: closed.list.slice(0, 120) }));
     } catch {
       /* ignorat */
     }
-    emit({ track: null, origin: null, playing: false, position: 0, duration: 0, background: false, restored: false, loading: false, buildPct: 0, sleep: null, error: false, history: [], list: [], listIndex: -1, listId: 'single', listBack: false, ended: false, gap: false });
+    emit({ track: null, origin: null, playing: false, position: 0, duration: 0, background: false, restored: false, loading: false, buildPct: 0, sleep: null, error: false, history: [], list: [], listIndex: -1, listId: 'single', listTitle: '', listBack: false, ended: false, gap: false, closed });
     try {
       navigator.mediaSession.metadata = null;
     } catch {
       /* ignorat */
     }
+  },
+
+  /** „Urechea” R.: playerul revine, pe pauza, unde era (piesa, locul ramas si lista). */
+  reopen() {
+    const c = state.closed;
+    if (!c || state.external) return;
+    emit({
+      track: { ...c.track, lang: hubLang },
+      origin: 'hub',
+      background: true,
+      restored: true,
+      playing: false,
+      position: 0,
+      duration: 0,
+      display: null,
+      ended: false,
+      gap: false,
+      error: false,
+      list: c.list,
+      listIndex: c.listIndex,
+      listId: c.listId,
+      listTitle: c.listTitle,
+      listBack: false,
+      closed: null,
+    });
+    try {
+      localStorage.removeItem(CLOSED_KEY);
+    } catch {
+      /* ignorat */
+    }
+    persistListCtx();
+    applyMediaSession();
   },
 
   // ---- Play Blog (modal) ----
@@ -527,22 +646,28 @@ export const hub = {
     else emit({ track: { ...tr, lang }, restored: true, background: true, origin: 'hub' });
   },
 
-  /** Dupa repornirea aplicatiei: playerul mic apare din nou, in pauza, de unde a ramas. */
+  /** Dupa repornirea aplicatiei: playerul mic apare din nou, in pauza, de unde a ramas (sau doar „urechea” R., daca l-ai inchis). */
   restoreLast() {
     loadQueue();
     if (state.track || typeof window === 'undefined' || getUiSettingsSync().miniPlayer === 'off') return;
     try {
       const raw = JSON.parse(localStorage.getItem(LAST_KEY) || 'null') as { track?: HubTrack; ratio?: number } | null;
-      if (!raw?.track?.slug) return;
+      if (!raw?.track?.slug) {
+        if (!state.closed) {
+          const c = JSON.parse(localStorage.getItem(CLOSED_KEY) || 'null') as ClosedPlayer | null;
+          if (c?.track?.slug && Array.isArray(c.list)) emit({ closed: c });
+        }
+        return;
+      }
       const patch: Partial<HubState> = { track: { ...raw.track, lang: hubLang }, origin: 'hub', background: true, restored: true, playing: false, position: 0, duration: 0, display: null, ended: false, gap: false };
-      // Si lista in care erai (capitol / rubrica), ca „next" si „previous" sa mearga la fel dupa repornire.
+      // Si lista in care erai (capitol / rubrica), ca „next" si „previous” sa mearga la fel dupa repornire.
       try {
-        const ctx = JSON.parse(localStorage.getItem(LIST_KEY) || 'null') as { id?: string; tracks?: HubTrack[]; index?: number; back?: boolean } | null;
+        const ctx = JSON.parse(localStorage.getItem(LIST_KEY) || 'null') as { id?: string; title?: string; tracks?: HubTrack[]; index?: number; back?: boolean } | null;
         if (ctx && Array.isArray(ctx.tracks) && typeof ctx.index === 'number' && ctx.tracks[ctx.index]?.slug === raw.track.slug) {
-          Object.assign(patch, { list: ctx.tracks, listIndex: ctx.index, listId: ctx.id || 'single', listBack: Boolean(ctx.back) });
-        } else Object.assign(patch, { list: [raw.track], listIndex: 0, listId: 'single', listBack: false });
+          Object.assign(patch, { list: ctx.tracks, listIndex: ctx.index, listId: ctx.id || 'single', listTitle: ctx.title || '', listBack: Boolean(ctx.back) });
+        } else Object.assign(patch, { list: [raw.track], listIndex: 0, listId: 'single', listTitle: '', listBack: false });
       } catch {
-        Object.assign(patch, { list: [raw.track], listIndex: 0, listId: 'single', listBack: false });
+        Object.assign(patch, { list: [raw.track], listIndex: 0, listId: 'single', listTitle: '', listBack: false });
       }
       emit(patch);
     } catch {
@@ -589,22 +714,20 @@ export const hub = {
    * Porneste o piesa dintr-o lista („Hörliste"): lista devine cea activa, iar piesa incepe de la inceput.
    * `next` / `previous` se misca in aceasta lista, fara sa o consume.
    */
-  async playFrom(id: string, tracks: HubTrack[], index: number): Promise<void> {
+  async playFrom(id: string, tracks: HubTrack[], index: number, title?: string): Promise<void> {
     loadQueue();
     if (state.external) return;
     const tr = tracks[index];
     if (!tr) return;
     const back = state.listId === id && index < state.listIndex;
-    // O lista cu mai multe piese merge singura mai departe (ca „Danach Ende" sa nu o opreasca dupa prima).
-    if (tracks.length > 1 && state.mode === 'stop') hub.setMode('continue');
-    await hub.playBlog(tr, { resume: 'none', list: { id, tracks, index }, back });
+    await hub.playBlog(tr, { resume: 'none', list: { id, tracks, index, title: title ?? (state.listId === id ? state.listTitle : '') }, back });
   },
 
   /**
    * „Ascultă capitolul / rubrica": porneste lista de unde ai ramas ultima data in ea (piesa si locul), sau de la prima.
    * Daca lista asta e deja cea activa, doar reia / pune pe pauza.
    */
-  async playList(tracks: HubTrack[] | Omit<HubTrack, 'lang'>[], id: string): Promise<void> {
+  async playList(tracks: HubTrack[] | Omit<HubTrack, 'lang'>[], id: string, title = ''): Promise<void> {
     loadQueue();
     if (state.external || tracks.length === 0) return;
     const list = tracks.map((t) => ({ ...t, lang: hubLang }));
@@ -614,8 +737,7 @@ export const hub = {
     }
     const saved = readListPos(id);
     const at = saved ? list.findIndex((t) => t.slug === saved.slug) : -1;
-    if (list.length > 1 && state.mode === 'stop') hub.setMode('continue');
-    await hub.playBlog(list[Math.max(0, at)], { startRatio: at >= 0 && saved ? saved.ratio : 0, list: { id, tracks: list, index: Math.max(0, at) }, back: false });
+    await hub.playBlog(list[Math.max(0, at)], { startRatio: at >= 0 && saved ? saved.ratio : 0, list: { id, tracks: list, index: Math.max(0, at), title }, back: false });
   },
 
   /**
@@ -624,26 +746,33 @@ export const hub = {
    */
   async playBlog(
     track: Omit<HubTrack, 'lang'> & { lang?: string },
-    opts: { resume?: 'auto' | 'force' | 'none'; startRatio?: number; list?: { id: string; tracks: HubTrack[]; index: number }; back?: boolean } = {},
+    opts: { resume?: 'auto' | 'force' | 'none'; startRatio?: number; list?: { id: string; tracks: HubTrack[]; index: number; title?: string }; back?: boolean } = {},
   ): Promise<boolean> {
     loadQueue();
     if (state.external) return false;
     const t: HubTrack = { ...track, lang: hubLang };
     const token = ++playToken;
     const previous = state.track && state.track.slug !== t.slug ? state.track : null;
-    clearGap();
     dropAudio(true);
+    clearGap();
     // Doar piesa curenta isi tine locul ramas: cea lasata in urma reincepe de la inceput data viitoare.
     if (previous) clearSavedPosition(previous);
 
     // Lista activa: cea data, sau cea in care se afla deja piesa, sau un singur articol.
-    let ctx: { id: string; tracks: HubTrack[]; index: number; back: boolean };
-    if (opts.list) ctx = { ...opts.list, back: Boolean(opts.back) };
+    let ctx: { id: string; tracks: HubTrack[]; index: number; back: boolean; title: string };
+    if (opts.list) ctx = { ...opts.list, back: Boolean(opts.back), title: opts.list.title ?? '' };
     else {
       const i = state.list.findIndex((x) => x.slug === t.slug);
-      ctx = i >= 0 ? { id: state.listId, tracks: state.list, index: i, back: i < state.listIndex } : { id: 'single', tracks: [t], index: 0, back: false };
+      ctx = i >= 0 ? { id: state.listId, tracks: state.list, index: i, back: i < state.listIndex, title: state.listTitle } : { id: 'single', tracks: [t], index: 0, back: false, title: '' };
+    }
+    try {
+      localStorage.removeItem(CLOSED_KEY);
+    } catch {
+      /* ignorat */
     }
     emit({
+      closed: null,
+      listTitle: ctx.title,
       track: t,
       origin: 'hub',
       background: true,
@@ -692,13 +821,15 @@ export const hub = {
       if (token !== playToken) return false;
       if (!url) return fail();
 
-      const el = new Audio(url);
-      el.preload = 'auto';
+      const el = sharedEl();
+      unbind(el);
+      el.src = url;
+      el.load?.();
       hub.attach(el, t, 'hub');
       const mode = opts.resume ?? 'auto';
       const ratio =
         typeof opts.startRatio === 'number' ? opts.startRatio : mode === 'none' ? 0 : mode === 'force' || getUiSettingsSync().resumePos ? getSavedRatio(t.slug, t.lang) : 0;
-      if (ratio > 0) el.addEventListener('loadedmetadata', () => (el.currentTime = ratio * el.duration), { once: true });
+      if (ratio > 0) el.addEventListener('loadedmetadata', () => token === playToken && (el.currentTime = ratio * el.duration), { once: true });
       await el.play().catch(() => {});
       return true;
     } catch {

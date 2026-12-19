@@ -357,12 +357,48 @@ export default function AdminPage() {
     useCallback((p: BlogPost) => `${p.title} ${p.excerpt ?? ''} ${p.slug ?? ''}`, []),
   );
 
+  // Lista grupata pe ani (inchise/deschise, memorat); la cautare revine la lista plata.
+  const YEAR_KEY = 'radikalAdminBlogYears';
+  const [openYears, setOpenYears] = useState<Set<string>>(new Set());
+  const [yearsLoaded, setYearsLoaded] = useState(false);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(YEAR_KEY);
+      if (raw) setOpenYears(new Set(JSON.parse(raw) as string[]));
+    } catch {
+      /* nu conteaza */
+    }
+    setYearsLoaded(true);
+  }, []);
+  const toggleYear = (y: string, open: boolean) =>
+    setOpenYears((prev) => {
+      const next = new Set(prev);
+      if (open) next.add(y);
+      else next.delete(y);
+      try {
+        localStorage.setItem(YEAR_KEY, JSON.stringify(Array.from(next)));
+      } catch {
+        /* nu conteaza */
+      }
+      return next;
+    });
+  const postsGrouped = !postsFilter.isFiltering;
+  const postsByYear = useMemo(() => {
+    const map = new Map<string, BlogPost[]>();
+    postsByCategory.forEach((p) => {
+      const y = String(new Date(p.created_at).getFullYear());
+      map.set(y, [...(map.get(y) ?? []), p]);
+    });
+    return Array.from(map.entries()).sort((a, b) => Number(b[0]) - Number(a[0]));
+  }, [postsByCategory]);
+
   // Pasul 2708003 — la editare, formularul se deschide ca un sertar CHIAR SUB
   // articolul apăsat, nu sus de tot. Rămâne același formular, mutat doar în
   // altă parte a paginii; de aceea folosim un „portal".
   const [editorSlot, setEditorSlot] = useState<HTMLElement | null>(null);
   const editingInList = Boolean(
-    editingPost && postsFilter.visible.some((p) => p.id === editingPost.id),
+    editingPost &&
+      (postsGrouped ? postsByCategory : postsFilter.visible).some((p) => p.id === editingPost.id),
   );
   const renderInSlot = (node: React.ReactNode) => {
     if (!editingInList) return node;
@@ -1903,11 +1939,12 @@ export default function AdminPage() {
                 onReset={postsFilter.reset}
               />
 
-              {postsFilter.visible.length === 0 && (
+              {(postsGrouped ? postsByCategory.length : postsFilter.visible.length) === 0 && (
                 <p className="text-white/60 text-sm">Niciun articol nu corespunde căutării.</p>
               )}
 
-              {postsFilter.visible.map((post) => (
+              {(() => {
+                const renderPost = (post: BlogPost) => (
                 <div key={post.id}>
                 <div className="glass-effect rounded-xl p-6">
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -1983,25 +2020,39 @@ export default function AdminPage() {
                 {/* Aici se deschide sertarul de editare pentru acest articol */}
                 {editingPost?.id === post.id && <div ref={setEditorSlot} className="mt-4" />}
                 </div>
-              ))}
+                );
+                if (!postsGrouped) return postsFilter.visible.map(renderPost);
+                return postsByYear.map(([year, list], idx) => {
+                  const editingHere = Boolean(editingPost && list.some((p) => p.id === editingPost.id));
+                  const isOpen = yearsLoaded ? openYears.has(year) || editingHere : idx === 0;
+                  return (
+                    <details
+                      key={year}
+                      open={isOpen}
+                      onToggle={(e) => {
+                        const o = (e.currentTarget as HTMLDetailsElement).open;
+                        if (yearsLoaded && !editingHere && o !== openYears.has(year)) toggleYear(year, o);
+                      }}
+                      className="rounded-xl border border-white/15 bg-white/[0.03]"
+                      data-testid="admin-year-group"
+                    >
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-lg font-semibold text-white [&::-webkit-details-marker]:hidden">
+                        <span>{year}</span>
+                        <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-normal tabular-nums text-white/70">{list.length}</span>
+                      </summary>
+                      <div className="grid gap-4 px-4 pb-4">{list.map(renderPost)}</div>
+                    </details>
+                  );
+                });
+              })()}
 
-              {postsFilter.hiddenCount > 0 && !postsFilter.showAll && (
+              {!postsGrouped && postsFilter.hiddenCount > 0 && !postsFilter.showAll && (
                 <button
                   type="button"
                   onClick={() => postsFilter.setShowAll(true)}
                   className="w-full rounded-lg border border-white/20 px-4 py-2 text-sm font-medium text-white/70 transition-colors hover:bg-white/10"
                 >
                   Arată toate ({postsFilter.hiddenCount} ascunse)
-                </button>
-              )}
-
-              {postsFilter.showAll && !postsFilter.isFiltering && (
-                <button
-                  type="button"
-                  onClick={() => postsFilter.setShowAll(false)}
-                  className="w-full rounded-lg border border-white/20 px-4 py-2 text-sm font-medium text-white/70 transition-colors hover:bg-white/10"
-                >
-                  Arată doar ultimele 5
                 </button>
               )}
             </div>

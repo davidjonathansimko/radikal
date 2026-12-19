@@ -8,13 +8,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { createPortal } from 'react-dom';
-import { hub, useAudioHub, getNav, listWindow, type HubTrack, type HubMode } from '@/lib/audioHub';
+import { hub, useAudioHub, getNav, listWindow, type HubTrack } from '@/lib/audioHub';
 import { fetchCatalog, type Catalog, type CatalogTrack } from '@/lib/audioCatalog';
 import { useUiSettings, type MiniSheetStyle } from '@/lib/uiSettings';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 import { backCloseLeavingByLink } from '@/hooks/useBackClose';
 import { useTestimonyRubrics } from '@/hooks/useTestimonyRubrics';
+import { useSectionNames } from '@/hooks/useSectionNames';
+import { useDurations, fmtDuration, sumDurations, type Dur } from '@/hooks/useDurations';
 import { fetchTestimonyGroups, type TestimonyGroups } from '@/lib/testimonyCatalog';
 import { useTrackTitles, useCategories, categoryOf } from '@/hooks/useTrackTitles';
 import { useSeriesTitle } from '@/lib/blogSeries';
@@ -22,10 +24,10 @@ import AnimatedPlayIcon from '@/components/AnimatedPlayIcon';
 import { Cover, PlayIcon, ReplayIcon, fmt, useSheetDrag } from '@/components/MiniPlayerParts';
 
 const T = {
-  de: { queue: 'Hörliste', myList: 'Meine Hörliste fortsetzen', replay: 'Nochmal', recommended: 'Empfohlene Blogs', latest: 'Letzte Blogs', series: 'Serie', random: 'Zufälligen Artikel wiedergeben', stop: 'Beenden', open: 'Zum Artikel', close: 'Schließen', sleep: 'Einschlafen', off: 'Aus', end: 'Bis zum Ende', min: 'Min.', offline: 'Offline speichern', offlineOn: 'Offline gespeichert', empty: 'Keine Audiodatei verfügbar. Tippe auf Play, um es erneut zu versuchen.', modeStop: 'Danach Ende', modeContinue: 'Weiter abspielen', modeRepeat: 'Artikel wiederholen', prev: 'Zurück', next: 'Weiter', hold: 'Gedrückt halten zum Spulen' },
-  en: { queue: 'Listening list', myList: 'Resume my listening list', replay: 'Replay', recommended: 'Recommended blogs', latest: 'Latest blogs', series: 'Series', random: 'Play a random article', stop: 'Stop', open: 'Go to article', close: 'Close', sleep: 'Sleep timer', off: 'Off', end: 'Until the end', min: 'min', offline: 'Save offline', offlineOn: 'Saved offline', empty: 'No audio available. Tap Play to try again.', modeStop: 'Stop after', modeContinue: 'Keep playing', modeRepeat: 'Repeat article', prev: 'Previous', next: 'Next', hold: 'Hold to seek' },
-  ro: { queue: 'Lista de ascultare', myList: 'Continuă lista mea de ascultare', replay: 'Din nou', recommended: 'Bloguri recomandate', latest: 'Ultimele bloguri', series: 'Serie', random: 'Redă un articol aleatoriu', stop: 'Oprește', open: 'Spre articol', close: 'Închide', sleep: 'Temporizator de somn', off: 'Oprit', end: 'Până la sfârșit', min: 'min', offline: 'Salvează pe telefon', offlineOn: 'Salvat pe telefon', empty: 'Nu există audio. Atinge Play ca să încerci din nou.', modeStop: 'Apoi se oprește', modeContinue: 'Continuă', modeRepeat: 'Repetă articolul', prev: 'Înapoi', next: 'Înainte', hold: 'Ține apăsat ca să derulezi' },
-  ru: { queue: 'Список прослушивания', myList: 'Продолжить мой список', replay: 'Ещё раз', recommended: 'Рекомендуемые блоги', latest: 'Последние блоги', series: 'Серия', random: 'Случайная статья', stop: 'Остановить', open: 'К статье', close: 'Закрыть', sleep: 'Таймер сна', off: 'Выкл.', end: 'До конца', min: 'мин', offline: 'Сохранить офлайн', offlineOn: 'Сохранено офлайн', empty: 'Аудио недоступно. Нажмите Play, чтобы повторить.', modeStop: 'Потом стоп', modeContinue: 'Дальше', modeRepeat: 'Повторить статью', prev: 'Назад', next: 'Далее', hold: 'Удерживайте для перемотки' },
+  de: { queue: 'Hörliste', nowPlaying: 'Läuft gerade', shuffle: 'Zufälliger Artikel', repeat: 'Artikel wiederholen', myList: 'Meine Hörliste fortsetzen', replay: 'Nochmal', recommended: 'Empfohlene Blogs', latest: 'Letzte Blogs', series: 'Serie', random: 'Zufälligen Artikel wiedergeben', stop: 'Beenden', open: 'Zum Artikel', close: 'Schließen', sleep: 'Einschlafen', off: 'Aus', end: 'Bis zum Ende', min: 'Min.', offline: 'Offline speichern', offlineOn: 'Offline gespeichert', empty: 'Keine Audiodatei verfügbar. Tippe auf Play, um es erneut zu versuchen.', modeStop: 'Danach Ende', modeContinue: 'Weiter abspielen', modeRepeat: 'Artikel wiederholen', prev: 'Zurück', next: 'Weiter', hold: 'Gedrückt halten zum Spulen' },
+  en: { queue: 'Listening list', nowPlaying: 'Now playing', shuffle: 'Random article', repeat: 'Repeat article', myList: 'Resume my listening list', replay: 'Replay', recommended: 'Recommended blogs', latest: 'Latest blogs', series: 'Series', random: 'Play a random article', stop: 'Stop', open: 'Go to article', close: 'Close', sleep: 'Sleep timer', off: 'Off', end: 'Until the end', min: 'min', offline: 'Save offline', offlineOn: 'Saved offline', empty: 'No audio available. Tap Play to try again.', modeStop: 'Stop after', modeContinue: 'Keep playing', modeRepeat: 'Repeat article', prev: 'Previous', next: 'Next', hold: 'Hold to seek' },
+  ro: { queue: 'Lista de ascultare', nowPlaying: 'Acum rulează', shuffle: 'Articol aleatoriu', repeat: 'Repetă articolul', myList: 'Continuă lista mea de ascultare', replay: 'Din nou', recommended: 'Bloguri recomandate', latest: 'Ultimele bloguri', series: 'Serie', random: 'Redă un articol aleatoriu', stop: 'Oprește', open: 'Spre articol', close: 'Închide', sleep: 'Temporizator de somn', off: 'Oprit', end: 'Până la sfârșit', min: 'min', offline: 'Salvează pe telefon', offlineOn: 'Salvat pe telefon', empty: 'Nu există audio. Atinge Play ca să încerci din nou.', modeStop: 'Apoi se oprește', modeContinue: 'Continuă', modeRepeat: 'Repetă articolul', prev: 'Înapoi', next: 'Înainte', hold: 'Ține apăsat ca să derulezi' },
+  ru: { queue: 'Список прослушивания', nowPlaying: 'Сейчас играет', shuffle: 'Случайная статья', repeat: 'Повторить статью', myList: 'Продолжить мой список', replay: 'Ещё раз', recommended: 'Рекомендуемые блоги', latest: 'Последние блоги', series: 'Серия', random: 'Случайная статья', stop: 'Остановить', open: 'К статье', close: 'Закрыть', sleep: 'Таймер сна', off: 'Выкл.', end: 'До конца', min: 'мин', offline: 'Сохранить офлайн', offlineOn: 'Сохранено офлайн', empty: 'Аудио недоступно. Нажмите Play, чтобы повторить.', modeStop: 'Потом стоп', modeContinue: 'Дальше', modeRepeat: 'Повторить статью', prev: 'Назад', next: 'Далее', hold: 'Удерживайте для перемотки' },
 } as const;
 
 type Variant = Exclude<MiniSheetStyle, 'classic'>;
@@ -187,6 +189,26 @@ function Eq() {
   );
 }
 
+function ClockIcon({ size = 11 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  );
+}
+
+/** Durata, mica, cu un ceas (monocrom). */
+function Dura({ d, lang, className = '' }: { d: Dur | null | undefined; lang: string; className?: string }) {
+  if (!d) return null;
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 text-[10px] tabular-nums ${className}`}>
+      <ClockIcon />
+      {fmtDuration(d.s, d.approx, lang)}
+    </span>
+  );
+}
+
 function Row({
   n,
   track,
@@ -196,6 +218,9 @@ function Row({
   pal,
   onPlay,
   onRemove,
+  label,
+  dur,
+  lang,
 }: {
   n: number;
   track: CatalogTrack;
@@ -205,6 +230,10 @@ function Row({
   pal: Pal;
   onPlay: () => void;
   onRemove?: () => void;
+  /** Numarul afisat (ex. „00” in Zeugnisse); fara el: n. */
+  label?: string;
+  dur?: Dur | null;
+  lang: string;
 }) {
   const hubState = useAudioHub();
   const now = active && hubState.playing;
@@ -213,11 +242,14 @@ function Row({
     <li className={`flex items-center gap-1 rounded-2xl border ${active ? pal.activeRow : pal.idleRow}`} data-now-playing={now ? 'true' : undefined}>
       {/* Piesa care ruleaza: atingerea o pune pe pauza (si invers), nu o reia de la capat. */}
       <button type="button" onClick={active && !onRemove ? () => hub.toggle() : onPlay} className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left" style={{ minHeight: 0 }} aria-label={`${done ? 'Replay' : now ? 'Pause' : 'Play'}: ${title}`}>
-        <span className={`flex w-5 shrink-0 items-center justify-center text-center text-sm ${active ? `font-bold ${pal.ink}` : pal.soft}`}>{now ? <Eq /> : n}</span>
+        <span className={`flex shrink-0 items-center justify-center text-center text-sm tabular-nums ${label ? 'w-6' : 'w-5'} ${active ? `font-bold ${pal.ink}` : pal.soft}`}>{now ? <Eq /> : label ?? n}</span>
         <Cover src={track.imageUrl} size={46} radius={10} />
         <span className="min-w-0 flex-1">
           <span className={`block truncate text-sm font-semibold ${pal.ink}`}>{title || '\u00a0'}</span>
-          <Cat name={category} className={pal.soft} />
+          <span className="flex items-center gap-2">
+            <Cat name={category} className={`min-w-0 ${pal.soft}`} />
+            <Dura d={dur} lang={lang} className={pal.soft} />
+          </span>
         </span>
         {!onRemove && (
           <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${pal.primary}`} aria-hidden="true">
@@ -232,15 +264,25 @@ function Row({
   );
 }
 
-function DiceIcon() {
+function ShuffleIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
-      <circle cx="8.5" cy="8.5" r="1" fill="currentColor" />
-      <circle cx="15.5" cy="8.5" r="1" fill="currentColor" />
-      <circle cx="12" cy="12" r="1" fill="currentColor" />
-      <circle cx="8.5" cy="15.5" r="1" fill="currentColor" />
-      <circle cx="15.5" cy="15.5" r="1" fill="currentColor" />
+      <path d="M16 3h5v5" />
+      <path d="M4 20 21 3" />
+      <path d="M21 16v5h-5" />
+      <path d="m15 15 6 6" />
+      <path d="M4 4l5 5" />
+    </svg>
+  );
+}
+
+function RepeatIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m17 2 4 4-4 4" />
+      <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+      <path d="m7 22-4-4 4-4" />
+      <path d="M21 13v1a4 4 0 0 1-4 4H3" />
     </svg>
   );
 }
@@ -319,6 +361,9 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   }, [track, s.list, s.queue, catalog, latest, groups, lang]);
   const titleOf = useTrackTitles(all, lang);
   const seriesTitle = useSeriesTitle(catalog ? catalog.series.map((x) => x.series) : null, lang);
+  const sectionNames = useSectionNames(lang);
+  const audioSlugs = useMemo(() => Array.from(new Set(all.map((x) => x.audioSlug ?? x.slug))), [all]);
+  const durations = useDurations(audioSlugs, lang);
 
   if (!track) return null;
   const pal = palette(variant);
@@ -327,14 +372,51 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const catOf = (x: CatalogTrack) => categoryOf(cats, { ...x, lang }, lang);
   const title = titleOf(track);
   const fx = ui.miniSheetFx;
+  const durOf = (x: CatalogTrack) => durations[x.audioSlug ?? x.slug];
+  const sumOf = (tracks: CatalogTrack[]) => sumDurations(tracks.map((x) => x.audioSlug ?? x.slug), durations);
+  const activeHeading =
+    s.listTitle ||
+    (s.listId === 'custom' ? t.queue : s.listId === 'rec' ? t.recommended : s.listId === 'latest' ? t.latest : t.nowPlaying);
+  /** Fara „Hörliste", lista care ruleaza sta sus; aceeasi lista nu se mai repeta mai jos. */
+  const hideActive = (id: string) => !ui.queue && s.listId === id && s.list.length > 0;
   /** O piesa din „sectiunea" ei: sectiunea devine lista activa, iar piesa porneste de la inceput (cea curenta doar se pune pe pauza / reia). */
-  const playIn = (id: string, tracks: CatalogTrack[], i: number) =>
-    void hub.playFrom(id, tracks.map((x) => ({ ...x, lang })), i);
-  const modes: { id: HubMode; label: string }[] = [
-    { id: 'stop', label: t.modeStop },
-    { id: 'continue', label: t.modeContinue },
-    { id: 'repeat', label: t.modeRepeat },
-  ];
+  const playIn = (id: string, tracks: CatalogTrack[], i: number, listTitle: string) =>
+    void hub.playFrom(id, tracks.map((x) => ({ ...x, lang })), i, listTitle);
+  /** Piesele unei liste. La Zeugnisse sunt grupate pe capitole (cu durata capitolului), numerotate „00, 01...” in fiecare; in rest 1, 2, 3. */
+  const rowsOf = (tracks: CatalogTrack[], activeIndex: (x: CatalogTrack, i: number) => boolean, onPlay: (i: number) => void, categoryOverride?: string) => {
+    const out: React.ReactNode[] = [];
+    let lastChapter: string | undefined;
+    tracks.forEach((x, i) => {
+      if (x.chapterId && x.chapterId !== lastChapter) {
+        lastChapter = x.chapterId;
+        const inChapter = tracks.filter((y) => y.chapterId === x.chapterId);
+        const name = x.chapter || sectionNames[x.chapterId] || '';
+        out.push(
+          <li key={`ch-${x.chapterId}-${i}`} className={`flex items-center gap-2 px-1 pb-0.5 pt-3 text-[11px] font-semibold uppercase tracking-[0.14em] ${pal.soft}`} aria-hidden="true">
+            <span className="truncate">{name}</span>
+            <span className="h-px flex-1 bg-current opacity-15" />
+            <Dura d={sumOf(inChapter)} lang={lang} />
+          </li>,
+        );
+      }
+      out.push(
+        <Row
+          key={`${x.slug}-${i}`}
+          n={i + 1}
+          label={x.chapterId ? String(x.num ?? 0).padStart(2, '0') : undefined}
+          track={x}
+          active={activeIndex(x, i)}
+          title={titleOf({ ...x, lang })}
+          category={x.table === 'testimonies' ? TESTIMONIES[lang] : categoryOverride ?? catOf(x)}
+          dur={durOf(x)}
+          lang={lang}
+          pal={pal}
+          onPlay={() => onPlay(i)}
+        />,
+      );
+    });
+    return out;
+  };
   const coverSize = Math.min(210, Math.round((typeof window !== 'undefined' ? window.innerWidth : 360) * 0.5));
   const sepia = variant === 'paper' ? { filter: 'sepia(0.3)' } : undefined;
 
@@ -457,11 +539,12 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
     }
   })();
 
-  const section = (heading: string, rows: React.ReactNode, key: string) => (
+  const section = (heading: string, rows: React.ReactNode, key: string, total?: Dur | null) => (
     <section key={key} className="mt-7">
       <h3 className={`mb-3 flex items-center gap-3 font-cinzel text-xs font-semibold uppercase tracking-[0.2em] ${pal.ink}`}>
         <span className="truncate">{heading}</span>
         <span className="h-px flex-1 bg-current opacity-15" aria-hidden="true" />
+        <Dura d={total} lang={lang} className="font-sans normal-case tracking-normal" />
       </h3>
       <ol className="space-y-2">{rows}</ol>
     </section>
@@ -518,7 +601,18 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             {s.error && <p className={`mt-2 text-center text-xs ${pal.ink}`}>{t.empty}</p>}
           </div>
 
-          <div className={`mt-2 flex items-center justify-center gap-5 ${pal.ink}`}>
+          <div className={`mt-2 flex items-center justify-center gap-3 ${pal.ink}`}>
+            <button
+              type="button"
+              onClick={() => void hub.playRandom()}
+              aria-label={t.shuffle}
+              title={t.shuffle}
+              data-testid="sheet-shuffle"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full opacity-70 active:scale-95"
+              style={{ minHeight: 0, minWidth: 0 }}
+            >
+              <ShuffleIcon />
+            </button>
             <div className="h-12 w-12">
               {nav.hasPrev ? (
                 <HoldSeek dir={-1} onTap={() => void hub.prev()} label={`${t.prev} · ${t.hold}`}>
@@ -558,22 +652,18 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
                 </span>
               )}
             </div>
-          </div>
-
-          <div className={`mt-5 grid grid-cols-3 gap-1 rounded-2xl p-1 ${pal.seg}`} role="radiogroup">
-            {modes.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                role="radio"
-                aria-checked={s.mode === m.id}
-                onClick={() => hub.setMode(m.id)}
-                className={`rounded-xl px-1.5 py-2 text-center text-xs font-semibold leading-tight ${s.mode === m.id ? pal.primary : pal.ink}`}
-                style={{ minHeight: 44 }}
-              >
-                {m.label}
-              </button>
-            ))}
+            <button
+              type="button"
+              onClick={() => hub.setMode(s.mode === 'repeat' ? 'continue' : 'repeat')}
+              aria-label={t.repeat}
+              aria-pressed={s.mode === 'repeat'}
+              title={t.repeat}
+              data-testid="sheet-repeat"
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full active:scale-95 ${s.mode === 'repeat' ? pal.primary : 'opacity-70'}`}
+              style={{ minHeight: 0, minWidth: 0 }}
+            >
+              <RepeatIcon />
+            </button>
           </div>
 
           {ui.sleepTimer && (
@@ -618,69 +708,74 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
           )}
 
           <div ref={listAnchor} className="scroll-mt-12" aria-hidden="true" />
-          {s.list.length > 0 &&
+          {ui.queue ? (
+            <>
+              {s.list.length > 0 &&
+                section(
+                  t.queue,
+                  listWindow(s).map(({ track: x, index }) => (
+                    <Row
+                      key={`${x.slug}-${index}`}
+                      n={index + 1}
+                      label={x.chapterId ? String(x.num ?? 0).padStart(2, '0') : undefined}
+                      track={x}
+                      active={index === s.listIndex}
+                      title={titleOf({ ...x, lang })}
+                      category={x.table === 'testimonies' ? TESTIMONIES[lang] : catOf(x)}
+                      dur={durOf(x)}
+                      lang={lang}
+                      pal={pal}
+                      onPlay={() => (index === s.listIndex ? hub.toggle() : void hub.playFrom(s.listId, s.list, index))}
+                      onRemove={s.listId === 'custom' && index !== s.listIndex ? () => hub.removeFromQueue(index) : undefined}
+                    />
+                  )),
+                  'queue',
+                )}
+              {s.listId !== 'custom' && s.queue.length > 0 && (
+                <button type="button" onClick={() => void hub.playCustom()} className={`mt-3 w-full rounded-2xl border px-3 py-2.5 text-sm font-semibold ${pal.line} ${pal.ink}`}>
+                  {t.myList} ({s.queue.length})
+                </button>
+              )}
+            </>
+          ) : (
+            // Fara „Hörliste": sus apare lista care ruleaza acum, intreaga si structurata (capitole, numere, durate).
+            s.list.length > 0 &&
             section(
-              t.queue,
-              listWindow(s).map(({ track: x, index }) => (
-                <Row
-                  key={`${x.slug}-${index}`}
-                  n={index + 1}
-                  track={x}
-                  active={index === s.listIndex}
-                  title={titleOf({ ...x, lang })}
-                  category={catOf(x)}
-                  pal={pal}
-                  onPlay={() => (index === s.listIndex ? hub.toggle() : void hub.playFrom(s.listId, s.list, index))}
-                  onRemove={s.listId === 'custom' && index !== s.listIndex ? () => hub.removeFromQueue(index) : undefined}
-                />
-              )),
-              'queue',
-            )}
-          {s.listId !== 'custom' && s.queue.length > 0 && (
-            <button type="button" onClick={() => void hub.playCustom()} className={`mt-3 w-full rounded-2xl border px-3 py-2.5 text-sm font-semibold ${pal.line} ${pal.ink}`}>
-              {t.myList} ({s.queue.length})
-            </button>
+              activeHeading,
+              rowsOf(s.list, (_x, i) => i === s.listIndex, (i) => (i === s.listIndex ? hub.toggle() : void hub.playFrom(s.listId, s.list, i, s.listTitle))),
+              'active',
+              s.list.length > 1 ? sumOf(s.list) : null,
+            )
           )}
 
-          {catalog && catalog.recommended.length > 0 &&
+          {catalog && catalog.recommended.length > 0 && !hideActive('rec') &&
             section(
               t.recommended,
-              catalog.recommended.map((x, i) => (
-                <Row key={x.slug} n={i + 1} track={x} active={x.slug === track.slug} title={titleOf({ ...x, lang })} category={catOf(x)} pal={pal} onPlay={() => playIn('rec', catalog.recommended, i)} />
-              )),
+              rowsOf(catalog.recommended, (x) => x.slug === track.slug, (i) => playIn('rec', catalog.recommended, i, t.recommended)),
               'rec',
+              sumOf(catalog.recommended),
             )}
 
-          {latest.length > 0 &&
+          {latest.length > 0 && !hideActive('latest') &&
             section(
               t.latest,
-              latest.map((x, i) => (
-                <Row key={x.slug} n={i + 1} track={x} active={x.slug === track.slug} title={titleOf({ ...x, lang })} category={catOf(x)} pal={pal} onPlay={() => playIn('latest', latest, i)} />
-              )),
+              rowsOf(latest, (x) => x.slug === track.slug, (i) => playIn('latest', latest, i, t.latest)),
               'latest',
+              sumOf(latest),
             )}
 
-          {catalog?.series.map((g) =>
-            section(
-              `${t.series}: ${seriesTitle(g.series) || '…'}`,
-              g.tracks.map((x, i) => (
-                <Row key={x.slug} n={i + 1} track={x} active={x.slug === track.slug} title={titleOf({ ...x, lang })} category={catOf(x)} pal={pal} onPlay={() => playIn(`series:${g.series.id}`, g.tracks, i)} />
-              )),
-              `series-${g.series.id}`,
-            ),
-          )}
+          {catalog?.series.map((g) => {
+            if (hideActive(`series:${g.series.id}`)) return null;
+            const heading = `${t.series}: ${seriesTitle(g.series) || '…'}`;
+            return section(heading, rowsOf(g.tracks, (x) => x.slug === track.slug, (i) => playIn(`series:${g.series.id}`, g.tracks, i, heading)), `series-${g.series.id}`, sumOf(g.tracks));
+          })}
 
-          {/* Marturiile fiecarei rubrici, direct cu Play (fara subrubrici), in ordinea capitolelor. */}
+          {/* Marturiile fiecarei rubrici, direct cu Play, grupate pe capitole si numerotate „00, 01...” in fiecare capitol. */}
           {rubrics.map((r) => {
             const list = groups?.[r.id] ?? [];
-            if (list.length === 0) return null;
-            return section(
-              `${TESTIMONIES[lang]}: ${r.name || '…'}`,
-              list.map((x, i) => (
-                <Row key={x.slug} n={i + 1} track={x} active={x.slug === track.slug} title={titleOf({ ...x, lang })} category={TESTIMONIES[lang]} pal={pal} onPlay={() => playIn(`tests:${r.id}`, list, i)} />
-              )),
-              `testimonies-${r.id}`,
-            );
+            if (list.length === 0 || hideActive(`tests:${r.id}`)) return null;
+            const heading = `${TESTIMONIES[lang]}: ${r.name || '…'}`;
+            return section(heading, rowsOf(list, (x) => x.slug === track.slug, (i) => playIn(`tests:${r.id}`, list, i, heading)), `testimonies-${r.id}`, sumOf(list));
           })}
 
           {/* Pana se incarca marturiile (sau daca rubricile n-au niciuna), ramane lista de rubrici, ca pana acum. */}
@@ -706,14 +801,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
               'testimonies',
             )}
 
-          <button
-            type="button"
-            onClick={() => void hub.playRandom()}
-            className={`mt-7 flex w-full items-center justify-center gap-2.5 rounded-2xl border px-3 py-3 text-sm font-semibold ${pal.line} ${pal.ink}`}
-          >
-            <DiceIcon />
-            {t.random}
-          </button>
+
 
           <button
             type="button"

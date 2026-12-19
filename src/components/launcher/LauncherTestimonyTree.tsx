@@ -9,7 +9,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { getSupabaseClient } from '@/lib/supabase';
 import { hub } from '@/lib/audioHub';
-import { testimonyTrack } from '@/lib/testimonyCatalog';
+import { testimonyTrack, byOrder } from '@/lib/testimonyCatalog';
+import type { CatalogTrack } from '@/lib/audioCatalog';
 import { useTranslation } from '@/hooks/useTranslation';
 import { ReadTick } from '@/components/ReadMark';
 import LauncherIcon from '@/components/launcher/LauncherIcon';
@@ -22,23 +23,22 @@ const SCROLL_TTL = 15 * 60 * 1000;
 const LISTEN_ALL: Record<string, string> = { de: 'Ganze Rubrik anhören', en: 'Listen to the whole section', ro: 'Ascultă toată rubrica', ru: 'Слушать весь раздел' };
 const LISTEN_CHAPTER: Record<string, string> = { de: 'Kapitel anhören', en: 'Listen to the chapter', ro: 'Ascultă capitolul', ru: 'Слушать главу' };
 
-/** Marturiile unui nod, in ordinea cuprinsului: intai capitolele (subrubricile), apoi cele de pe nivelul lui. */
-function flatten(node: Node): LauncherRow[] {
-  const out: LauncherRow[] = [];
+/** Marturiile unui nod ca piese pentru player, in ordinea cuprinsului: intai capitolele (subrubricile), apoi cele de pe nivelul lui. Fiecare stie capitolul lui si numarul din capitol (de la 0). */
+function tracksOf(node: Node): CatalogTrack[] {
+  const out: CatalogTrack[] = [];
   const seen = new Set<string>();
   const walk = (n: Node) => {
     n.children.forEach(walk);
+    let k = 0;
     for (const it of n.items) {
-      if (!seen.has(it.id)) {
-        seen.add(it.id);
-        out.push(it);
-      }
+      if (seen.has(it.id)) continue;
+      seen.add(it.id);
+      out.push({ ...testimonyTrack(it), chapter: n.name, chapterId: n.id, num: k++ });
     }
   };
   walk(node);
   return out;
 }
-
 /** Ce rubrici erau desfacute, pastrat cat timp sesiunea e deschisa: dupa „inapoi" cuprinsul arata la fel. */
 function readOpen(): Set<string> {
   try {
@@ -113,7 +113,7 @@ function Items({ node, depth, ctx }: { node: Node; depth: number; ctx: TreeCtx }
       {node.children.map((c) => (
         <Branch key={c.id} node={c} depth={depth + 1} ctx={ctx} />
       ))}
-      {node.items.map((it) => {
+      {node.items.map((it, idx) => {
         const title = ctx.titleOf(it);
         return (
           <li key={it.id}>
@@ -128,10 +128,7 @@ function Items({ node, depth, ctx }: { node: Node; depth: number; ctx: TreeCtx }
               }}
               className="flex min-h-[46px] items-center gap-3 rounded-xl py-1.5 pr-2 text-black/85 transition-colors active:bg-black/[0.06] dark:text-white/85 dark:active:bg-white/10"
             >
-              <svg className="h-[18px] w-[18px] shrink-0 text-black/35 dark:text-white/35" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-                <path d="M14 3v5h5" />
-              </svg>
+              <span className="w-6 shrink-0 text-center text-xs tabular-nums text-black/40 dark:text-white/40" data-testid="tree-num">{String(idx).padStart(2, '0')}</span>
               {title ? <span className="line-clamp-2 min-w-0 flex-1 text-[0.98rem] font-light leading-snug">{title}</span> : <span className="block h-4 w-2/3 animate-pulse rounded bg-black/10 dark:bg-white/10" />}
               <ReadTick href={`/marturii/m/${it.slug}`} />
             </Link>
@@ -303,7 +300,7 @@ export default function LauncherTestimonyTree({
       (parent ? parent.children : top).push(node);
     });
     // Marturiile cele mai vechi primele, ca punctele unui capitol sa urmeze ordinea scrisa.
-    const sorted = rows.slice().sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+    const sorted = rows.slice().sort(byOrder);
     sorted.forEach((r) => (r.section_ids ?? []).forEach((sid) => byId.get(sid)?.items.push(r)));
     return top;
   }, [sections, rows]);
@@ -341,8 +338,8 @@ export default function LauncherTestimonyTree({
 
   // „Ascultă capitolul / rubrica": piesele se pun in ordine in playerul mic.
   const listen = (node: Node) => {
-    const tracks = flatten(node).map((r) => testimonyTrack(r));
-    if (tracks.length > 0) void hub.playList(tracks, `tree:${node.id}`);
+    const tracks = tracksOf(node);
+    if (tracks.length > 0) void hub.playList(tracks, `tree:${node.id}`, node.name);
   };
   const ctx: TreeCtx = { openIds, toggle, titleOf, listen, lang };
 

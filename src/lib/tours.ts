@@ -27,23 +27,23 @@ const miniPlayerStep = (zeugnisse: boolean): TourStep => ({
   title: { de: 'Der kleine Player', en: 'The mini player', ro: 'Playerul mic', ru: 'Мини-плеер' },
   text: join(
     {
-      de: 'Solange etwas läuft, bleibt dieser Player unten, auch wenn du die Seite wechselst. Mit dem X schließt du ihn.',
-      en: 'While something plays, this player stays at the bottom, even when you change pages. Close it with the X.',
-      ro: 'Cât timp rulează ceva, acest player rămâne jos, chiar dacă schimbi pagina. Îl închizi cu X.',
-      ru: 'Пока что-то играет, этот плеер остаётся внизу, даже при смене страницы. Закройте его крестиком.',
+      de: 'Solange etwas läuft, bleibt dieser Player unten, auch wenn du die Seite wechselst. Mit dem X schließt du ihn; am linken Rand bleibt ein kleines „R.“, das ihn wieder öffnet.',
+      en: 'While something plays, this player stays at the bottom, even when you change pages. Close it with the X; a small “R.” stays on the left edge to bring it back.',
+      ro: 'Cât timp rulează ceva, acest player rămâne jos, chiar dacă schimbi pagina. Îl închizi cu X; pe marginea stângă rămâne un mic „R.” care îl readuce.',
+      ru: 'Пока что-то играет, этот плеер остаётся внизу, даже при смене страницы. Закройте его крестиком; слева останется маленькая «R.», которая вернёт его.',
     },
     zeugnisse
       ? {
-          de: 'Tippe darauf: dort findest du die Hörliste, weitere Blogs und die Zeugnisse, direkt zum Abspielen.',
-          en: 'Tap it to open the listening list, more blogs and the testimonies, ready to play.',
-          ro: 'Atinge-l: acolo găsești lista de ascultare, alte bloguri și mărturiile, direct de pornit.',
-          ru: 'Нажмите на него: там список прослушивания, другие блоги и свидетельства — сразу для воспроизведения.',
+          de: 'Tippe darauf: du siehst die laufende Liste mit Kapiteln, Nummern (00, 01 …) und Dauer, dazu Zufall und Wiederholen als kleine Symbole. Die Liste spielt von selbst weiter.',
+          en: 'Tap it: you see the running list with chapters, numbers (00, 01 …) and duration, plus shuffle and repeat as small icons. The list keeps playing on its own.',
+          ro: 'Atinge-l: vezi lista care rulează, cu capitole, numere (00, 01 …) și durată, plus aleatoriu și repetare ca iconițe mici. Lista curge singură.',
+          ru: 'Нажмите на него: виден текущий список с главами, номерами (00, 01 …) и длительностью, а также значки «вперемешку» и «повтор». Список играет сам.',
         }
       : {
-          de: 'Tippe darauf: dort findest du die Hörliste und weitere Blogs.',
-          en: 'Tap it to open the listening list and more blogs.',
-          ro: 'Atinge-l: acolo găsești lista de ascultare și alte bloguri.',
-          ru: 'Нажмите на него: там список прослушивания и другие блоги.',
+          de: 'Tippe darauf: du siehst die laufende Liste und weitere Blogs mit Dauer, dazu Zufall und Wiederholen als kleine Symbole.',
+          en: 'Tap it: you see the running list and more blogs with duration, plus shuffle and repeat as small icons.',
+          ro: 'Atinge-l: vezi lista care rulează și alte bloguri, cu durată, plus aleatoriu și repetare ca iconițe mici.',
+          ru: 'Нажмите на него: виден текущий список и другие блоги с длительностью, а также значки «вперемешку» и «повтор».',
         },
   ),
 });
@@ -82,10 +82,10 @@ export function getLauncherHomeTour(variant: string, ui: Pick<UiSettings, 'miniP
     gesture: 'tap',
     title: { de: 'Das Menü', en: 'The menu', ro: 'Meniul', ru: 'Меню' },
     text: {
-      de: 'Tippe auf eine Rubrik, um sie zu öffnen. Unter „Mehr“ findest du alles Übrige, auch den Kontakt.',
-      en: 'Tap a section to open it. Under “More” you find everything else, including the contact.',
-      ro: 'Atinge o rubrică ca s-o deschizi. La „Mehr” găsești restul, inclusiv contactul.',
-      ru: 'Нажмите на раздел, чтобы открыть его. В «Ещё» всё остальное, включая контакты.',
+      de: 'Tippe auf eine Rubrik, um sie zu öffnen. „Mehr“ öffnet das Menü mit allem Übrigen, was hier nicht steht (Rechtliches, Benachrichtigungen, Konto). Mit der Zurück-Taste schließt du es.',
+      en: 'Tap a section to open it. “More” opens the menu with everything not shown here (legal, notifications, account). The back button closes it.',
+      ro: 'Atinge o rubrică ca s-o deschizi. „Mehr” deschide meniul cu tot ce nu e aici (aspecte legale, notificări, cont). Butonul înapoi îl închide.',
+      ru: 'Нажмите на раздел, чтобы открыть его. «Ещё» открывает меню со всем, чего здесь нет (правовое, уведомления, аккаунт). Кнопка «назад» закрывает его.',
     },
   });
   if (ui.lists) {
@@ -280,10 +280,10 @@ export function getBlogsTour(ui: Pick<UiSettings, 'miniPlayer' | 'queue' | 'mini
           ru: 'Пока что-то играет, этот плеер остаётся внизу, даже при смене страницы. Закройте его крестиком.',
         },
         {
-          de: 'Tippe darauf: dort findest du die Hörliste, Weiter und Zurück (gedrückt halten spult) und weitere Blogs.',
-          en: 'Tap it to open the listening list, next and previous (hold to seek) and more blogs.',
-          ro: 'Atinge-l: acolo găsești lista de ascultare, înainte și înapoi (ține apăsat ca să derulezi) și alte bloguri.',
-          ru: 'Нажмите на него: там список прослушивания, «далее» и «назад» (удерживайте для перемотки) и другие блоги.',
+          de: 'Tippe darauf: die laufende Liste, Weiter und Zurück (gedrückt halten spult), Zufall, Wiederholen und weitere Blogs.',
+          en: 'Tap it: the running list, next and previous (hold to seek), shuffle, repeat and more blogs.',
+          ro: 'Atinge-l: lista care rulează, înainte și înapoi (ține apăsat ca să derulezi), aleatoriu, repetare și alte bloguri.',
+          ru: 'Нажмите на него: текущий список, «далее» и «назад» (удерживайте для перемотки), вперемешку, повтор и другие блоги.',
         },
       ),
     });

@@ -49,6 +49,20 @@ export default function LauncherHero({ verse, reference, enabledPages, instant, 
 
   useEffect(() => setMounted(true), []);
 
+  // La intoarcerea pe pagina principala, o pozitie „la mijlocul” animatiei (titlul pe diagonala) se aseaza pe primul ecran.
+  useEffect(() => {
+    const snap = () => {
+      const y = window.scrollY;
+      if (y > 4 && y < window.innerHeight * 0.45) window.scrollTo(0, 0);
+    };
+    const timers = [60, 350].map((ms) => window.setTimeout(snap, ms));
+    window.addEventListener('pageshow', snap);
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      window.removeEventListener('pageshow', snap);
+    };
+  }, []);
+
   // Titlul „zboara" de pe ecranul 1 pe marginea dreapta, pe masura ce derulezi: mai mic, rotit, mereu la vedere.
   useEffect(() => {
     const hold = holdRef.current;
