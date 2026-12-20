@@ -18,6 +18,7 @@ import {
   MINI_SHEETS,
   MINI_SHEET_FX,
   PLAY_BTNS,
+  TEST_COVER_TEXTS,
   THEME_STYLES,
   THEME_FX,
   UI_DEFAULTS,
@@ -328,6 +329,25 @@ export default function UiSettingsAdmin() {
       <Sect title="Aspectul pe desktop: Clasic sau Split-Screen Editorial">
         <Choice name="desktop-layout" value={s.desktopLayout} options={DESKTOP_LAYOUTS} onChange={(v) => update({ ...s, desktopLayout: v })} />
         <p className="mt-2 text-xs text-black/55 dark:text-white/55">Se previzualizează imediat pe un ecran de cel puțin 1024 px lățime. Panoul din stânga preia aspectul stilului Launcher ales pentru telefon.</p>
+        <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-lg border border-black/10 p-2.5 dark:border-white/15">
+          <input type="checkbox" checked={s.desktopImages} onChange={(e) => update({ ...s, desktopImages: e.target.checked })} className="mt-1" />
+          <span>
+            <span className="block text-sm font-semibold text-black dark:text-white">Imagini de fundal pe desktop (panoul din stânga)</span>
+            <span className="block text-xs text-black/55 dark:text-white/55">Oprit = panoul e doar în nuanțe de gri și negru, ca la Launcher 03, fără imagine, și în tema întunecată, și în cea luminoasă. Textul și meniul rămân la fel. Pe telefon nu se schimbă nimic.</span>
+          </span>
+        </label>
+      </Sect>
+
+      <Sect title="Player mic, Zeugnisse: coperta (imaginea capitolului / rubricii)">
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-black/10 p-2.5 dark:border-white/15">
+          <input type="checkbox" checked={s.testCoverImage} onChange={(e) => update({ ...s, testCoverImage: e.target.checked })} className="mt-1" />
+          <span>
+            <span className="block text-sm font-semibold text-black dark:text-white">Coperta ia imaginea capitolului, sau a rubricii dacă capitolul nu are</span>
+            <span className="block text-xs text-black/55 dark:text-white/55">Imaginea se alege în Mărturii → Rubrici. Dacă nu există nicio imagine, rămâne câmpul negru cu „R.” sau cu cifra capitolului.</span>
+          </span>
+        </label>
+        <p className="mb-1 mt-3 text-sm font-semibold text-black dark:text-white">Text peste imagine</p>
+        <Choice name="test-cover-text" value={s.testCoverText} options={TEST_COVER_TEXTS} onChange={(v) => update({ ...s, testCoverText: v })} />
       </Sect>
 
       <Sect title="Bara de jos: pictograma limbii (steag sau monocrom)">

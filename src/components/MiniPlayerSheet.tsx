@@ -16,6 +16,7 @@ import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 import { backCloseLeavingByLink } from '@/hooks/useBackClose';
 import { useTestimonyRubrics } from '@/hooks/useTestimonyRubrics';
 import { useSectionNames } from '@/hooks/useSectionNames';
+import { TestimonyEnrichProvider, chapterShort, useEnrich, useTestimonyEnrich } from '@/hooks/useTestimonyCover';
 import { useDurations, fmtDuration, sumDurations, type Dur } from '@/hooks/useDurations';
 import { fetchTestimonyGroups, type TestimonyGroups } from '@/lib/testimonyCatalog';
 import { useTrackTitles, useCategories, categoryOf } from '@/hooks/useTrackTitles';
@@ -236,6 +237,7 @@ function Row({
   lang: string;
 }) {
   const hubState = useAudioHub();
+  const et = useEnrich()(track);
   const now = active && hubState.playing;
   const done = active && hubState.ended;
   return (
@@ -243,7 +245,7 @@ function Row({
       {/* Piesa care ruleaza: atingerea o pune pe pauza (si invers), nu o reia de la capat. */}
       <button type="button" onClick={active && !onRemove ? () => hub.toggle() : onPlay} className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left" style={{ minHeight: 0 }} aria-label={`${done ? 'Replay' : now ? 'Pause' : 'Play'}: ${title}`}>
         <span className={`flex shrink-0 items-center justify-center text-center text-sm tabular-nums ${label ? 'w-6' : 'w-5'} ${active ? `font-bold ${pal.ink}` : pal.soft}`}>{now ? <Eq /> : label ?? n}</span>
-        <Cover src={track.imageUrl} size={46} radius={10} />
+        <Cover src={et.imageUrl} size={46} radius={10} info={et.cover} />
         <span className="min-w-0 flex-1">
           <span className={`block truncate text-sm font-semibold ${pal.ink}`}>{title || '\u00a0'}</span>
           <span className="flex items-center gap-2">
@@ -320,7 +322,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const track = s.track;
+  const raw = s.track;
   // Daca dedesubt mai e de derulat (lista de ascultare, serii, marturii), apare o sageata care o arata.
   useEffect(() => {
     const el = scroller.current;
@@ -333,11 +335,11 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
       window.clearTimeout(t);
       window.removeEventListener('resize', measure);
     };
-  }, [track?.slug, catalog, groups, s.queue.length]);
+  }, [raw?.slug, catalog, groups, s.queue.length]);
   useEffect(() => {
-    if (!track || !ui.offlineAudio) return;
+    if (!raw || !ui.offlineAudio) return;
     let alive = true;
-    void fetch(`/api/blog-audio?slug=${encodeURIComponent(track.audioSlug ?? track.slug)}&language=${lang}`)
+    void fetch(`/api/blog-audio?slug=${encodeURIComponent(raw.audioSlug ?? raw.slug)}&language=${lang}`)
       .then((r) => r.json())
       .then((d) => (d?.audioUrl ? hub.isOffline(d.audioUrl) : false))
       .then((v) => alive && setOffline(v ? 'saved' : 'idle'))
@@ -345,7 +347,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
     return () => {
       alive = false;
     };
-  }, [track, ui.offlineAudio, lang]);
+  }, [raw, ui.offlineAudio, lang]);
 
   const latest = useMemo(() => (catalog?.all ?? []).slice(0, 8), [catalog]);
   const all = useMemo<HubTrack[]>(() => {
@@ -357,15 +359,17 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
       ...(catalog?.series.flatMap((x) => x.tracks) ?? []),
       ...Object.values(groups ?? {}).flat(),
     ];
-    return [...(track ? [track] : []), ...list.map((x) => ({ ...x, lang }))];
-  }, [track, s.list, s.queue, catalog, latest, groups, lang]);
+    return [...(raw ? [raw] : []), ...list.map((x) => ({ ...x, lang }))];
+  }, [raw, s.list, s.queue, catalog, latest, groups, lang]);
   const titleOf = useTrackTitles(all, lang);
   const seriesTitle = useSeriesTitle(catalog ? catalog.series.map((x) => x.series) : null, lang);
   const sectionNames = useSectionNames(lang);
+  const enrich = useTestimonyEnrich(lang);
   const audioSlugs = useMemo(() => Array.from(new Set(all.map((x) => x.audioSlug ?? x.slug))), [all]);
   const durations = useDurations(audioSlugs, lang);
 
-  if (!track) return null;
+  if (!raw) return null;
+  const track = enrich(raw);
   const pal = palette(variant);
   const nav = getNav(s);
   const cat = categoryOf(cats, track, lang);
@@ -377,11 +381,11 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const activeHeading =
     s.listTitle ||
     (s.listId === 'custom' ? t.queue : s.listId === 'rec' ? t.recommended : s.listId === 'latest' ? t.latest : t.nowPlaying);
-  /** „Kapitel 1: Der alte Elisei …" -> „Kapitel 1"; „Prolog" ramane „Prolog". */
-  const chapterShort = (name?: string) => (name ?? '').split(/\s*[:–—]\s*/)[0].trim();
-  const trackChapter = track.chapterId ? chapterShort(track.chapter || sectionNames[track.chapterId]) : '';
-  const trackNum = track.chapterId ? String(track.num ?? 0).padStart(2, '0') : '';
   /** Sus: capitolul care ruleaza acum + lista din care face parte (in loc de „Hörliste"). */
+  const trackChapter = track.cover?.chapter ?? '';
+  const trackNum = track.cover?.num ?? '';
+  const testimoniesLabel = TESTIMONIES[lang];
+  const rubricName = track.cover?.rubric ?? '';
   const windowHeading = s.listId === 'custom' ? t.queue : trackChapter && s.listTitle ? `${trackChapter} - ${s.listTitle}` : activeHeading;
   /** Fara „Hörliste", lista care ruleaza sta sus; aceeasi lista nu se mai repeta mai jos. */
   const hideActive = (id: string) => !ui.queue && s.listId === id && s.list.length > 0;
@@ -444,10 +448,15 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
     </Link>
   );
 
+  const subtitle = trackChapter ? `${trackChapter.toUpperCase()} - ${trackNum} · ${rubricName ? `${rubricName} (${testimoniesLabel})` : testimoniesLabel}` : '';
   const catChip = (
     <div className="mt-1 flex min-w-0 items-center gap-2">
-      {cat && <span className={`truncate rounded-full border px-2 py-0.5 font-cinzel text-[10px] font-semibold uppercase tracking-[0.16em] ${pal.line} ${pal.ink}`}>{cat}</span>}
-      <span className={`truncate text-xs ${trackChapter ? 'font-semibold uppercase tracking-[0.12em]' : ''} ${pal.soft}`}>{trackChapter ? `${trackChapter} - ${trackNum}` : 'RADIKAL.'}</span>
+      {cat && !subtitle && <span className={`truncate rounded-full border px-2 py-0.5 font-cinzel text-[10px] font-semibold uppercase tracking-[0.16em] ${pal.line} ${pal.ink}`}>{cat}</span>}
+      {subtitle ? (
+        <Marquee text={subtitle} className={`min-w-0 flex-1 text-[11px] font-semibold tracking-[0.04em] ${pal.soft}`} />
+      ) : (
+        <span className={`truncate text-xs ${pal.soft}`}>RADIKAL.</span>
+      )}
     </div>
   );
 
@@ -466,7 +475,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
       case 'compact':
         return (
           <div className={`flex items-center gap-3 rounded-2xl p-3 ${pal.card}`}>
-            <Cover src={track.imageUrl} size={56} radius={14} />
+            <Cover src={track.imageUrl} size={56} radius={14} info={track.cover} />
             <div className="min-w-0 flex-1">
               <Marquee text={title} className={`font-cinzel text-base font-bold leading-snug ${pal.ink}`} />
               {catChip}
@@ -482,7 +491,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
                 className={`relative flex items-center justify-center rounded-full ${s.playing ? 'mini-spin' : 'mini-spin paused'}`}
                 style={{ width: coverSize, height: coverSize, background: 'radial-gradient(circle, #151515 0 38%, #0a0a0a 39% 41%, #1a1a1a 42% 60%, #0d0d0d 61% 100%)', boxShadow: '0 14px 40px rgba(0,0,0,0.35)' }}
               >
-                <Cover src={track.imageUrl} size={Math.round(coverSize * 0.62)} round />
+                <Cover src={track.imageUrl} size={Math.round(coverSize * 0.62)} round info={track.cover} />
                 <span className="absolute h-3 w-3 rounded-full bg-neutral-950 ring-2 ring-white/30" aria-hidden="true" />
               </div>
             </div>
@@ -525,7 +534,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
       case 'split':
         return (
           <div className="flex items-center gap-4">
-            <Cover src={track.imageUrl} size={128} radius={20} />
+            <Cover src={track.imageUrl} size={128} radius={20} info={track.cover} big />
             <div className="min-w-0 flex-1">
               {cat && <Cat name={cat} className={`mb-1 ${pal.soft}`} />}
               <p className={`line-clamp-4 font-cinzel text-lg font-bold leading-snug ${pal.ink}`}>{title || '\u00a0'}</p>
@@ -537,7 +546,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
         return (
           <>
             <div className="mb-4 flex justify-center" style={sepia}>
-              <Cover src={track.imageUrl} size={coverSize} radius={28} />
+              <Cover src={track.imageUrl} size={coverSize} radius={28} info={track.cover} big />
             </div>
             {titleCard}
           </>
@@ -559,6 +568,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const bigPlay = variant === 'vinyl' ? 64 : 72;
 
   return createPortal(
+    <TestimonyEnrichProvider value={enrich}>
     <div className="fixed inset-0 z-[9992] flex items-end justify-center" role="dialog" aria-modal="true">
       <button type="button" aria-label={t.close} onClick={onClose} className={`absolute inset-0 h-full w-full cursor-default ${GLOW[variant] !== undefined && variant !== 'cover' ? 'bg-black/25 backdrop-blur-2xl dark:bg-black/45' : 'bg-black/60 backdrop-blur-sm'} ${fx !== 'none' ? 'mini-sheet-back' : ''}`} />
       <div className="relative w-full max-w-md" style={{ transform: `translateY(${drag.dy}px)`, transition: drag.dragging ? 'none' : 'transform 0.25s ease' }}>
@@ -719,22 +729,36 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
               {s.list.length > 0 &&
                 section(
                   windowHeading,
-                  listWindow(s).map(({ track: x, index }) => (
-                    <Row
-                      key={`${x.slug}-${index}`}
-                      n={index + 1}
-                      label={x.chapterId ? String(x.num ?? 0).padStart(2, '0') : undefined}
-                      track={x}
-                      active={index === s.listIndex}
-                      title={titleOf({ ...x, lang })}
-                      category={x.table === 'testimonies' ? TESTIMONIES[lang] : catOf(x)}
-                      dur={durOf(x)}
-                      lang={lang}
-                      pal={pal}
-                      onPlay={() => (index === s.listIndex ? hub.toggle() : void hub.playFrom(s.listId, s.list, index))}
-                      onRemove={s.listId === 'custom' && index !== s.listIndex ? () => hub.removeFromQueue(index) : undefined}
-                    />
-                  )),
+                  listWindow(s).flatMap(({ track: x, index }, k, arr) => {
+                    const prev = k > 0 ? arr[k - 1].track : undefined;
+                    const nodes: React.ReactNode[] = [];
+                    // Cand lista trece intr-un alt capitol, se vede clar unde incepe.
+                    if (x.chapterId && prev?.chapterId !== x.chapterId) {
+                      nodes.push(
+                        <li key={`wch-${x.chapterId}-${index}`} className={`flex items-center gap-2 px-1 pb-0.5 pt-3 text-[11px] font-semibold uppercase tracking-[0.14em] ${pal.soft}`} aria-hidden="true">
+                          <span className="truncate">{chapterShort(x.chapter || sectionNames[x.chapterId])}</span>
+                          <span className="h-px flex-1 bg-current opacity-25" />
+                        </li>,
+                      );
+                    }
+                    nodes.push(
+                      <Row
+                        key={`${x.slug}-${index}`}
+                        n={index + 1}
+                        label={x.chapterId ? String(x.num ?? 0).padStart(2, '0') : undefined}
+                        track={x}
+                        active={index === s.listIndex}
+                        title={titleOf({ ...x, lang })}
+                        category={x.table === 'testimonies' ? TESTIMONIES[lang] : catOf(x)}
+                        dur={durOf(x)}
+                        lang={lang}
+                        pal={pal}
+                        onPlay={() => (index === s.listIndex ? hub.toggle() : void hub.playFrom(s.listId, s.list, index))}
+                        onRemove={s.listId === 'custom' && index !== s.listIndex ? () => hub.removeFromQueue(index) : undefined}
+                      />,
+                    );
+                    return nodes;
+                  }),
                   'queue',
                 )}
             </>
@@ -831,7 +855,8 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
         )}
       </div>
       </div>
-    </div>,
+    </div>
+    </TestimonyEnrichProvider>,
     document.body,
   );
 }

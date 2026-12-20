@@ -11,6 +11,8 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 import { useBackClose, backCloseLeavingByLink } from '@/hooks/useBackClose';
 import { useTrackTitles, useCategories, categoryOf } from '@/hooks/useTrackTitles';
+import { useTestimonyEnrich } from '@/hooks/useTestimonyCover';
+import { fetchCatalog } from '@/lib/audioCatalog';
 import { Cover, PlayIcon, ReplayIcon, fmt } from '@/components/MiniPlayerParts';
 import ModernSheet from '@/components/MiniPlayerSheet';
 
@@ -177,6 +179,7 @@ export default function MiniPlayer() {
   const lang = (['de', 'en', 'ro', 'ru'].includes(language) ? language : 'de') as keyof typeof T;
   const t = T[lang];
   const cats = useCategories();
+  const enrich = useTestimonyEnrich(lang);
   const [open, setOpen] = useState(false);
   // „Inapoi" de pe telefon minimizeaza fereastra playerului, nu iese din aplicatie.
   useBackClose(open, () => setOpen(false));
@@ -205,13 +208,16 @@ export default function MiniPlayer() {
     };
   }, [visible, ui.miniPlayer]);
 
-  // Dupa ✕: ramane o mica „ureche” (casti) pe margine; o atingere readuce playerul unde era.
-  const showStub = mounted && ui.miniPlayer !== 'off' && !s.track && Boolean(s.closed) && !s.external;
-  if (!visible && showStub && s.closed) {
+  // Casca din stanga e mereu la indemana (cat timp playerul mic nu e dezactivat si nu ruleaza altceva): readuce playerul sau, daca nu s-a ascultat nimic, porneste cel mai nou blog.
+  const showStub = mounted && ui.miniPlayer !== 'off' && !s.track && !s.external;
+  if (!visible && showStub) {
     return (
       <button
         type="button"
-        onClick={() => hub.reopen()}
+        onClick={() => {
+          if (s.closed) return hub.reopen();
+          void fetchCatalog().then((c) => c.all[0] && hub.reopen({ ...c.all[0], lang }));
+        }}
         data-testid="mini-stub"
         aria-label={t.reopen}
         title={t.reopen}
@@ -227,7 +233,7 @@ export default function MiniPlayer() {
     );
   }
   if (!visible) return null;
-  const track = s.track as NonNullable<typeof s.track>;
+  const track = enrich(s.track as NonNullable<typeof s.track>);
   const style = ui.miniPlayer;
   const pct = s.duration > 0 ? Math.min(100, (s.position / s.duration) * 100) : 0;
   const title = titleOf(track) || '\u00a0';
@@ -282,7 +288,8 @@ export default function MiniPlayer() {
   );
   const sub = (
     <span className={`block truncate text-[10px] ${softCls}`}>
-      RADIKAL.{cat ? ` · ${t.category}: ${cat}` : ''}
+      {track.cover?.chapter ? `${track.cover.chapter.toUpperCase()} - ${track.cover.num}` : 'RADIKAL.'}
+      {cat && !track.cover ? ` · ${t.category}: ${cat}` : ''}
       {s.loading ? ` · ${s.buildPct}%` : ''}
       {s.error ? ` · ${t.unavailable}` : ''}
       {s.list.length - s.listIndex - 1 > 0 ? ` · +${s.list.length - s.listIndex - 1}` : ''}
@@ -308,7 +315,7 @@ export default function MiniPlayer() {
       body = (
         <div className="relative flex items-center gap-3 px-3 py-1.5">
           {bar('h-[2px]')}
-          <Cover src={track.imageUrl} size={38} />
+          <Cover src={track.imageUrl} info={track.cover} size={38} />
           {titleBtn()}
           {playBtn(36)}
           {closeBtn(30)}
@@ -319,7 +326,7 @@ export default function MiniPlayer() {
       wrap = 'left-1/2 w-[min(92vw,380px)] -translate-x-1/2 rounded-full border border-black/10 bg-white/90 shadow-lg backdrop-blur-xl dark:border-white/15 dark:bg-black/80';
       body = (
         <div className="relative flex items-center gap-2 overflow-hidden rounded-full p-1.5 pr-1.5">
-          <Cover src={track.imageUrl} size={38} round />
+          <Cover src={track.imageUrl} info={track.cover} size={38} round />
           {titleBtn()}
           {playBtn(34)}
           {closeBtn(28)}
@@ -330,7 +337,7 @@ export default function MiniPlayer() {
       wrap = 'left-1/2 w-[min(92vw,380px)] -translate-x-1/2 rounded-full border border-white/20 bg-white/35 shadow-lg backdrop-blur-2xl dark:border-white/10 dark:bg-black/35';
       body = (
         <div className="relative flex items-center gap-2 overflow-hidden rounded-full p-1.5 pr-1.5">
-          <Cover src={track.imageUrl} size={38} round />
+          <Cover src={track.imageUrl} info={track.cover} size={38} round />
           {titleBtn()}
           {playBtn(34)}
           {closeBtn(28)}
@@ -342,7 +349,7 @@ export default function MiniPlayer() {
       body = (
         <div>
           <div className="flex items-center gap-3">
-            <Cover src={track.imageUrl} size={56} />
+            <Cover src={track.imageUrl} info={track.cover} size={56} />
             <button type="button" onClick={() => setOpen(true)} className="min-w-0 flex-1 text-left" style={{ minHeight: 0, minWidth: 0 }}>
               <span className="line-clamp-2 font-cinzel text-[13px] font-semibold leading-snug text-black dark:text-white">{title}</span>
               {sub}
@@ -373,7 +380,7 @@ export default function MiniPlayer() {
       wrap = 'force-white-text left-1/2 w-[min(92vw,360px)] -translate-x-1/2 rounded-full border border-white/15 bg-black shadow-2xl';
       body = (
         <div className="relative flex items-center gap-2 overflow-hidden rounded-full p-1.5">
-          <Cover src={track.imageUrl} size={38} round />
+          <Cover src={track.imageUrl} info={track.cover} size={38} round />
           {titleBtn()}
           {playBtn(34)}
           {closeBtn(28)}
@@ -400,7 +407,7 @@ export default function MiniPlayer() {
       wrap = 'left-1/2 w-[min(92vw,380px)] -translate-x-1/2 rounded-full border-[1.5px] border-black bg-white/55 backdrop-blur-md dark:border-white dark:bg-black/40';
       body = (
         <div className="relative flex items-center gap-2 overflow-hidden rounded-full p-1.5">
-          <Cover src={track.imageUrl} size={36} round />
+          <Cover src={track.imageUrl} info={track.cover} size={36} round />
           {titleBtn()}
           {playBtn(32)}
           {closeBtn(28)}
@@ -412,7 +419,7 @@ export default function MiniPlayer() {
       body = (
         <div className="flex items-center gap-1.5 p-1.5">
           <button type="button" onClick={() => setOpen(true)} aria-label={title} style={{ minHeight: 0, minWidth: 0 }} className="shrink-0">
-            <Cover src={track.imageUrl} size={40} round />
+            <Cover src={track.imageUrl} info={track.cover} size={40} round />
           </button>
           {playBtn(34)}
           {closeBtn(26)}
@@ -428,7 +435,7 @@ export default function MiniPlayer() {
       body = (
         <div className="relative flex items-stretch">
           <div className="flex items-center border-r border-dashed border-black/25 px-2.5 py-2 dark:border-white/25">
-            <Cover src={track.imageUrl} size={44} radius={8} />
+            <Cover src={track.imageUrl} info={track.cover} size={44} radius={8} />
           </div>
           <div className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-2">
             {titleBtn()}
@@ -450,7 +457,7 @@ export default function MiniPlayer() {
             style={{ minHeight: 0, minWidth: 0 }}
             className={`block h-full w-full overflow-hidden rounded-full border-2 border-black/20 shadow-xl dark:border-white/30 ${s.playing ? 'mini-spin' : 'mini-spin paused'}`}
           >
-            <Cover src={track.imageUrl} size={64} round />
+            <Cover src={track.imageUrl} info={track.cover} size={64} round />
           </button>
           <button
             type="button"

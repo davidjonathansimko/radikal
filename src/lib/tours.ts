@@ -27,10 +27,10 @@ const miniPlayerStep = (zeugnisse: boolean): TourStep => ({
   title: { de: 'Der kleine Player', en: 'The mini player', ro: 'Playerul mic', ru: 'Мини-плеер' },
   text: join(
     {
-      de: 'Solange etwas läuft, bleibt dieser Player unten, auch wenn du die Seite wechselst. Mit dem X schließt du ihn; am linken Rand bleibt ein kleines „R.“, das ihn wieder öffnet.',
-      en: 'While something plays, this player stays at the bottom, even when you change pages. Close it with the X; a small “R.” stays on the left edge to bring it back.',
-      ro: 'Cât timp rulează ceva, acest player rămâne jos, chiar dacă schimbi pagina. Îl închizi cu X; pe marginea stângă rămâne un mic „R.” care îl readuce.',
-      ru: 'Пока что-то играет, этот плеер остаётся внизу, даже при смене страницы. Закройте его крестиком; слева останется маленькая «R.», которая вернёт его.',
+      de: 'Solange etwas läuft, bleibt dieser Player unten, auch wenn du die Seite wechselst. Mit dem X schließt du ihn; am linken Rand bleibt immer ein kleines Kopfhörer-Symbol, das ihn wieder öffnet.',
+      en: 'While something plays, this player stays at the bottom, even when you change pages. Close it with the X; a small headphones icon always stays on the left edge to bring it back.',
+      ro: 'Cât timp rulează ceva, acest player rămâne jos, chiar dacă schimbi pagina. Îl închizi cu X; pe marginea stângă rămâne mereu o mică iconiță cu căști, care îl readuce.',
+      ru: 'Пока что-то играет, этот плеер остаётся внизу, даже при смене страницы. Закройте его крестиком; слева всегда остаётся значок наушников, который вернёт его.',
     },
     zeugnisse
       ? {

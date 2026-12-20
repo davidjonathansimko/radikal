@@ -39,6 +39,8 @@ export type LangIcon = 'flag' | 'globe' | 'code';
 export type ListStyle = 'auto' | 'launcher' | 'classic';
 /** Butonul Play al playerului mic: alb/negru plin sau transparent (sticla). */
 export type PlayBtn = 'solid' | 'glass';
+/** Pe coperta playerului, pentru Zeugnisse: nimic, cifra romana, „KAPITEL 1 / 05" sau si numele rubricii deasupra. */
+export type TestCoverText = 'roman' | 'chapter' | 'chapterRubric' | 'none';
 
 export interface UiSettings extends Record<UiToggleKey, boolean> {
   appLayout: AppLayout;
@@ -50,6 +52,11 @@ export interface UiSettings extends Record<UiToggleKey, boolean> {
   /** Launcher 04: fontul versetului de pe prima pagina. */
   heroVerseStyle: HeroVerseStyle;
   playBtn: PlayBtn;
+  /** Desktop 02: imaginea de fundal a panoului din stanga (false = doar nuanta de negru, ca la Launcher 03). */
+  desktopImages: boolean;
+  /** Playerul mic, Zeugnisse: coperta ia imaginea capitolului / rubricii (daca exista). */
+  testCoverImage: boolean;
+  testCoverText: TestCoverText;
   /** Pagina principala in stil Launcher: arata „Vers des Tages" in lista rubricilor. */
   homeVerseItem: boolean;
   /** Pagina principala in stil Launcher: arata „Kontakt" in lista rubricilor (ramane mereu in „Mehr"). */
@@ -86,6 +93,9 @@ export const UI_DEFAULTS: UiSettings = {
   listStyleTests: 'auto',
   heroVerseStyle: 'elegant',
   playBtn: 'solid',
+  desktopImages: false,
+  testCoverImage: true,
+  testCoverText: 'roman',
   homeVerseItem: true,
   homeContact: false,
   featuredBlogId: '',
@@ -189,6 +199,13 @@ export const LIST_STYLES: { id: ListStyle; title: string; text: string }[] = [
   { id: 'auto', title: 'Automat (ca până acum)', text: 'Dacă ai ales un Launcher, paginile Blogs și Zeugnisse sunt în stilul lui (listă curată, cu alfabetul „val”); la „Clasic” rămân ca până acum.' },
   { id: 'launcher', title: 'Mereu lista curată (stil Launcher 01 / Spotify)', text: 'Blogs și Zeugnisse arată ca la Launcher 01, indiferent de launcherul ales pentru pagina principală (și la Clasic). Doar pe telefon.' },
   { id: 'classic', title: 'Mereu lista clasică', text: 'Blogs și Zeugnisse arată ca înainte de launchere, chiar dacă pagina principală e în stil Launcher.' },
+];
+
+export const TEST_COVER_TEXTS: { id: TestCoverText; title: string; text: string }[] = [
+  { id: 'roman', title: 'Cifra romană a capitolului (I, II, III… P la Prolog)', text: 'Peste imagine apare doar cifra romană; în listă, la fel, mică.' },
+  { id: 'chapter', title: 'Capitolul și numărul („KAPITEL 1” și dedesubt „05”)', text: 'Pe coperta mare apar numele capitolului și numărul mărturiei; în liste rămâne cifra romană.' },
+  { id: 'chapterRubric', title: 'Ca mai sus + numele rubricii („Zeugnisse: Auch heute noch!”)', text: 'Deasupra capitolului apare și rubrica principală.' },
+  { id: 'none', title: 'Fără text peste imagine', text: 'Doar imaginea (sau „R.” dacă nu există).' },
 ];
 
 export const PLAY_BTNS: { id: PlayBtn; title: string; text: string }[] = [
@@ -401,6 +418,9 @@ function normalize(v: Partial<UiSettings> | null | undefined): UiSettings {
     listStyleTests: ONE_OF(o.listStyleTests ?? o.listStyle, ['auto', 'launcher', 'classic'] as const, UI_DEFAULTS.listStyleTests),
     heroVerseStyle: ONE_OF(o.heroVerseStyle, HERO_VERSE_STYLES.map((x) => x.id), UI_DEFAULTS.heroVerseStyle),
     playBtn: ONE_OF(o.playBtn, ['solid', 'glass'] as const, UI_DEFAULTS.playBtn),
+    desktopImages: typeof o.desktopImages === 'boolean' ? o.desktopImages : UI_DEFAULTS.desktopImages,
+    testCoverImage: typeof o.testCoverImage === 'boolean' ? o.testCoverImage : UI_DEFAULTS.testCoverImage,
+    testCoverText: ONE_OF(o.testCoverText, ['roman', 'chapter', 'chapterRubric', 'none'] as const, UI_DEFAULTS.testCoverText),
     homeVerseItem: typeof o.homeVerseItem === 'boolean' ? o.homeVerseItem : UI_DEFAULTS.homeVerseItem,
     homeContact: typeof o.homeContact === 'boolean' ? o.homeContact : UI_DEFAULTS.homeContact,
     featuredBlogId: typeof o.featuredBlogId === 'string' ? o.featuredBlogId : '',

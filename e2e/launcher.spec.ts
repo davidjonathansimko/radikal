@@ -334,3 +334,21 @@ test('desktop 02: panou fix in stanga cu rubricile, spatiu de lectura in dreapta
   await expect(panel).toBeVisible();
   await expect(panel.locator('a[href="/blogs"]')).toHaveAttribute('aria-current', 'page');
 });
+
+test('desktop 02: imaginea de fundal a panoului apare doar daca e pornita din admin', async ({ page }) => {
+  await setup(page, 'launcher4', { desktopLayout: 'split' }, { width: 1366, height: 800 });
+  await page.goto('/');
+  const panel = page.getByTestId('desktop-split-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('img:not([alt="Radikal Logo"])')).toHaveCount(0);
+  await page.unroute('**/rest/v1/site_content*');
+  await setup(page, 'launcher4', { desktopLayout: 'split', desktopImages: true }, { width: 1366, height: 800 });
+  await page.goto('/');
+  await expect(panel.locator('img:not([alt="Radikal Logo"])').first()).toBeAttached();
+});
+
+test('player mic: casca din stanga e mereu la indemana, chiar daca nu s-a ascultat nimic', async ({ page }) => {
+  await setup(page, 'launcher', { miniPlayer: 'bar', miniPlayerSheet: 'modern' });
+  await page.goto('/');
+  await expect(page.getByTestId('mini-stub')).toBeVisible();
+});

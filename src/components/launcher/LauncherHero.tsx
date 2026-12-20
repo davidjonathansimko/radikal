@@ -267,7 +267,7 @@ export default function LauncherHero({ verse, reference, enabledPages, instant, 
         <div
           ref={moreRef}
           className="absolute inset-x-0 z-10 flex justify-center transition-[bottom] duration-500 ease-out"
-          style={{ bottom: 'calc(var(--bar-space, 84px) + var(--mini-space, 0px) + 18px + clamp(0px, var(--mini-space, 0px), 1px) * 20)' }}
+          style={{ bottom: 'calc(var(--bar-space, 84px) + var(--mini-space, 0px) + 18px + clamp(0px, var(--mini-space, 0px), 1px) * 6)' }}
         >
           <button
             type="button"

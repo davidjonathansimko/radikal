@@ -69,7 +69,7 @@ export default function DesktopSplit() {
 
   const variant = ui.appLayout;
   const imageStyle = IMAGE_STYLE[variant];
-  const photo = imageStyle ? launcherImage(imageStyle, mode, ui.launcherBgs[`${imageStyle}-${mode}`], ui.launcherCustom[`${imageStyle}-${mode}`]) : null;
+  const photo = imageStyle && ui.desktopImages ? launcherImage(imageStyle, mode, ui.launcherBgs[`${imageStyle}-${mode}`], ui.launcherCustom[`${imageStyle}-${mode}`]) : null;
   const dark = photo ? photo.tone === 'dark' : false;
   const swiss = variant === 'launcher7';
   const sketch = variant === 'launcher9';
@@ -104,7 +104,7 @@ export default function DesktopSplit() {
             <div className={`absolute inset-0 ${dark ? 'bg-black/45' : 'bg-white/40'}`} />
           </div>
         )}
-        {variant === 'launcher3' && <LauncherFog height={600} light={0.17} dark={0.17} />}
+        {(variant === 'launcher3' || (imageStyle && !photo)) && <LauncherFog height={600} light={0.17} dark={0.17} />}
 
         <div className={`relative flex h-full flex-col ${focused ? 'items-center px-0 py-6' : 'px-10 py-8'}`}>
           <Link href="/" className="mb-8 block shrink-0" aria-label="RADIKAL.">

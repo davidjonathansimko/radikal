@@ -4,6 +4,7 @@
 
 import React, { useRef, useState } from 'react';
 import Image from 'next/image';
+import type { CoverInfo } from '@/hooks/useTestimonyCover';
 
 /** Glisarea in jos din mijlocul de sus al ferestrei o inchide (ca butonul ✕). */
 export function useSheetDrag(onClose: () => void) {
@@ -68,13 +69,42 @@ export function ReplayIcon({ size = 18 }: { size?: number }) {
   );
 }
 
-export function Cover({ src, size, round = false, radius }: { src?: string | null; size: number; round?: boolean; radius?: number }) {
+/**
+ * Coperta. Cu `info` (Zeugnisse) apare peste imagine cifra romana a capitolului; la coperta mare (`big`) si textul ales in admin.
+ * Fara imagine, textul sta pe un camp negru.
+ */
+export function Cover({ src, size, round = false, radius, info, big = false }: { src?: string | null; size: number; round?: boolean; radius?: number; info?: CoverInfo | null; big?: boolean }) {
+  const show = Boolean(info && info.mode !== 'none' && info.badge);
+  const lines = show && big && info && (info.mode === 'chapter' || info.mode === 'chapterRubric');
   return (
     <span
-      className={`relative block shrink-0 overflow-hidden bg-black/20 ${round ? 'rounded-full' : radius ? '' : 'rounded-md'}`}
+      className={`relative block shrink-0 overflow-hidden ${!src && show ? 'bg-neutral-900' : 'bg-black/20'} ${round ? 'rounded-full' : radius ? '' : 'rounded-md'}`}
       style={{ width: size, height: size, borderRadius: round ? undefined : radius }}
     >
-      {src ? <Image src={src} alt="" fill sizes={`${size}px`} className="object-cover" /> : <span className="flex h-full w-full items-center justify-center font-cinzel text-xs font-bold text-white/80">R.</span>}
+      {src ? <Image src={src} alt="" fill sizes={`${size}px`} className="object-cover" /> : !show ? <span className="flex h-full w-full items-center justify-center font-cinzel text-xs font-bold text-white/80">R.</span> : null}
+      {show && info && (
+        <span className={`force-white-text absolute inset-0 flex flex-col items-center justify-center text-center font-cinzel ${src ? 'bg-black/40' : ''}`} style={{ textShadow: '0 1px 8px rgba(0,0,0,0.6)' }}>
+          {lines ? (
+            <>
+              {info.mode === 'chapterRubric' && info.rubric && (
+                <span className="mb-1 max-w-[88%] font-semibold uppercase leading-tight tracking-[0.14em]" style={{ fontSize: Math.max(9, size * 0.055) }}>
+                  {info.rubric}
+                </span>
+              )}
+              <span className="max-w-[90%] font-bold uppercase leading-tight tracking-[0.1em]" style={{ fontSize: Math.max(12, size * 0.12) }}>
+                {info.chapter}
+              </span>
+              <span className="font-light leading-none tabular-nums" style={{ fontSize: Math.max(18, size * 0.24), marginTop: size * 0.03 }}>
+                {info.num}
+              </span>
+            </>
+          ) : (
+            <span className="font-semibold leading-none" style={{ fontSize: Math.max(11, size * (big ? 0.34 : 0.46)) }}>
+              {info.badge}
+            </span>
+          )}
+        </span>
+      )}
     </span>
   );
 }

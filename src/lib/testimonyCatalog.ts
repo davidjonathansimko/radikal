@@ -11,7 +11,16 @@ type Result = PromiseLike<{ data: unknown; error: unknown }>;
 
 let cache: Promise<Record<string, Record<string, unknown>[]>> | null = null;
 
-const SECTION_COLUMNS = ['id, parent_id', 'id'];
+/** Despre o marturie: capitolul ei, numarul din capitol, rubrica principala si imaginea (a capitolului, apoi a rubricii). */
+export interface TestimonyMeta {
+  chapterId: string;
+  num: number;
+  rubricId: string;
+  image: string | null;
+}
+let metaBySlug: Record<string, TestimonyMeta> = {};
+
+const SECTION_COLUMNS = ['id, parent_id, image_url', 'id, parent_id', 'id'];
 const TESTIMONY_COLUMNS = [
   'id, slug, title, title_de, title_en, title_ru, image_url, created_at, category_ids, section_ids, sort_order',
   'id, slug, title, title_de, title_en, title_ru, image_url, created_at, category_ids, section_ids',
@@ -66,13 +75,29 @@ function fetchFullGroups(): Promise<Record<string, Record<string, unknown>[]>> {
       );
 
       const children = new Map<string, string[]>();
+      const parentOf = new Map<string, string>();
+      const imageOf = new Map<string, string>();
       const roots: string[] = [];
       for (const s of sections) {
         const id = s.id as string;
         const parent = (s.parent_id as string | null | undefined) ?? null;
-        if (parent) children.set(parent, [...(children.get(parent) ?? []), id]);
-        else roots.push(id);
+        if (typeof s.image_url === 'string' && s.image_url) imageOf.set(id, s.image_url);
+        if (parent) {
+          children.set(parent, [...(children.get(parent) ?? []), id]);
+          parentOf.set(id, parent);
+        } else roots.push(id);
       }
+      /** Imaginea capitolului; daca nu are, a rubricii de deasupra. */
+      const sectionImage = (id: string): string | null => {
+        let cur: string | undefined = id;
+        for (let i = 0; cur && i < 6; i += 1) {
+          const img = imageOf.get(cur);
+          if (img) return img;
+          cur = parentOf.get(cur);
+        }
+        return null;
+      };
+      const meta: Record<string, TestimonyMeta> = {};
       const bySection = new Map<string, Record<string, unknown>[]>();
       for (const r of rows) {
         for (const sid of (r.section_ids as string[] | null) ?? []) bySection.set(sid, [...(bySection.get(sid) ?? []), r]);
@@ -92,12 +117,15 @@ function fetchFullGroups(): Promise<Record<string, Record<string, unknown>[]>> {
             if (seen.has(key)) continue;
             seen.add(key);
             // Capitolul in care sta si numarul din capitol (de la 0), pentru afisarea „00, 01, 02”.
-            list.push({ ...r, _chapterId: id, _num: n++ });
+            list.push({ ...r, _chapterId: id, _num: n });
+            meta[`m-${r.slug as string}`] = { chapterId: id, num: n, rubricId: root, image: sectionImage(id) };
+            n += 1;
           }
         };
         walk(root);
         out[root] = list;
       }
+      metaBySlug = meta;
       return out;
     } catch {
       cache = null;
@@ -105,6 +133,12 @@ function fetchFullGroups(): Promise<Record<string, Record<string, unknown>[]>> {
     }
   })();
   return cache;
+}
+
+/** Capitol, numar, rubrica si imagine pentru fiecare marturie (cheia e `m-<slug>`, ca slug-ul audio). */
+export async function fetchTestimonyMeta(): Promise<Record<string, TestimonyMeta>> {
+  await fetchFullGroups();
+  return metaBySlug;
 }
 
 /** Pentru playerul mic: prima parte a fiecarei rubrici, ca fereastra sa ramana usoara. */

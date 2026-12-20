@@ -576,9 +576,9 @@ export const hub = {
     }
   },
 
-  /** „Urechea” R.: playerul revine, pe pauza, unde era (piesa, locul ramas si lista). */
-  reopen() {
-    const c = state.closed;
+  /** „Urechea” (casti): playerul revine, pe pauza, unde era (piesa, locul ramas si lista). Fara nimic inchis inainte, porneste de la piesa data (`fallback`). */
+  reopen(fallback?: HubTrack) {
+    const c: ClosedPlayer | null = state.closed ?? (fallback ? { track: fallback, list: [fallback], listIndex: 0, listId: 'single', listTitle: '' } : null);
     if (!c || state.external) return;
     emit({
       track: { ...c.track, lang: hubLang },

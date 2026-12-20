@@ -154,7 +154,7 @@ export default function InstallAppPrompt() {
       aria-label={t.title}
       className="fixed inset-x-0 bottom-0 z-[9998] p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] animate-slide-up"
     >
-      <div className="mx-auto flex max-w-md items-center gap-3 rounded-xl border border-white/15 bg-black/90 p-3 text-white shadow-2xl backdrop-blur-sm">
+      <div className="force-white-text mx-auto flex max-w-md items-center gap-3 rounded-xl border border-white/15 bg-black/90 p-3 text-white shadow-2xl backdrop-blur-sm">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icons/icon-192.png" alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-lg" />
         <div className="min-w-0 flex-1">

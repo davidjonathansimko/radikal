@@ -115,6 +115,8 @@ export default function AdminPage() {
   }, [mainTab, subTab]);
 
   // La intoarcerea in admin (de pe pagina principala etc.) pagina se aseaza exact unde erai: acelasi loc de derulare.
+  // Continutul si listele se incarca in pasi si isi schimba inaltimea, asa ca pozitia se reaplica (instant, nu animat)
+  // pana atingi ecranul sau pana trec ~5 secunde; cat timp se asaza, nu se salveaza nimic.
   useEffect(() => {
     if (initialLoading || !isAdmin) return;
     const key = `radikalAdminScroll:${mainTab}:${subTab}`;
@@ -125,32 +127,43 @@ export default function AdminPage() {
     } catch {
       /* nu conteaza */
     }
-    let tries = 0;
-    let timer = 0;
-    if (saved > 0) {
-      timer = window.setInterval(() => {
-        tries += 1;
-        // Continutul vine in pasi: asteptam sa fie destul de inalt.
-        if (document.documentElement.scrollHeight - window.innerHeight >= saved || tries > 20) {
-          window.clearInterval(timer);
-          window.scrollTo(0, saved);
-        }
-      }, 150);
+    let settling = saved > 0;
+    let interval = 0;
+    let stopTimer = 0;
+    const touchEvents = ['touchstart', 'pointerdown', 'wheel', 'keydown'] as const;
+    const stopSettling = () => {
+      settling = false;
+      window.clearInterval(interval);
+      window.clearTimeout(stopTimer);
+      touchEvents.forEach((ev) => window.removeEventListener(ev, stopSettling));
+    };
+    if (settling) {
+      const place = () => {
+        const reachable = document.documentElement.scrollHeight - window.innerHeight;
+        const target = Math.min(saved, Math.max(0, reachable));
+        if (Math.abs(window.scrollY - target) > 2) window.scrollTo({ top: target, behavior: 'instant' });
+      };
+      place();
+      interval = window.setInterval(place, 120);
+      stopTimer = window.setTimeout(stopSettling, 5000);
+      touchEvents.forEach((ev) => window.addEventListener(ev, stopSettling, { passive: true, once: true }));
     }
     let pending = 0;
+    const save = () => {
+      if (settling) return;
+      try {
+        localStorage.setItem(key, JSON.stringify({ y: window.scrollY, at: Date.now() }));
+      } catch {
+        /* nu conteaza */
+      }
+    };
     const onScroll = () => {
       window.clearTimeout(pending);
-      pending = window.setTimeout(() => {
-        try {
-          localStorage.setItem(key, JSON.stringify({ y: window.scrollY, at: Date.now() }));
-        } catch {
-          /* nu conteaza */
-        }
-      }, 250);
+      pending = window.setTimeout(save, 120);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
-      window.clearInterval(timer);
+      stopSettling();
       window.clearTimeout(pending);
       window.removeEventListener('scroll', onScroll);
     };
