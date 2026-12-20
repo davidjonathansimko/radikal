@@ -27,6 +27,7 @@ import { paginateText } from '@/lib/paginateText';
 import { shareVerseImage, IMAGE_SAVED } from '@/lib/shareImage';
 import { createClient } from '@/lib/supabase';
 import { isAdminUser } from '@/lib/isAdmin';
+import { hub } from '@/lib/audioHub';
 import { useAppFullscreen, useCleanScreen } from '@/lib/appFullscreen';
 import RadikalSignature from '@/components/RadikalSignature';
 import ImageEffectLayers, { DEFAULT_IMAGE_EFFECTS } from '@/components/ImageEffectLayers';
@@ -985,6 +986,13 @@ export default function ReelsModal({ isOpen, onClose, startReelId, reelIds }: Re
   const { tapLight } = useHaptic();
   const { reduced: reduceMotion } = useReducedMotion();
   const { play: playAudio, stop: stopAudio } = useReelAudio();
+  // Reels are muzica lui: ce asculti in playerul mic se pune pe pauza si playerul se ascunde cat timp reels e deschis.
+  // La iesire playerul reapare pe pauza, iar tu apesi Play daca vrei sa continui.
+  useEffect(() => {
+    if (!isOpen) return;
+    hub.beginExternal();
+    return () => hub.endExternal();
+  }, [isOpen]);
   // Pasul 2708019 — reels-ul este MEREU pe fundal întunecat, oricare ar fi
   // tema aleasă de cititor. Imaginile din spate sunt gândite pentru negru;
   // pe alb se pierdea tot rostul lor.

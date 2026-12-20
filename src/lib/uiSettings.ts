@@ -40,7 +40,42 @@ export type ListStyle = 'auto' | 'launcher' | 'classic';
 /** Butonul Play al playerului mic: alb/negru plin sau transparent (sticla). */
 export type PlayBtn = 'solid' | 'glass';
 /** Pe coperta playerului, pentru Zeugnisse: nimic, cifra romana, „KAPITEL 1 / 05" sau si numele rubricii deasupra. */
-export type TestCoverText = 'roman' | 'chapter' | 'chapterRubric' | 'none';
+export type TestCoverText = 'roman' | 'chapter' | 'chapterRubric' | 'numeral' | 'poster' | 'none';
+
+/** Muzica de fundal care se aude sub vocea din Zeugnisse (alegi melodia, volumul si unde se aude). */
+export interface TestMusic {
+  enabled: boolean;
+  /** Adresa melodiei (incarcata sau luata de la Reels). */
+  url: string;
+  /** 0-100. */
+  volume: number;
+  /** `all` = la toate marturiile; `selected` = doar la rubricile / capitolele / marturiile alese. */
+  scope: 'all' | 'selected';
+  sectionIds: string[];
+  slugs: string[];
+  /** Porneste si se stinge lin. */
+  fade: boolean;
+  /** true = melodia reincepe la fiecare marturie; false = curge neintrerupt prin toata lista. */
+  restart: boolean;
+}
+
+export const TEST_MUSIC_DEFAULTS: TestMusic = { enabled: false, url: '', volume: 15, scope: 'all', sectionIds: [], slugs: [], fade: true, restart: false };
+
+function normalizeMusic(v: unknown): TestMusic {
+  const o = (v && typeof v === 'object' ? v : {}) as Partial<TestMusic>;
+  const strings = (x: unknown) => (Array.isArray(x) ? x.filter((i): i is string => typeof i === 'string').slice(0, 2000) : []);
+  const vol = Number(o.volume);
+  return {
+    enabled: o.enabled === true,
+    url: typeof o.url === 'string' ? o.url : '',
+    volume: Number.isFinite(vol) ? Math.min(100, Math.max(0, Math.round(vol))) : TEST_MUSIC_DEFAULTS.volume,
+    scope: o.scope === 'selected' ? 'selected' : 'all',
+    sectionIds: strings(o.sectionIds),
+    slugs: strings(o.slugs),
+    fade: o.fade !== false,
+    restart: o.restart === true,
+  };
+}
 
 export interface UiSettings extends Record<UiToggleKey, boolean> {
   appLayout: AppLayout;
@@ -57,6 +92,7 @@ export interface UiSettings extends Record<UiToggleKey, boolean> {
   /** Playerul mic, Zeugnisse: coperta ia imaginea capitolului / rubricii (daca exista). */
   testCoverImage: boolean;
   testCoverText: TestCoverText;
+  testMusic: TestMusic;
   /** Pagina principala in stil Launcher: arata „Vers des Tages" in lista rubricilor. */
   homeVerseItem: boolean;
   /** Pagina principala in stil Launcher: arata „Kontakt" in lista rubricilor (ramane mereu in „Mehr"). */
@@ -96,6 +132,7 @@ export const UI_DEFAULTS: UiSettings = {
   desktopImages: false,
   testCoverImage: true,
   testCoverText: 'roman',
+  testMusic: TEST_MUSIC_DEFAULTS,
   homeVerseItem: true,
   homeContact: false,
   featuredBlogId: '',
@@ -202,7 +239,9 @@ export const LIST_STYLES: { id: ListStyle; title: string; text: string }[] = [
 ];
 
 export const TEST_COVER_TEXTS: { id: TestCoverText; title: string; text: string }[] = [
-  { id: 'roman', title: 'Cifra romană a capitolului (I, II, III… P la Prolog)', text: 'Peste imagine apare doar cifra romană; în listă, la fel, mică.' },
+  { id: 'roman', title: 'Cifra romană a capitolului (I, II, III… P la Prolog)', text: 'Peste imagine apare doar cifra romană, mare și clară.' },
+  { id: 'numeral', title: 'Cifră mare + rubrica (fără număr repetat)', text: 'Cifra romană în centru, cu o linie fină și numele rubricii dedesubt. Numărul mărturiei (00, 01…) apare doar în titlu, nu și pe copertă.' },
+  { id: 'poster', title: 'Afiș: imaginea curată, capitolul și rubrica jos', text: 'Imaginea se vede aproape întreagă; jos, pe un văl discret, scrie „KAPITEL 2” și rubrica. Cel mai curat; numărul apare doar în titlu.' },
   { id: 'chapter', title: 'Capitolul și numărul („KAPITEL 1” și dedesubt „05”)', text: 'Pe coperta mare apar numele capitolului și numărul mărturiei; în liste rămâne cifra romană.' },
   { id: 'chapterRubric', title: 'Ca mai sus + numele rubricii („Zeugnisse: Auch heute noch!”)', text: 'Deasupra capitolului apare și rubrica principală.' },
   { id: 'none', title: 'Fără text peste imagine', text: 'Doar imaginea (sau „R.” dacă nu există).' },
@@ -420,7 +459,8 @@ function normalize(v: Partial<UiSettings> | null | undefined): UiSettings {
     playBtn: ONE_OF(o.playBtn, ['solid', 'glass'] as const, UI_DEFAULTS.playBtn),
     desktopImages: typeof o.desktopImages === 'boolean' ? o.desktopImages : UI_DEFAULTS.desktopImages,
     testCoverImage: typeof o.testCoverImage === 'boolean' ? o.testCoverImage : UI_DEFAULTS.testCoverImage,
-    testCoverText: ONE_OF(o.testCoverText, ['roman', 'chapter', 'chapterRubric', 'none'] as const, UI_DEFAULTS.testCoverText),
+    testCoverText: ONE_OF(o.testCoverText, ['roman', 'chapter', 'chapterRubric', 'numeral', 'poster', 'none'] as const, UI_DEFAULTS.testCoverText),
+    testMusic: normalizeMusic(o.testMusic),
     homeVerseItem: typeof o.homeVerseItem === 'boolean' ? o.homeVerseItem : UI_DEFAULTS.homeVerseItem,
     homeContact: typeof o.homeContact === 'boolean' ? o.homeContact : UI_DEFAULTS.homeContact,
     featuredBlogId: typeof o.featuredBlogId === 'string' ? o.featuredBlogId : '',

@@ -374,7 +374,8 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const nav = getNav(s);
   const cat = categoryOf(cats, track, lang);
   const catOf = (x: CatalogTrack) => categoryOf(cats, { ...x, lang }, lang);
-  const title = titleOf(track);
+  /** La Zeugnisse numarul din capitol sta in fata titlului („01 · Titlu"), ca sa nu se repete in alta parte. */
+  const title = track.cover?.chapter ? `${track.cover.num} · ${titleOf(track)}` : titleOf(track);
   const fx = ui.miniSheetFx;
   const durOf = (x: CatalogTrack) => durations[x.audioSlug ?? x.slug];
   const sumOf = (tracks: CatalogTrack[]) => sumDurations(tracks.map((x) => x.audioSlug ?? x.slug), durations);
@@ -383,7 +384,6 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
     (s.listId === 'custom' ? t.queue : s.listId === 'rec' ? t.recommended : s.listId === 'latest' ? t.latest : t.nowPlaying);
   /** Sus: capitolul care ruleaza acum + lista din care face parte (in loc de „Hörliste"). */
   const trackChapter = track.cover?.chapter ?? '';
-  const trackNum = track.cover?.num ?? '';
   const testimoniesLabel = TESTIMONIES[lang];
   const rubricName = track.cover?.rubric ?? '';
   const windowHeading = s.listId === 'custom' ? t.queue : trackChapter && s.listTitle ? `${trackChapter} - ${s.listTitle}` : activeHeading;
@@ -448,7 +448,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
     </Link>
   );
 
-  const subtitle = trackChapter ? `${trackChapter.toUpperCase()} - ${trackNum} · ${rubricName ? `${rubricName} (${testimoniesLabel})` : testimoniesLabel}` : '';
+  const subtitle = trackChapter ? `${trackChapter.toUpperCase()} · ${rubricName ? `${rubricName} (${testimoniesLabel})` : testimoniesLabel}` : '';
   const catChip = (
     <div className="mt-1 flex min-w-0 items-center gap-2">
       {cat && !subtitle && <span className={`truncate rounded-full border px-2 py-0.5 font-cinzel text-[10px] font-semibold uppercase tracking-[0.16em] ${pal.line} ${pal.ink}`}>{cat}</span>}

@@ -236,7 +236,7 @@ export default function MiniPlayer() {
   const track = enrich(s.track as NonNullable<typeof s.track>);
   const style = ui.miniPlayer;
   const pct = s.duration > 0 ? Math.min(100, (s.position / s.duration) * 100) : 0;
-  const title = titleOf(track) || '\u00a0';
+  const title = track.cover?.chapter ? `${track.cover.num} · ${titleOf(track) || '\u00a0'}` : titleOf(track) || '\u00a0';
   const cat = categoryOf(cats, track, lang);
 
   const toggle = (e: React.MouseEvent) => {
@@ -288,7 +288,7 @@ export default function MiniPlayer() {
   );
   const sub = (
     <span className={`block truncate text-[10px] ${softCls}`}>
-      {track.cover?.chapter ? `${track.cover.chapter.toUpperCase()} - ${track.cover.num}` : 'RADIKAL.'}
+      {track.cover?.chapter ? track.cover.chapter.toUpperCase() : 'RADIKAL.'}
       {cat && !track.cover ? ` · ${t.category}: ${cat}` : ''}
       {s.loading ? ` · ${s.buildPct}%` : ''}
       {s.error ? ` · ${t.unavailable}` : ''}

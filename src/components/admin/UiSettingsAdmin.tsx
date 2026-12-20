@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
+import { createPortal } from 'react-dom';
 import { useTheme } from '@/hooks/useTheme';
 import { runLangFx } from '@/lib/glitchEffects';
 import { createClient } from '@/lib/supabase';
@@ -32,6 +33,7 @@ import { LAUNCHER_BG_KEYS, type LauncherBgKey } from '@/lib/launcherBg';
 import { removeIfUnused } from '@/lib/storageCleanup';
 import { HERO_VERSE_STYLES } from '@/lib/heroVerseStyles';
 import LauncherBgPicker from './LauncherBgPicker';
+import TestMusicAdmin from './TestMusicAdmin';
 
 const BG_PICKERS: { key: LauncherBgKey; title: string }[] = [
   { key: 'hero-dark', title: 'Launcher 04, tema întunecată' },
@@ -223,8 +225,55 @@ export default function UiSettingsAdmin() {
     </div>
   );
 
+  const [savedFlash, setSavedFlash] = useState(false);
+  useEffect(() => {
+    if (!msg.startsWith('Salvat')) return;
+    setSavedFlash(true);
+    const id = window.setTimeout(() => setSavedFlash(false), 2500);
+    return () => window.clearTimeout(id);
+  }, [msg]);
+
+  // Bara de salvare plutitoare: apare cand ai schimbat ceva, oriunde ai fi in pagina, ca sa nu mai cauti butonul sus sau jos.
+  const floatingSave =
+    dirty || busy || savedFlash
+      ? createPortal(
+          <div
+            className="force-white-text fixed inset-x-3 z-[320] mx-auto flex max-w-md items-center gap-2 rounded-2xl border border-white/20 bg-neutral-900/95 p-2 shadow-2xl backdrop-blur"
+            style={{ bottom: 'calc(var(--bar-space, 12px) + 12px)' }}
+            role="region"
+            aria-label="Salvare setări"
+            data-testid="floating-save"
+          >
+            <button type="button" disabled={busy || !dirty} onClick={() => void save()} className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black disabled:opacity-40">
+              Salvează
+            </button>
+            <button type="button" disabled={busy || !dirty} onClick={revert} className="rounded-lg border border-white/25 px-3 py-2 text-sm disabled:opacity-40">
+              Renunță
+            </button>
+            <span className="min-w-0 flex-1 truncate text-right text-xs opacity-80" role="status">
+              {busy ? 'Se salvează…' : dirty ? 'Modificări nesalvate' : 'Salvat ✓'}
+            </span>
+          </div>,
+          document.body,
+        )
+      : null;
+
+  const restartTours = () => {
+    if (dirty && !window.confirm('Ai modificări nesalvate; dacă pleci acum se pierd. Continui?')) return;
+    try {
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith('radikalTour:'))
+        .forEach((k) => localStorage.removeItem(k));
+      localStorage.removeItem('radikalOnboardingDone');
+    } catch {
+      /* nu conteaza */
+    }
+    window.location.assign('/');
+  };
+
   return (
     <div className="space-y-6">
+      {floatingSave}
       <p className="rounded-lg border border-black/10 bg-black/[0.03] p-2.5 text-xs text-black/65 dark:border-white/15 dark:bg-white/[0.05] dark:text-white/65">
         Ce alegi se vede imediat, ca previzualizare. Rămâne doar dacă apeși <strong>Salvează</strong>; dacă ieși din admin fără să salvezi, revine la setările de dinainte. La temă și la limbă, efectul se arată o dată la alegere (tema se schimbă și revine singură).
       </p>
@@ -348,6 +397,19 @@ export default function UiSettingsAdmin() {
         </label>
         <p className="mb-1 mt-3 text-sm font-semibold text-black dark:text-white">Text peste imagine</p>
         <Choice name="test-cover-text" value={s.testCoverText} options={TEST_COVER_TEXTS} onChange={(v) => update({ ...s, testCoverText: v })} />
+      </Sect>
+
+      <Sect title="Muzică de fundal la Zeugnisse (melodie, volum, unde se aude)">
+        <TestMusicAdmin value={s.testMusic} onChange={(testMusic) => update({ ...s, testMusic })} />
+      </Sect>
+
+      <Sect title="Tutoriale: repornește-le pe acest dispozitiv">
+        <p className="text-xs text-black/55 dark:text-white/55">
+          Șterge din acest telefon / browser faptul că ai văzut tutorialele (pagina principală, Blogs, Zeugnisse, articol, Reels, ecranul de bun venit). Apoi te duce pe pagina principală și ele pornesc din nou, pe setările de acum. Salvează întâi ce ai schimbat aici, altfel modificările nesalvate se pierd la ieșirea din admin.
+        </p>
+        <button type="button" onClick={restartTours} className="mt-2 rounded-lg border border-black/15 px-3 py-2 text-sm font-semibold text-black dark:border-white/20 dark:text-white">
+          Repornește toate tutorialele
+        </button>
       </Sect>
 
       <Sect title="Bara de jos: pictograma limbii (steag sau monocrom)">

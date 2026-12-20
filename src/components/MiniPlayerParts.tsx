@@ -76,15 +76,46 @@ export function ReplayIcon({ size = 18 }: { size?: number }) {
 export function Cover({ src, size, round = false, radius, info, big = false }: { src?: string | null; size: number; round?: boolean; radius?: number; info?: CoverInfo | null; big?: boolean }) {
   const show = Boolean(info && info.mode !== 'none' && info.badge);
   const lines = show && big && info && (info.mode === 'chapter' || info.mode === 'chapterRubric');
+  const numeral = show && big && info?.mode === 'numeral';
+  const poster = show && big && info?.mode === 'poster';
   return (
     <span
       className={`relative block shrink-0 overflow-hidden ${!src && show ? 'bg-neutral-900' : 'bg-black/20'} ${round ? 'rounded-full' : radius ? '' : 'rounded-md'}`}
       style={{ width: size, height: size, borderRadius: round ? undefined : radius }}
     >
       {src ? <Image src={src} alt="" fill sizes={`${size}px`} className="object-cover" /> : !show ? <span className="flex h-full w-full items-center justify-center font-cinzel text-xs font-bold text-white/80">R.</span> : null}
-      {show && info && (
+      {poster && info && !src && (
+        <span className="force-white-text absolute inset-0 flex items-center justify-center font-cinzel font-light" style={{ fontSize: size * 0.4 }}>
+          {info.badge}
+        </span>
+      )}
+      {poster && info && (
+        <span className="force-white-text absolute inset-x-0 bottom-0 flex flex-col items-center px-3 pb-3 pt-10 text-center font-cinzel" style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.78), rgba(0,0,0,0))', textShadow: '0 1px 6px rgba(0,0,0,0.6)' }}>
+          <span className="font-bold uppercase leading-tight tracking-[0.16em]" style={{ fontSize: Math.max(11, size * 0.075) }}>
+            {info.chapter}
+          </span>
+          {info.rubric && (
+            <span className="mt-0.5 max-w-full truncate font-medium opacity-85" style={{ fontSize: Math.max(9, size * 0.052) }}>
+              {info.rubric}
+            </span>
+          )}
+        </span>
+      )}
+      {show && info && !poster && (
         <span className={`force-white-text absolute inset-0 flex flex-col items-center justify-center text-center font-cinzel ${src ? 'bg-black/40' : ''}`} style={{ textShadow: '0 1px 8px rgba(0,0,0,0.6)' }}>
-          {lines ? (
+          {numeral ? (
+            <>
+              <span className="font-light leading-none" style={{ fontSize: Math.max(24, size * 0.4) }}>
+                {info.badge}
+              </span>
+              <span className="my-2 block h-px bg-current opacity-60" style={{ width: size * 0.22 }} aria-hidden="true" />
+              {info.rubric && (
+                <span className="max-w-[86%] font-semibold uppercase leading-tight tracking-[0.16em]" style={{ fontSize: Math.max(9, size * 0.05) }}>
+                  {info.rubric}
+                </span>
+              )}
+            </>
+          ) : lines ? (
             <>
               {info.mode === 'chapterRubric' && info.rubric && (
                 <span className="mb-1 max-w-[88%] font-semibold uppercase leading-tight tracking-[0.14em]" style={{ fontSize: Math.max(9, size * 0.055) }}>

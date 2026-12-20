@@ -17,6 +17,8 @@ export interface TestimonyMeta {
   num: number;
   rubricId: string;
   image: string | null;
+  /** Capitolul si toate sectiunile de deasupra lui, pana la rubrica principala. */
+  chain: string[];
 }
 let metaBySlug: Record<string, TestimonyMeta> = {};
 
@@ -97,6 +99,15 @@ function fetchFullGroups(): Promise<Record<string, Record<string, unknown>[]>> {
         }
         return null;
       };
+      const sectionChain = (id: string): string[] => {
+        const out: string[] = [];
+        let cur: string | undefined = id;
+        for (let i = 0; cur && i < 8; i += 1) {
+          out.push(cur);
+          cur = parentOf.get(cur);
+        }
+        return out;
+      };
       const meta: Record<string, TestimonyMeta> = {};
       const bySection = new Map<string, Record<string, unknown>[]>();
       for (const r of rows) {
@@ -118,7 +129,7 @@ function fetchFullGroups(): Promise<Record<string, Record<string, unknown>[]>> {
             seen.add(key);
             // Capitolul in care sta si numarul din capitol (de la 0), pentru afisarea „00, 01, 02”.
             list.push({ ...r, _chapterId: id, _num: n });
-            meta[`m-${r.slug as string}`] = { chapterId: id, num: n, rubricId: root, image: sectionImage(id) };
+            meta[`m-${r.slug as string}`] = { chapterId: id, num: n, rubricId: root, image: sectionImage(id), chain: sectionChain(id) };
             n += 1;
           }
         };
