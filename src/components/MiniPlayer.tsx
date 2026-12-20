@@ -205,7 +205,7 @@ export default function MiniPlayer() {
     };
   }, [visible, ui.miniPlayer]);
 
-  // Dupa ✕: ramane o mica „ureche” (R.) pe margine; o atingere readuce playerul unde era.
+  // Dupa ✕: ramane o mica „ureche” (casti) pe margine; o atingere readuce playerul unde era.
   const showStub = mounted && ui.miniPlayer !== 'off' && !s.track && Boolean(s.closed) && !s.external;
   if (!visible && showStub && s.closed) {
     return (
@@ -218,7 +218,11 @@ export default function MiniPlayer() {
         className="mini-player fixed left-0 z-[205] flex items-center rounded-r-xl border border-l-0 border-black/15 bg-white/95 py-1.5 pl-2 pr-2.5 shadow-lg backdrop-blur dark:border-white/20 dark:bg-neutral-950/95"
         style={{ bottom: 'calc(var(--bar-space, 12px) + 6px)', minHeight: 0, minWidth: 0 }}
       >
-        <Cover src={s.closed.track.imageUrl} size={30} radius={7} />
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="text-black dark:text-white" aria-hidden="true">
+          <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
+          <rect x="3" y="14" width="4" height="7" rx="1.5" />
+          <rect x="17" y="14" width="4" height="7" rx="1.5" />
+        </svg>
       </button>
     );
   }

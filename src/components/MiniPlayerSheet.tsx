@@ -377,6 +377,12 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const activeHeading =
     s.listTitle ||
     (s.listId === 'custom' ? t.queue : s.listId === 'rec' ? t.recommended : s.listId === 'latest' ? t.latest : t.nowPlaying);
+  /** „Kapitel 1: Der alte Elisei …" -> „Kapitel 1"; „Prolog" ramane „Prolog". */
+  const chapterShort = (name?: string) => (name ?? '').split(/\s*[:–—]\s*/)[0].trim();
+  const trackChapter = track.chapterId ? chapterShort(track.chapter || sectionNames[track.chapterId]) : '';
+  const trackNum = track.chapterId ? String(track.num ?? 0).padStart(2, '0') : '';
+  /** Sus: capitolul care ruleaza acum + lista din care face parte (in loc de „Hörliste"). */
+  const windowHeading = s.listId === 'custom' ? t.queue : trackChapter && s.listTitle ? `${trackChapter} - ${s.listTitle}` : activeHeading;
   /** Fara „Hörliste", lista care ruleaza sta sus; aceeasi lista nu se mai repeta mai jos. */
   const hideActive = (id: string) => !ui.queue && s.listId === id && s.list.length > 0;
   /** O piesa din „sectiunea" ei: sectiunea devine lista activa, iar piesa porneste de la inceput (cea curenta doar se pune pe pauza / reia). */
@@ -441,7 +447,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const catChip = (
     <div className="mt-1 flex min-w-0 items-center gap-2">
       {cat && <span className={`truncate rounded-full border px-2 py-0.5 font-cinzel text-[10px] font-semibold uppercase tracking-[0.16em] ${pal.line} ${pal.ink}`}>{cat}</span>}
-      <span className={`truncate text-xs ${pal.soft}`}>RADIKAL.</span>
+      <span className={`truncate text-xs ${trackChapter ? 'font-semibold uppercase tracking-[0.12em]' : ''} ${pal.soft}`}>{trackChapter ? `${trackChapter} - ${trackNum}` : 'RADIKAL.'}</span>
     </div>
   );
 
@@ -712,7 +718,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             <>
               {s.list.length > 0 &&
                 section(
-                  t.queue,
+                  windowHeading,
                   listWindow(s).map(({ track: x, index }) => (
                     <Row
                       key={`${x.slug}-${index}`}
@@ -731,11 +737,6 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
                   )),
                   'queue',
                 )}
-              {s.listId !== 'custom' && s.queue.length > 0 && (
-                <button type="button" onClick={() => void hub.playCustom()} className={`mt-3 w-full rounded-2xl border px-3 py-2.5 text-sm font-semibold ${pal.line} ${pal.ink}`}>
-                  {t.myList} ({s.queue.length})
-                </button>
-              )}
             </>
           ) : (
             // Fara „Hörliste": sus apare lista care ruleaza acum, intreaga si structurata (capitole, numere, durate).
@@ -820,12 +821,12 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             onClick={() => listAnchor.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
             className="mini-hint force-white-text absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/60 px-4 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-md"
             style={{ minHeight: 0 }}
-            aria-label={t.queue}
+            aria-label={t.nowPlaying}
           >
             <svg className="mini-hint-arrow h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m6 9 6 6 6-6" />
             </svg>
-            {t.queue}
+            {t.nowPlaying}
           </button>
         )}
       </div>

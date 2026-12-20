@@ -263,7 +263,7 @@ export const MINI_SHEETS: { id: MiniSheetStyle; title: string; text: string }[] 
 ];
 
 export const UI_TOGGLES: { key: UiToggleKey; group: string; title: string; text: string }[] = [
-  { key: 'queue', group: 'Ascultare', title: 'Listă de așteptare', text: 'Buton „În lista de ascultare” la blog; la sfârșit pornește următorul (merge cu blogurile care au audio pregenerat).' },
+  { key: 'queue', group: 'Ascultare', title: 'Hörliste (listă de așteptare)', text: 'Activat: în player apare secțiunea „Hörliste” și butonul „În die Hörliste” la blog. Dezactivat: dispar amândouă, iar playerul arată sus lista care rulează acum (ex. „Zeugnisse: Auch heute noch”, cu capitole și numere).' },
   { key: 'launcherInstant', group: 'Launcher (doar dacă e ales mai sus)', title: 'Pagina principală apare direct, fără animație', text: 'Oprit = versetul apare lin, apoi rubricile vin rapid, una după alta. Pornit = tot ecranul apare dintr-o dată.' },
   { key: 'resumePos', group: 'Ascultare', title: 'Memorarea locului unde ai rămas (la fiecare blog)', text: 'La Play, audio-ul continuă de unde a fost oprit data trecută, separat pentru fiecare blog.' },
   { key: 'sleepTimer', group: 'Ascultare', title: 'Temporizator de somn', text: 'Din playerul mic: 15 / 30 / 45 / 60 min sau până la sfârșitul blogului.' },

@@ -29,7 +29,7 @@ import SearchModal from '@/components/SearchModal';
 import ReelsIcon from '@/components/ReelsIcon';
 import WayTitle from '@/components/WayTitle';
 import { MARTURII_ACTIVE_KEY } from '@/lib/marturiiSession';
-import { installNavTracking, trackPath, jumpToTopLevel } from '@/lib/navHistory';
+import { installNavTracking, trackPath, jumpToTopLevel, clearHomeScroll } from '@/lib/navHistory';
 import { useBackClose, backCloseLeavingByLink } from '@/hooks/useBackClose';
 import UpLink from '@/components/content/UpLink';
 import { useGuestMode, clearGuestMode, isGuestMode } from '@/hooks/useGuestMode';
@@ -738,7 +738,7 @@ export default function Navigation() {
       {/* Pasul 2202000: zero vertical padding — header height comes only from logo+hamburger intrinsic size */}
       <div className="relative flex items-center justify-between px-3 py-0">
       {/* Logo — top left */}
-      <UpLink href="/" className="pointer-events-auto flex items-center">
+      <UpLink href="/" onClick={clearHomeScroll} className="pointer-events-auto flex items-center">
         <Image
           src={theme === 'dark' ? '/radikal.logo.weiß.hintergrund.png' : '/radikal.logo.schwarz.hintergrund.png'}
           alt="Radikal Logo"
@@ -971,7 +971,7 @@ export default function Navigation() {
         <div className="flex h-16 min-w-0 items-center justify-between" style={{ gap: 'clamp(4px, 1vw, 16px)' }}>
           {/* Logo section / Logo-Bereich / Secțiune logo */}
           <div className="desktop-logo flex items-center flex-shrink-0">
-            <UpLink href="/" className="flex items-center space-x-3">
+            <UpLink href="/" onClick={clearHomeScroll} className="flex items-center space-x-3">
               <Image
                 src={theme === 'dark' ? '/radikal.logo.weiß.hintergrund.png' : '/radikal.logo.schwarz.hintergrund.png'}
                 alt="Radikal Logo"

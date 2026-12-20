@@ -86,6 +86,16 @@ export function installNavTracking(): void {
   });
 }
 
+
+/**
+ * Pagina curenta s-a deschis prin „inapoi" / „inainte" (nu printr-un link sau prin logo)?
+ * O intrare noua din istoric nu are inca numarul `radikalIdx` cand se afiseaza; una la care ne intoarcem il are deja.
+ */
+export function arrivedByBack(): boolean {
+  if (typeof window === 'undefined') return false;
+  return typeof (window.history.state as Stamped | null)?.radikalIdx === 'number';
+}
+
 /** Chemata la fiecare schimbare de pagina. */
 export function trackPath(pathname: string): void {
   if (typeof window === 'undefined') return;
@@ -142,6 +152,15 @@ export function stepsBackTo(match: string | ((path: string) => boolean)): number
     /* ignora */
   }
   return 0;
+}
+
+/** Logo: pornesti din nou sus, la verset, chiar daca pagina principala se afla in istoric. */
+export function clearHomeScroll(): void {
+  try {
+    sessionStorage.removeItem('radikalHeroScroll');
+  } catch {
+    /* nu conteaza */
+  }
 }
 
 /** Pagina de la care se pleaca (folosit in teste). */

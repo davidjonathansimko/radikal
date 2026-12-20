@@ -4,11 +4,12 @@
 // iar jos „Mehr entdecken". Imaginea se topeste lin in pagina (ca ceata), iar la derulare titlul („JUDAS 1,2") se
 // micsoreaza si se roteste pe marginea dreapta. Rubricile curg lin, una dupa alta.
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useTheme } from '@/hooks/useTheme';
+import { arrivedByBack } from '@/lib/navHistory';
 import { VERSE_LABEL, launcherImage, smokeMask, splitReference } from '@/lib/launcherBg';
 import { heroVerseStyle } from '@/lib/heroVerseStyles';
 import LauncherMenuList from '@/components/launcher/LauncherMenuList';
@@ -17,6 +18,8 @@ import LauncherPhoto from '@/components/launcher/LauncherPhoto';
 import type { LauncherHomeProps } from '@/components/launcher/LauncherHome';
 
 const MORE: Record<string, string> = { de: 'Mehr entdecken', en: 'Discover more', ro: 'Descoperă mai mult', ru: 'Узнать больше' };
+
+const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 /** Cat de mic ajunge titlul pe marginea dreapta, si cat de sus. */
 const END_SCALE = 0.4;
@@ -49,18 +52,114 @@ export default function LauncherHero({ verse, reference, enabledPages, instant, 
 
   useEffect(() => setMounted(true), []);
 
-  // La intoarcerea pe pagina principala, o pozitie „la mijlocul” animatiei (titlul pe diagonala) se aseaza pe primul ecran.
+  const HOME_Y_KEY = 'radikalHeroScroll';
+  const rootRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLDivElement>(null);
+  const restoring = useRef(false);
+  const byBack = useRef(false);
+
+  // Intoarcerea cu „inapoi" te lasa exact unde ai ramas (de ex. la lista de rubrici); din logo sau dintr-un link pornesti sus.
+  // Pana se aseaza pozitia, pagina ramane ascunsa o clipa, ca sa nu se vada titlul sarind.
+  useIsoLayoutEffect(() => {
+    let target = 0;
+    byBack.current = arrivedByBack();
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(HOME_Y_KEY) || 'null') as { y: number; at: number } | null;
+      if (saved && byBack.current && Date.now() - saved.at < 30 * 60 * 1000) target = saved.y;
+    } catch {
+      /* nu conteaza */
+    }
+    // O pozitie „la mijlocul" animatiei a titlului (diagonal) nu e una pe care s-o pastram.
+    if (target > 0 && target < window.innerHeight * 0.18) target = 0;
+    const root = rootRef.current;
+    // Browserul poate readuce singur o pozitie veche (si dupa montare); daca vrem sus (ex. din logo), o fortam si pe aceea.
+    if (target <= 0 && !byBack.current) {
+      try {
+        sessionStorage.removeItem(HOME_Y_KEY);
+      } catch {
+        /* nu conteaza */
+      }
+      return;
+    }
+    if (target <= 0) {
+      try {
+        sessionStorage.removeItem(HOME_Y_KEY);
+      } catch {
+        /* nu conteaza */
+      }
+    }
+    restoring.current = true;
+    if (root && (target > 0 || window.scrollY > 4)) root.style.opacity = '0';
+    let touched = false;
+    const stop = () => (touched = true);
+    const stopEvents = ['touchstart', 'pointerdown', 'wheel', 'keydown'] as const;
+    stopEvents.forEach((ev) => window.addEventListener(ev, stop, { passive: true, once: true }));
+    const place = () => {
+      if (!touched && Math.abs(window.scrollY - target) > 2) window.scrollTo({ top: target, behavior: 'instant' });
+    };
+    place();
+    const timers = [40, 120, 300, 600].map((ms) => window.setTimeout(place, ms));
+    const reveal = window.setTimeout(() => {
+      restoring.current = false;
+      if (root) {
+        root.style.transition = 'opacity 0.25s ease-out';
+        root.style.opacity = '';
+      }
+      if (flyRef.current) flyRef.current.style.opacity = '';
+    }, 140);
+    const done = window.setTimeout(() => {
+      restoring.current = false;
+    }, 700);
+    return () => {
+      [...timers, reveal, done].forEach((id) => window.clearTimeout(id));
+      stopEvents.forEach((ev) => window.removeEventListener(ev, stop));
+      restoring.current = false;
+      if (root) root.style.opacity = '';
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Pozitia se tine minte la derulare; „Mehr entdecken" dispare cand cobori si revine, la locul lui, cand urci.
   useEffect(() => {
+    let raf = 0;
+    const apply = () => {
+      raf = 0;
+      const y = window.scrollY;
+      const p = Math.min(1, Math.max(0, y / (window.innerHeight * 0.2)));
+      const wrap = moreRef.current;
+      if (wrap) {
+        wrap.style.opacity = String(1 - p);
+        wrap.style.transform = `translateY(${(p * 16).toFixed(1)}px)`;
+        wrap.style.pointerEvents = p > 0.5 ? 'none' : '';
+      }
+      if (!restoring.current) {
+        try {
+          sessionStorage.setItem(HOME_Y_KEY, JSON.stringify({ y, at: Date.now() }));
+        } catch {
+          /* nu conteaza */
+        }
+      }
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(apply);
+    };
+    apply();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, []);
+
+  // O pozitie „la mijlocul” animatiei (titlul pe diagonala) se aseaza pe primul ecran, cand nu venim cu „inapoi”.
+  useEffect(() => {
+    if (byBack.current) return;
     const snap = () => {
       const y = window.scrollY;
       if (y > 4 && y < window.innerHeight * 0.45) window.scrollTo(0, 0);
     };
     const timers = [60, 350].map((ms) => window.setTimeout(snap, ms));
-    window.addEventListener('pageshow', snap);
-    return () => {
-      timers.forEach((id) => window.clearTimeout(id));
-      window.removeEventListener('pageshow', snap);
-    };
+    return () => timers.forEach((id) => window.clearTimeout(id));
   }, []);
 
   // Titlul „zboara" de pe ecranul 1 pe marginea dreapta, pe masura ce derulezi: mai mic, rotit, mereu la vedere.
@@ -108,6 +207,7 @@ export default function LauncherHero({ verse, reference, enabledPages, instant, 
 
     measure();
     apply();
+    if (restoring.current) fly.style.opacity = '0';
     fly.style.visibility = 'visible';
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize);
@@ -131,7 +231,7 @@ export default function LauncherHero({ verse, reference, enabledPages, instant, 
   const mask = smokeMask(0.4);
 
   return (
-    <div id="launcher-home" className="relative -mt-12">
+    <div id="launcher-home" ref={rootRef} className="relative -mt-12">
       <section className="relative flex min-h-[100svh] flex-col overflow-hidden">
         <div className="absolute inset-0" style={{ WebkitMaskImage: mask, maskImage: mask }} aria-hidden="true">
           <LauncherPhoto img={img} objectPosition="50% 40%" />
@@ -165,8 +265,9 @@ export default function LauncherHero({ verse, reference, enabledPages, instant, 
         {/* Butonul sta intr-un strat separat: animatia de intrare ar anula centrarea facuta cu `transform`.
             Cat timp e playerul mic pe ecran, butonul se ridica putin, ca sa nu se lipeasca de el. */}
         <div
+          ref={moreRef}
           className="absolute inset-x-0 z-10 flex justify-center transition-[bottom] duration-500 ease-out"
-          style={{ bottom: 'calc(var(--bar-space, 84px) + var(--mini-space, 0px) + 6px + clamp(0px, var(--mini-space, 0px), 1px) * 20)' }}
+          style={{ bottom: 'calc(var(--bar-space, 84px) + var(--mini-space, 0px) + 18px + clamp(0px, var(--mini-space, 0px), 1px) * 20)' }}
         >
           <button
             type="button"
@@ -202,7 +303,7 @@ export default function LauncherHero({ verse, reference, enabledPages, instant, 
             data-testid="hero-title"
             aria-hidden="true"
             className={`pointer-events-none fixed left-0 top-0 z-[50] w-max origin-top-left select-none whitespace-nowrap transition-colors duration-500 ${late ? 'text-black dark:text-white' : heroInk}`}
-            style={{ visibility: 'hidden', willChange: 'transform', textShadow: late ? 'none' : shadow }}
+            style={{ visibility: 'hidden', willChange: 'transform', textShadow: late ? 'none' : shadow, transition: 'color 0.5s, opacity 0.25s ease-out' }}
           >
             <div className={riseClass} style={rise(0.15)}>
               {title}

@@ -207,10 +207,41 @@ test('launcher 04: imagine pe tot ecranul, rubricile curg la derulare', async ({
   await expect(page.getByTestId('launcher-latest-tests')).toHaveCount(0);
 });
 
+test('launcher 04: „Mehr entdecken” dispare la derulare, iar „inapoi” te lasa unde ai ramas', async ({ page }) => {
+  await setup(page, 'launcher4');
+  await page.goto('/');
+  const more = page.getByRole('button', { name: /Descoperă mai mult/ });
+  await expect(more).toBeVisible();
+  await more.click();
+  await expect(page.locator('#launcher-home a[href="/blogs"]').first()).toBeInViewport();
+  await expect.poll(async () => more.evaluate((el) => Number(getComputedStyle(el.parentElement as HTMLElement).opacity))).toBeLessThan(0.05);
+  await page.waitForTimeout(1200);
+  const y = await page.evaluate(() => window.scrollY);
+  expect(y).toBeGreaterThan(100);
+  await page.locator('#launcher-home a[href="/blogs"]').first().click();
+  await expect(page).toHaveURL(/\/blogs/);
+  await page.goBack();
+  await expect(page.locator('#launcher-home')).toBeVisible();
+  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - y)).toBeLessThan(8);
+  // Inapoi sus: butonul revine.
+  await page.waitForTimeout(900);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(async () => more.evaluate((el) => Number(getComputedStyle(el.parentElement as HTMLElement).opacity))).toBeGreaterThan(0.95);
+  // Din logo (nu cu „inapoi”) se porneste mereu sus, la verset.
+  await more.click();
+  await expect.poll(async () => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+  await page.locator('#launcher-home a[href="/blogs"]').first().click();
+  await expect(page).toHaveURL(/\/blogs/);
+  await page.locator('[data-mobile-nav="top"] a[href="/"], header a[href="/"]').first().click();
+  await expect(page.locator('#launcher-home')).toBeVisible();
+  await expect.poll(async () => page.evaluate(() => window.scrollY)).toBeLessThan(8);
+});
+
 test('launcher 04 A: titlul rotit ramane sus, pe marginea dreapta, tot timpul derularii', async ({ page }) => {
   await setup(page, 'launcher4');
   await page.goto('/');
   await expect(page.getByTestId('hero-title')).toBeVisible();
+  await page.waitForTimeout(800);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(async () => page.getByTestId('hero-title').evaluate((el) => (el as HTMLElement).style.transform)).toContain('rotate(-90');
   const top = await page.getByTestId('hero-title').evaluate((el) => el.getBoundingClientRect().top);
