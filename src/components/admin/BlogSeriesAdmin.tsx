@@ -150,7 +150,7 @@ export default function BlogSeriesAdmin() {
                 className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left"
                 aria-expanded={open}
               >
-                <span className="min-w-0 truncate text-sm font-semibold text-black dark:text-white">{s.name}</span>
+                <span data-no-translate className="min-w-0 truncate text-sm font-semibold text-black dark:text-white">{s.name}</span>
                 <span className="shrink-0 text-xs text-black/50 dark:text-white/50">{s.ids.length} bloguri {open ? '▲' : '▼'}</span>
               </button>
 
@@ -200,7 +200,7 @@ export default function BlogSeriesAdmin() {
                     <select value={pick} onChange={(e) => setPick(e.target.value)} className={input}>
                       <option value="">Alege un blog…</option>
                       {available.map((r) => (
-                        <option key={r.id} value={r.id} className="text-black">{r.title}</option>
+                        <option key={r.id} value={r.id} data-no-translate className="text-black">{r.title}</option>
                       ))}
                     </select>
                     <button

@@ -98,7 +98,7 @@ export default function BlogsHomeAdmin() {
               <select value={pick} onChange={(e) => setPick(e.target.value)} className="min-w-0 flex-1 rounded-lg border border-black/15 bg-transparent px-2 py-2 text-sm text-black dark:border-white/15 dark:text-white">
                 <option value="">Alege un blog…</option>
                 {available.map((r) => (
-                  <option key={r.id} value={r.id} className="text-black">{r.title}</option>
+                  <option key={r.id} value={r.id} data-no-translate className="text-black">{r.title}</option>
                 ))}
               </select>
               <button

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Zeugnisse in stil „launcher": cuprinsul pe rubrici (titlu -> capitole -> marturii), care se desfac la atingere.
 // Rubrica principala e un card cu imagine mica (din admin); capitolele si marturiile se desfac in interiorul lui.
@@ -13,6 +13,8 @@ import { testimonyTrack, byOrder } from '@/lib/testimonyCatalog';
 import type { CatalogTrack } from '@/lib/audioCatalog';
 import { useTranslation } from '@/hooks/useTranslation';
 import { ReadTick } from '@/components/ReadMark';
+import { useReadItems } from '@/lib/readState';
+import { useUiSettings } from '@/lib/uiSettings';
 import LauncherIcon from '@/components/launcher/LauncherIcon';
 import type { LauncherRow } from '@/components/launcher/LauncherBlogs';
 
@@ -79,6 +81,11 @@ const EMPTY: Record<string, string> = {
   ru: 'Рубрик пока нет.',
 };
 
+/** Cate marturii din nod (si din capitolele lui) sunt marcate ca citite / ascultate. */
+function doneOf(node: Node, isRead: (href: string) => boolean): number {
+  return node.items.filter((it) => isRead(`/marturii/m/${it.slug}`)).length + node.children.reduce((sum, c) => sum + doneOf(c, isRead), 0);
+}
+
 function total(node: Node): number {
   return node.items.length + node.children.reduce((sum, c) => sum + total(c), 0);
 }
@@ -143,6 +150,9 @@ function Branch({ node, depth, ctx }: { node: Node; depth: number; ctx: TreeCtx 
   const { openIds, toggle, listen, lang } = ctx;
   const open = openIds.has(node.id);
   const count = total(node);
+  const { isRead } = useReadItems();
+  const ui = useUiSettings();
+  const badge = ui.chapterProgress && count > 0 ? `${doneOf(node, isRead)}/${count}` : count;
 
   if (depth === 0) {
     return (
@@ -160,7 +170,7 @@ function Branch({ node, depth, ctx }: { node: Node; depth: number; ctx: TreeCtx 
             <span className="line-clamp-2 block text-[1.1rem] font-light leading-snug tracking-wide">{node.name}</span>
             {node.description && <span className="mt-0.5 line-clamp-1 block text-xs text-black/50 dark:text-white/50">{node.description}</span>}
           </span>
-          {count > 0 && <span className="shrink-0 rounded-full bg-black/[0.07] px-2 py-0.5 text-xs tabular-nums text-black/55 dark:bg-white/10 dark:text-white/55">{count}</span>}
+          {count > 0 && <span className="shrink-0 rounded-full bg-black/[0.07] px-2 py-0.5 text-xs tabular-nums text-black/55 dark:bg-white/10 dark:text-white/55">{badge}</span>}
           <Chevron open={open} />
         </button>
         {open && (
@@ -196,7 +206,7 @@ function Branch({ node, depth, ctx }: { node: Node; depth: number; ctx: TreeCtx 
         >
           <Chevron open={open} />
           <span className="line-clamp-2 min-w-0 flex-1 text-[1.02rem] font-normal leading-snug tracking-wide">{node.name}</span>
-          {count > 0 && <span className="shrink-0 text-xs tabular-nums text-black/40 dark:text-white/40">{count}</span>}
+          {count > 0 && <span className="shrink-0 text-xs tabular-nums text-black/40 dark:text-white/40">{badge}</span>}
         </button>
         {count > 0 && (
           <button

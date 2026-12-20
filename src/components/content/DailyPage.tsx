@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Pasul 2210004 — pagina zilnica pentru „Tägliche Andacht" si „Pentru copii":
 // data de azi + cardul de azi, ultimele 4, buton catre arhiva.
@@ -170,7 +170,7 @@ export default function DailyPage({ kind }: { kind: ContentKind }) {
                   </span>
                 )}
                 <span className="block p-5">
-                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-black/45 dark:text-white/45">
+                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-black/60 dark:text-white/60">
                     {t.today}
                   </span>
                   <span className="block font-cinzel text-xl font-bold leading-snug text-black dark:text-white">
@@ -217,7 +217,7 @@ export default function DailyPage({ kind }: { kind: ContentKind }) {
                         href={`${def.itemPath}/${row.slug}`}
                         className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
                       >
-                        <span className="w-24 shrink-0 text-xs text-black/45 dark:text-white/45">
+                        <span className="w-24 shrink-0 text-xs text-black/60 dark:text-white/60">
                           {formatDay(row.created_at, lang, false)}
                         </span>
                         <span className="min-w-0 flex-1 truncate font-cinzel text-base font-semibold text-black dark:text-white">

@@ -7,6 +7,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useTourLock } from '@/hooks/useTourLock';
+import { useMobileLayout } from '@/hooks/useMobileLayout';
+import { useUiSettings, isLauncherLayout } from '@/lib/uiSettings';
 
 export interface TourStep {
   /** Selector CSS al elementului evidentiat (se alege primul element vizibil). */
@@ -69,6 +71,10 @@ export default function PageTour({ id, steps: allSteps }: { id: string; steps: T
   const { language } = useLanguage();
   const lang = ['de', 'en', 'ro', 'ru'].includes(language) ? language : 'de';
   const key = `radikalTour:${id}`;
+  const ui = useUiSettings();
+  const mobile = useMobileLayout();
+  // In stilul Launcher nu exista tutorialul de intampinare, deci nu il asteptam.
+  const noOnboarding = isLauncherLayout(ui.appLayout) && mobile;
   const [steps, setSteps] = useState<TourStep[]>(allSteps);
   const [index, setIndex] = useState(-1);
   const [rect, setRect] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
@@ -101,9 +107,9 @@ export default function PageTour({ id, steps: allSteps }: { id: string; steps: T
         window.clearInterval(timer);
         return;
       }
-      let onboardingDone = false;
+      let onboardingDone = noOnboarding;
       try {
-        onboardingDone = Boolean(localStorage.getItem('radikalOnboardingDone'));
+        onboardingDone = onboardingDone || Boolean(localStorage.getItem('radikalOnboardingDone'));
       } catch {
         /* ignora */
       }
@@ -116,7 +122,7 @@ export default function PageTour({ id, steps: allSteps }: { id: string; steps: T
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [key, allSteps]);
+  }, [key, allSteps, noOnboarding]);
 
   // La fiecare pas: pagina se aseaza, apoi asteptam ca elementul sa stea pe loc inainte de a-l evidentia.
   useEffect(() => {

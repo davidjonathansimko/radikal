@@ -177,7 +177,7 @@ export default function CategoriesAdmin() {
             className="flex flex-col gap-2 rounded-lg border border-white/15 bg-white/5 px-4 py-3 sm:flex-row sm:items-center"
           >
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm text-white">
+              <p data-no-translate className="truncate text-sm text-white">
                 {c.name_ro || c.name_de}
                 <span className="ml-2 text-xs text-white/40">{c.slug}</span>
               </p>

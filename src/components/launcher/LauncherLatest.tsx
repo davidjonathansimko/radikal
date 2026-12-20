@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Launcher 03: sub rubrici, o lista scurta si eleganta cu ultimele bloguri (primul mare, restul pe randuri).
 // Fiecare element apare lin cand ajunge in ecran.
@@ -151,8 +151,8 @@ function LatestBlogs({ lang, instant, featuredId = '' }: { lang: string; instant
                 </span>
                 <span className="min-w-0 flex-1">
                   {title(r) ? <span className="line-clamp-2 block text-[0.98rem] font-light leading-snug tracking-wide">{title(r)}</span> : <span className="block h-4 w-3/4 animate-pulse rounded bg-black/10 dark:bg-white/10" />}
-                  <span className="mt-0.5 flex items-center gap-3 text-xs text-black/45 dark:text-white/45">
-                    <span className="text-black/45 dark:text-white/45">{date(r)}</span>
+                  <span className="mt-0.5 flex items-center gap-3 text-xs text-black/60 dark:text-white/60">
+                    <span className="text-black/60 dark:text-white/60">{date(r)}</span>
                     <ReadTime table="blog_posts" id={r.id} lang={lang} />
                   </span>
                 </span>
@@ -211,13 +211,13 @@ function ListSection({ heading, rows, lang, instant, table, allHref, allLabel, t
               <Reveal instant={instant} delay={i * 60}>
                 <Link href={r.href} className="flex items-center gap-3 rounded-2xl border border-black/10 bg-black/[0.03] p-2.5 text-black transition-colors active:bg-black/[0.07] dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:active:bg-white/10">
                   <span className="relative flex h-[58px] w-[58px] shrink-0 items-center justify-center overflow-hidden rounded-xl bg-black/[0.07] dark:bg-white/10">
-                    {r.image_url ? <Image src={r.image_url} alt="" fill sizes="60px" className="object-cover" /> : <LauncherIcon id={table === 'testimonies' ? '/marturii' : '/reels'} className="h-6 w-6 text-black/45 dark:text-white/45" />}
+                    {r.image_url ? <Image src={r.image_url} alt="" fill sizes="60px" className="object-cover" /> : <LauncherIcon id={table === 'testimonies' ? '/marturii' : '/reels'} className="h-6 w-6 text-black/60 dark:text-white/60" />}
                   </span>
                   <span className="min-w-0 flex-1">
                     {title ? <span className="line-clamp-2 block text-[0.98rem] font-light leading-snug tracking-wide">{title}</span> : <span className="block h-4 w-3/4 animate-pulse rounded bg-black/10 dark:bg-white/10" />}
-                    <span className="mt-0.5 flex items-center gap-3 text-xs text-black/45 dark:text-white/45">
-                      <span className="text-black/45 dark:text-white/45">{new Date(r.created_at).toLocaleDateString(LOCALES[lang] ?? 'de-DE', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-                      {table ? <ReadTime table={table} id={r.id} lang={lang} /> : r.sub ? <span className="truncate text-black/45 dark:text-white/45">{r.sub}</span> : null}
+                    <span className="mt-0.5 flex items-center gap-3 text-xs text-black/60 dark:text-white/60">
+                      <span className="text-black/60 dark:text-white/60">{new Date(r.created_at).toLocaleDateString(LOCALES[lang] ?? 'de-DE', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                      {table ? <ReadTime table={table} id={r.id} lang={lang} /> : r.sub ? <span className="truncate text-black/60 dark:text-white/60">{r.sub}</span> : null}
                     </span>
                   </span>
                   {table && <ReadTick href={r.href} />}

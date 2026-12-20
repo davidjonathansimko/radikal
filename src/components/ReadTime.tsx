@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Timpul de citire, discret, langa data: un ceas monocrom si „5 Min.". Se calculeaza din text, doar pentru randurile
 // care ajung in ecran, in grupuri mici, si ramane in memorie (si in telefon) ca sa nu se incarce a doua oara.
@@ -84,7 +84,7 @@ interface Props {
   className?: string;
 }
 
-export default function ReadTime({ table, id, lang, color = 'text-black/45 dark:text-white/45', className = '' }: Props) {
+export default function ReadTime({ table, id, lang, color = 'text-black/60 dark:text-white/60', className = '' }: Props) {
   const key = `${table}:${id}`;
   const ref = useRef<HTMLSpanElement>(null);
   const [value, setValue] = useState<number | null>(() => {

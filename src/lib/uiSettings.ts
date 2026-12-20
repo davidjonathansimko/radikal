@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Setari de aspect alese din admin (tabelul `site_content`, cheia `ui_settings`):
 // comportamentul si stilul barii de jos, efectul schimbarii temei si al limbii, iconite animate sau statice.
@@ -23,7 +23,18 @@ export type MiniSheetStyle = 'classic' | 'modern' | 'cover' | 'compact' | 'vinyl
 export type MiniSheetFx = 'none' | 'rise' | 'fade' | 'zoom' | 'blur' | 'spring' | 'curtain';
 
 /** Functii care se pornesc sau se opresc din admin; oprit = exact ca inainte. */
-export type UiToggleKey = 'queue' | 'resumePos' | 'sleepTimer' | 'offlineAudio' | 'hideInlinePlayer' | 'todayStreak' | 'todayListen' | 'searchSuggest' | 'seriesProgress' | 'calmEffects' | 'launcherInstant';
+export type UiToggleKey = 'queue' | 'resumePos' | 'sleepTimer' | 'offlineAudio' | 'hideInlinePlayer' | 'todayStreak' | 'todayListen' | 'searchSuggest' | 'seriesProgress' | 'calmEffects' | 'launcherInstant' | 'continueCard' | 'playbackSpeed' | 'searchPlay' | 'chapterProgress' | 'bookmarks';
+
+/** Pagina „Despre": povestea cinematografica de pana acum (`story`) sau un text scurt, linistit, scris de tine in admin (`short`). */
+export type AboutMode = 'story' | 'short';
+export type AboutShort = Record<'de' | 'en' | 'ro' | 'ru', string>;
+
+export const ABOUT_SHORT_DEFAULTS: AboutShort = {
+  de: 'RADIKAL. ist ein ruhiger Ort für Menschen, die Gott ernst nehmen.\n\nHier findest du Gedanken zum Glauben, Zeugnisse von Menschen, die Gott erlebt haben, die tägliche Andacht und das Wort für den Tag – zum Lesen und zum Hören.\n\nOhne Lärm, ohne Werbung. Nimm dir einen Moment und geh den Weg weiter.',
+  en: 'RADIKAL. is a quiet place for people who take God seriously.\n\nHere you will find thoughts on faith, testimonies of people who have experienced God, the daily devotion and the word for the day – to read and to listen to.\n\nNo noise, no ads. Take a moment and keep walking the way.',
+  ro: 'RADIKAL. este un loc liniștit pentru oamenii care îl iau pe Dumnezeu în serios.\n\nAici găsești gânduri despre credință, mărturii ale oamenilor care L-au trăit pe Dumnezeu, devoțiunea zilnică și cuvântul zilei – de citit și de ascultat.\n\nFără zgomot, fără reclame. Oprește-te o clipă și mergi mai departe pe cale.',
+  ru: 'RADIKAL. — тихое место для тех, кто относится к Богу всерьёз.\n\nЗдесь вы найдёте размышления о вере, свидетельства людей, встретивших Бога, ежедневное размышление и слово дня — для чтения и слушания.\n\nБез шума и рекламы. Остановитесь на миг и идите дальше по пути.',
+};
 
 /** Cum arata aplicatia pe telefon: `classic`, `launcher` .. `launcher9` (vezi APP_LAYOUTS pentru ce face fiecare). */
 export type AppLayout = 'classic' | 'launcher' | 'launcher2' | 'launcher3' | 'launcher4' | 'launcher4b' | 'launcher5' | 'launcher6' | 'launcher7' | 'launcher8' | 'launcher9';
@@ -61,6 +72,12 @@ export interface TestMusic {
 
 export const TEST_MUSIC_DEFAULTS: TestMusic = { enabled: false, url: '', volume: 15, scope: 'all', sectionIds: [], slugs: [], fade: true, restart: false };
 
+function normalizeAboutShort(v: unknown): AboutShort {
+  const o = (v && typeof v === 'object' ? v : {}) as Partial<AboutShort>;
+  const pick = (l: keyof AboutShort) => (typeof o[l] === 'string' && o[l]!.trim() ? o[l]!.slice(0, 2500) : ABOUT_SHORT_DEFAULTS[l]);
+  return { de: pick('de'), en: pick('en'), ro: pick('ro'), ru: pick('ru') };
+}
+
 function normalizeMusic(v: unknown): TestMusic {
   const o = (v && typeof v === 'object' ? v : {}) as Partial<TestMusic>;
   const strings = (x: unknown) => (Array.isArray(x) ? x.filter((i): i is string => typeof i === 'string').slice(0, 2000) : []);
@@ -93,6 +110,8 @@ export interface UiSettings extends Record<UiToggleKey, boolean> {
   testCoverImage: boolean;
   testCoverText: TestCoverText;
   testMusic: TestMusic;
+  aboutMode: AboutMode;
+  aboutShort: AboutShort;
   /** Pagina principala in stil Launcher: arata „Vers des Tages" in lista rubricilor. */
   homeVerseItem: boolean;
   /** Pagina principala in stil Launcher: arata „Kontakt" in lista rubricilor (ramane mereu in „Mehr"). */
@@ -133,6 +152,8 @@ export const UI_DEFAULTS: UiSettings = {
   testCoverImage: true,
   testCoverText: 'roman',
   testMusic: TEST_MUSIC_DEFAULTS,
+  aboutMode: 'story',
+  aboutShort: ABOUT_SHORT_DEFAULTS,
   homeVerseItem: true,
   homeContact: false,
   featuredBlogId: '',
@@ -161,6 +182,11 @@ export const UI_DEFAULTS: UiSettings = {
   seriesProgress: false,
   calmEffects: false,
   launcherInstant: false,
+  continueCard: false,
+  playbackSpeed: false,
+  searchPlay: false,
+  chapterProgress: false,
+  bookmarks: false,
 };
 
 export const APP_LAYOUTS: { id: AppLayout; title: string; text: string }[] = [
@@ -327,8 +353,14 @@ export const UI_TOGGLES: { key: UiToggleKey; group: string; title: string; text:
   { key: 'hideInlinePlayer', group: 'Ascultare', title: 'Ascunde playerul din articol (rămâne doar „Ascultă acum”)', text: 'Funcționează doar cu playerul mic pornit: bara cu Play, progres și viteză din articol dispare, iar „Ascultă acum” construiește singur audio-ul (ca Play-ul simplu). Play Blog rămâne.' },
   { key: 'todayStreak', group: 'Pagina principală', title: 'Contor de zile la rând (discret)', text: 'O linie mică în cardul „Azi”: „3 zile la rând”. Fără presiune, nu apare niciun mesaj negativ.' },
   { key: 'todayListen', group: 'Pagina principală', title: 'Buton „Ascultă” în cardul „Azi”', text: 'Ultimul blog cu audio pregenerat, cu un buton care îl pornește direct în playerul mic.' },
+  { key: 'continueCard', group: 'Ascultare', title: 'Card „Weiter hören” (continuă ascultarea)', text: 'Pe pagina principală (Launcher), un rând discret cu ultimul lucru ASCULTAT de cititor și un buton care îl reia exact de unde a rămas. Apare doar dacă playerul mic nu e pe ecran. Nu confunda cu „Continuă lectura” (citit) din „Funcții pentru cititori” și nici cu „Ascultă” din cardul „Azi” (ultimul blog nou).' },
+  { key: 'playbackSpeed', group: 'Ascultare', title: 'Viteza de redare în playerul mic', text: 'Un buton mic (0,85× / 1× / 1,15× / 1,25×) lângă Play. Schimbă doar viteza, fără să regenereze audio-ul și fără costuri.' },
   { key: 'searchSuggest', group: 'Căutare', title: 'Căutare cu sugestii', text: 'Când căutarea e goală: serii, categorii și etichete populare, ca să ating și să caute.' },
+  { key: 'searchPlay', group: 'Căutare', title: 'Căutare în textul mărturiilor + „Ascultă” din rezultat', text: 'Căutarea găsește și în textul mărturiilor (nu doar în titluri), arată fragmentul găsit și are un buton care pornește mărturia direct în playerul mic.' },
   { key: 'seriesProgress', group: 'Serii', title: 'Progres în serii + pagină pentru fiecare serie', text: 'Câte bloguri din serie ai citit („3 din 7”), cu bară de progres, și o pagină a seriei cu buton „Continuă”.' },
+  { key: 'chapterProgress', group: 'Zeugnisse', title: 'Progres pe capitole', text: 'În cuprinsul Zeugnisse: o bifă discretă la mărturiile ascultate sau citite și „4 din 12” la fiecare capitol. Se ține minte doar pe telefonul cititorului.' },
+  { key: 'bookmarks', group: 'Cititor', title: 'Marcaje și note: „Meine Stellen”', text: 'În articole și mărturii, lângă „Als Bild teilen” apare un semn de carte: cititorul salvează propoziția aleasă, apoi îi adaugă o notă privată. Lista apare doar în meniul „Mehr”, nu pe pagina principală. Totul rămâne pe telefonul lui, fără cont. Merge și cu „Text protejat”.' },
+
   { key: 'calmEffects', group: 'Efecte', title: 'Efecte liniștite (fără glitch)', text: 'Oprește tremurul de la schimbarea temei/limbii: tema se schimbă întotdeauna lin, iar limba fie lin, fie pe loc.' },
 ];
 
@@ -461,6 +493,8 @@ function normalize(v: Partial<UiSettings> | null | undefined): UiSettings {
     testCoverImage: typeof o.testCoverImage === 'boolean' ? o.testCoverImage : UI_DEFAULTS.testCoverImage,
     testCoverText: ONE_OF(o.testCoverText, ['roman', 'chapter', 'chapterRubric', 'numeral', 'poster', 'none'] as const, UI_DEFAULTS.testCoverText),
     testMusic: normalizeMusic(o.testMusic),
+    aboutMode: o.aboutMode === 'short' ? 'short' : 'story',
+    aboutShort: normalizeAboutShort(o.aboutShort),
     homeVerseItem: typeof o.homeVerseItem === 'boolean' ? o.homeVerseItem : UI_DEFAULTS.homeVerseItem,
     homeContact: typeof o.homeContact === 'boolean' ? o.homeContact : UI_DEFAULTS.homeContact,
     featuredBlogId: typeof o.featuredBlogId === 'string' ? o.featuredBlogId : '',
@@ -489,6 +523,11 @@ function normalize(v: Partial<UiSettings> | null | undefined): UiSettings {
     seriesProgress: o.seriesProgress === true,
     calmEffects: o.calmEffects === true,
     launcherInstant: o.launcherInstant === true,
+    continueCard: o.continueCard === true,
+    playbackSpeed: o.playbackSpeed === true,
+    searchPlay: o.searchPlay === true,
+    chapterProgress: o.chapterProgress === true,
+    bookmarks: o.bookmarks === true,
   };
 }
 

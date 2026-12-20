@@ -1,4 +1,4 @@
-// Search Modal Component / Such-Modal-Komponente / Componenta Modal Căutare
+﻿// Search Modal Component / Such-Modal-Komponente / Componenta Modal Căutare
 // Full-text search with instant results and keyboard navigation
 // Volltextsuche mit sofortigen Ergebnissen und Tastaturnavigation
 // Căutare full-text cu rezultate instantanee și navigare cu tastatura
@@ -11,12 +11,14 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
-import { FaSearch, FaTimes, FaSpinner, FaClock, FaFire, FaArrowRight } from 'react-icons/fa';
+import { FaSearch, FaTimes, FaSpinner, FaClock, FaFire, FaArrowRight, FaPlay } from 'react-icons/fa';
 import Image from 'next/image';
 import { createClient } from '@/lib/supabase';
 import CategoryPicker from '@/components/CategoryPicker';
 import { fetchCategories, categoryName, type Category } from '@/lib/categories';
 import { useUiSettings } from '@/lib/uiSettings';
+import { hub } from '@/lib/audioHub';
+import { testimonyTrack } from '@/lib/testimonyCatalog';
 import { useBlogSeries, useSeriesTitle } from '@/lib/blogSeries';
 import { fetchEnabledPages } from '@/lib/pageSettings';
 import { CONTENT_KINDS } from '@/lib/contentKinds';
@@ -114,6 +116,23 @@ const POST_COLUMNS =
 /** Din ce tabel citim pentru fila aleasa. */
 function tableForScope(scope: string): string {
   return scope === 'blogs' ? 'blog_posts' : scope === 'marturii' ? 'testimonies' : 'content_items';
+}
+
+const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Fragmentul din text in jurul cuvantului cautat (HTML sigur: textul e escapat, doar cuvantul primeste <mark>). */
+export function snippetAround(html: string, term: string): string | null {
+  const text = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  const q = term.trim();
+  if (!text || q.length < 2) return null;
+  const at = text.toLowerCase().indexOf(q.toLowerCase());
+  if (at < 0) return null;
+  const from = Math.max(0, at - 55);
+  const to = Math.min(text.length, at + q.length + 75);
+  const before = escapeHtml(text.slice(from, at));
+  const hit = escapeHtml(text.slice(at, at + q.length));
+  const after = escapeHtml(text.slice(at + q.length, to));
+  return `${from > 0 ? '…' : ''}${before}<mark class="rounded bg-yellow-200/70 px-0.5 text-inherit dark:bg-yellow-300/30">${hit}</mark>${after}${to < text.length ? '…' : ''}`;
 }
 
 interface SearchModalProps {
@@ -360,7 +379,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => {
         let finder = supabase
           .from(scope === 'marturii' ? 'testimonies' : 'content_items')
           .select(
-            'id, title, title_de, title_en, title_ro, title_ru, excerpt, excerpt_de, excerpt_en, excerpt_ro, excerpt_ru, image_url, created_at, slug',
+            `id, title, title_de, title_en, title_ro, title_ru, excerpt, excerpt_de, excerpt_en, excerpt_ro, excerpt_ru, image_url, created_at, slug${uiSettings.searchPlay && scope === 'marturii' ? ', content' : ''}`,
           )
           .eq('published', true);
         if (scope !== 'marturii') finder = finder.eq('kind', scope);
@@ -369,7 +388,15 @@ const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => {
           .order('created_at', { ascending: false })
           .limit(8);
 
-        setResults(!findErr && found ? (found as SearchResult[]) : []);
+        // Cu „cautare in text": fragmentul din mărturie unde s-a gasit cuvantul (scos de ghilimele HTML, cu cuvantul scos in evidenta).
+        const rows = !findErr && found ? (found as unknown as (SearchResult & { content?: string })[]) : [];
+        setResults(
+          rows.map((r) => {
+            if (!uiSettings.searchPlay || scope !== 'marturii' || !r.content) return r;
+            const { content, ...rest } = r;
+            return { ...rest, highlightedExcerpt: snippetAround(content, searchQuery) ?? undefined };
+          }),
+        );
         setSelectedIndex(0);
         setLoading(false);
         return;
@@ -487,7 +514,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => {
     } finally {
       setLoading(false);
     }
-  }, [language, scope]);
+  }, [language, scope, uiSettings.searchPlay]);
 
   // ------------------------------------------------------------------
   // Pasul A17 — incarcam categoriile o data, la deschiderea modalului.
@@ -804,6 +831,32 @@ const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => {
                       )}
                     </div>
                     
+                    {/* „Asculta" direct din rezultat (doar la marturii, cand optiunea e pornita din admin) */}
+                    {uiSettings.searchPlay && scope === 'marturii' && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        aria-label={language === 'de' ? 'Anhören' : language === 'en' ? 'Listen' : language === 'ru' ? 'Слушать' : 'Ascultă'}
+                        data-testid="search-play"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void hub.playBlog({ ...testimonyTrack({ slug: result.slug || result.id, title: result.title, image_url: result.image_url ?? null }), lang: language });
+                          onClose();
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            void hub.playBlog({ ...testimonyTrack({ slug: result.slug || result.id, title: result.title, image_url: result.image_url ?? null }), lang: language });
+                            onClose();
+                          }
+                        }}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gray-400/60 text-gray-800 dark:border-white/30 dark:text-white"
+                      >
+                        <FaPlay className="h-3 w-3" />
+                      </span>
+                    )}
+
                     {/* Arrow / Pfeil */}
                     <FaArrowRight className="text-gray-300 dark:text-white/0 group-hover:text-gray-500 dark:group-hover:text-white/40 transition-all" />
                   </button>

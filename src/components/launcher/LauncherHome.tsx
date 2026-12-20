@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Pagina principala in stil „launcher" (doar pe telefon, ales din admin): versetul sus, rubricile dedesubt.
 // Fara bara de sus; bara de jos ramane. Ultimul rand („Mai mult") deschide meniul complet (juridic, notificari, cont).
@@ -14,6 +14,7 @@ import Link from 'next/link';
 import type { AppLayout } from '@/lib/uiSettings';
 import type { LauncherBgs, LauncherCustoms } from '@/lib/launcherBg';
 import type { HeroVerseStyle } from '@/lib/heroVerseStyles';
+import ContinueCard from '@/components/ContinueCard';
 import LauncherIcon from '@/components/launcher/LauncherIcon';
 import LauncherLatest from '@/components/launcher/LauncherLatest';
 import LauncherFog from '@/components/launcher/LauncherFog';
@@ -104,6 +105,7 @@ function LauncherPlain({ verse, reference, enabledPages, instant, variant, featu
       </section>
 
       <nav aria-label="Menu" data-tour="home-menu">
+        <ContinueCard className="mb-1" />
         <ul>
           {items.map((item, i) => (
             <li key={item.href} className={riseClass} style={rise(i)}>

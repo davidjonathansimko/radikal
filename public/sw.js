@@ -192,11 +192,25 @@ self.addEventListener('push', (event) => {
       dateOfArrival: Date.now(),
     },
     tag: data.tag || 'radikal-notification',
-    renotify: true,
+    // Fiecare element are tagul lui (nu se inlocuiesc intre ele); grupul care inlocuieste un grup vechi vine cu renotify:false
+    renotify: data.renotify !== false,
   };
-  
+
   event.waitUntil(
-    self.registration.showNotification(data.title, options)
+    (async () => {
+      // O notificare grupata („10 neue Zeugnisse") inlocuieste notificarile individuale de acelasi tip, ca sa nu se adune 10.
+      if (data.group && data.kind) {
+        try {
+          const shown = await self.registration.getNotifications();
+          shown
+            .filter((n) => n.tag && n.tag.startsWith('radikal-' + data.kind + '-') && n.tag !== options.tag)
+            .forEach((n) => n.close());
+        } catch (e) {
+          /* getNotifications indisponibil: raman si cele individuale */
+        }
+      }
+      await self.registration.showNotification(data.title, options);
+    })()
   );
 });
 

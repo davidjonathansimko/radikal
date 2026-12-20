@@ -63,7 +63,7 @@ export default function ErrorLogAdmin() {
         {rows.map((r) => (
           <li key={r.id} className="rounded-lg border border-black/10 p-2.5 dark:border-white/15">
             <button type="button" className="w-full text-left" onClick={() => setOpen(open === r.id ? null : r.id)} style={{ minHeight: 0 }}>
-              <span className="block text-sm font-semibold text-black dark:text-white">{r.message}</span>
+              <span data-no-translate className="block text-sm font-semibold text-black dark:text-white">{r.message}</span>
               <span className="block text-[11px] text-black/55 dark:text-white/55">
                 ×{r.count} · {r.url || '—'} · {new Date(r.last_seen).toLocaleString()}
               </span>

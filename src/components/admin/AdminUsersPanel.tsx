@@ -179,7 +179,7 @@ export default function AdminUsersPanel() {
           <li key={role.user_id} className="rounded-xl border border-white/10 bg-white/5 p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-sm font-medium text-white">{role.email}</p>
+                <p data-no-translate className="text-sm font-medium text-white">{role.email}</p>
                 <p className="text-[11px] text-white/50">
                   {role.active ? 'Activ' : 'Suspendat'} ·{' '}
                   {role.permissions.length} drept(uri)

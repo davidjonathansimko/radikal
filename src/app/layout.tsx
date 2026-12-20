@@ -31,6 +31,7 @@ const StandaloneGuard = dynamic(() => import('@/components/StandaloneGuard'));
 const PushSync = dynamic(() => import('@/components/PushSync'));
 const MiniPlayer = dynamic(() => import('@/components/MiniPlayer'));
 const TestimonyMusic = dynamic(() => import('@/components/TestimonyMusic'));
+const BookmarkSelection = dynamic(() => import('@/components/BookmarkSelection'));
 const ErrorReporter = dynamic(() => import('@/components/ErrorReporter'));
 const AudioHubSync = dynamic(() => import('@/components/AudioHubSync'));
 
@@ -290,6 +291,7 @@ export default function RootLayout({
                   <PushSync />
                   <MiniPlayer />
                   <TestimonyMusic />
+                  <BookmarkSelection />
                   <AudioHubSync />
                   <ErrorReporter />
                   

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Butonul „Serii" (langa „Archiv"): deschide o fereastra cu seriile de bloguri, fiecare cu blogurile ei in ordine.
 
@@ -118,7 +118,7 @@ function SeriesSheet({ series, onClose }: { series: BlogSeries[]; onClose: () =>
                             onClick={onClose}
                             className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
                           >
-                            <span className="w-6 shrink-0 text-right text-sm tabular-nums text-black/45 dark:text-white/45">{i + 1}</span>
+                            <span className="w-6 shrink-0 text-right text-sm tabular-nums text-black/60 dark:text-white/60">{i + 1}</span>
                             <span className="min-w-0 flex-1 truncate font-cinzel text-base font-semibold">{titleOf(r)}</span>
                             <ReadTick href={`/blogs/${r.slug}`} />
                             <span aria-hidden="true" className="shrink-0 text-black/30 dark:text-white/30">›</span>

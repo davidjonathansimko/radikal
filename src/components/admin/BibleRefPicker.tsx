@@ -72,6 +72,7 @@ export default function BibleRefPicker({ content, value, onChange }: BibleRefPic
       {/* Text din care se selecteaza */}
       <div
         ref={textRef}
+        data-no-translate
         className="max-h-40 overflow-y-auto rounded-lg border border-black/10 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.03] p-3 text-sm leading-relaxed text-black/80 dark:text-white/80 whitespace-pre-wrap select-text"
       >
         {content.trim() || 'Scrie mai întâi conținutul articolului.'}

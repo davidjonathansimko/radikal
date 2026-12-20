@@ -139,13 +139,15 @@ const T: Record<AdminLang, Record<string, string>> = {
  *  - `t`        traduce o cheie: `t('actions.save')`
  *  - `ready`    `true` dupa ce am citit alegerea salvata (ca sa nu clipeasca)
  */
-export function useAdminLang() {
-  const [lang, setLangState] = useState<AdminLang>('de');
-  const [ready, setReady] = useState(false);
+export function useAdminLang(forced?: AdminLang) {
+  const [lang, setLangState] = useState<AdminLang>(forced ?? 'de');
+  const [ready, setReady] = useState(Boolean(forced));
 
   // 1. Citim intai de pe calculator (instantaneu, fara clipire),
   //    apoi din baza de date (adevarul, valabil pe orice calculator).
+  //    Cu `forced` (ex. 'ro') limba e fixa: traducerea o face AdminLangSwitch la runtime.
   useEffect(() => {
+    if (forced) return;
     let cancelled = false;
 
     const local = typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
@@ -177,7 +179,7 @@ export function useAdminLang() {
     })();
 
     return () => { cancelled = true; };
-  }, []);
+  }, [forced]);
 
   // 2. Schimbarea limbii
   const setLang = useCallback(async (next: AdminLang) => {

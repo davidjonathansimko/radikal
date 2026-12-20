@@ -268,6 +268,16 @@ test('tutorial: fiecare aspect al paginii principale are propriul tutorial', asy
   await expect(page.getByRole('dialog', { name: 'Versetul zilei' })).toBeVisible({ timeout: 12000 });
 });
 
+test('tutorial: in stilul Launcher porneste si dupa „Repornește tutorialele” (fara tutorialul de intampinare)', async ({ page }) => {
+  await setup(page, 'launcher4', { tour: true });
+  await page.addInitScript(() => {
+    localStorage.removeItem('radikalOnboardingDone');
+    localStorage.removeItem('radikalTour:home-launcher4-n');
+  });
+  await page.goto('/');
+  await expect(page.getByRole('dialog', { name: 'Versetul zilei' })).toBeVisible({ timeout: 12000 });
+});
+
 test('tutorial: lista Blogs in stil launcher are tutorialul ei', async ({ page }) => {
   await setup(page, 'launcher', { tour: true });
   await page.goto('/blogs');
@@ -352,3 +362,96 @@ test('player mic: casca din stanga e mereu la indemana, chiar daca nu s-a ascult
   await page.goto('/');
   await expect(page.getByTestId('mini-stub')).toBeVisible();
 });
+
+const lastTrack = { track: { slug: 'x', audioSlug: 'x', title: 'Titlu test', href: '/blogs/x', table: 'blog_posts', lang: 'ro' }, ratio: 0.1 };
+
+test('player mic: viteza de redare apare doar daca e pornita din admin', async ({ page }) => {
+  await setup(page, 'launcher', { miniPlayer: 'bar', miniPlayerSheet: 'modern', playbackSpeed: true });
+  await page.addInitScript((t) => localStorage.setItem('radikalAudioLast', JSON.stringify(t)), lastTrack);
+  await page.goto('/');
+  await page.locator('[data-tour="mini-player"] button').first().click();
+  const speed = page.getByTestId('sheet-speed');
+  await expect(speed).toBeVisible();
+  await expect(speed).toContainText('1×');
+  await speed.click();
+  await expect(speed).toContainText('1,15×');
+});
+
+test('player mic: fara optiunea din admin nu exista buton de viteza', async ({ page }) => {
+  await setup(page, 'launcher', { miniPlayer: 'bar', miniPlayerSheet: 'modern' });
+  await page.addInitScript((t) => localStorage.setItem('radikalAudioLast', JSON.stringify(t)), lastTrack);
+  await page.goto('/');
+  await page.locator('[data-tour="mini-player"] button').first().click();
+  await expect(page.getByTestId('sheet-shuffle')).toBeVisible();
+  await expect(page.getByTestId('sheet-speed')).toHaveCount(0);
+});
+
+test('„Weiter hören”: cardul de pe pagina principala apare doar daca e pornit si exista ceva de reluat', async ({ page }) => {
+  await setup(page, 'launcher2', { continueCard: true, miniPlayer: 'bar', miniPlayerSheet: 'modern' });
+  await page.addInitScript(() =>
+    localStorage.setItem('radikalContinue', JSON.stringify({ track: { slug: 'b1', audioSlug: 'b1', title: 'Titlu test', href: '/blogs/b1', table: 'blog_posts', lang: 'ro' }, ratio: 0.4, listIndex: 0, listId: 'single', listTitle: '', at: Date.now() })),
+  );
+  await page.goto('/');
+  await expect(page.getByTestId('continue-card')).toContainText('Titlu test');
+  await page.unroute('**/rest/v1/site_content*');
+  await setup(page, 'launcher2', { miniPlayer: 'bar', miniPlayerSheet: 'modern' });
+  await page.goto('/');
+  await expect(page.locator('#launcher-home a[href="/blogs"]')).toBeVisible();
+  await expect(page.getByTestId('continue-card')).toHaveCount(0);
+});
+
+test('„Meine Stellen”: lista e doar in meniul „Mehr”, nu pe pagina principala', async ({ page }) => {
+  await setup(page, 'launcher', { bookmarks: true });
+  await page.addInitScript(() =>
+    localStorage.setItem('radikalBookmarks', JSON.stringify([{ id: 'a1', href: '/blogs/x', title: 'Titlu', quote: 'O propozitie salvata.', note: 'nota mea', at: Date.now() }])),
+  );
+  await page.goto('/');
+  await expect(page.locator('#launcher-home a[href="/blogs"]')).toBeVisible();
+  await expect(page.locator('#launcher-home a[href="/stellen"]')).toHaveCount(0);
+  await page.locator('#launcher-home button').click();
+  await expect(page.locator('.mobile-menu-container a[href="/stellen"]')).toBeVisible();
+  await page.goto('/stellen');
+  await expect(page.getByTestId('bookmark-item')).toContainText('O propozitie salvata.');
+});
+
+test('Zeugnisse: progresul pe capitole („1/1”) apare doar daca e pornit din admin', async ({ page }) => {
+  await setup(page, 'launcher', { chapterProgress: true });
+  await page.addInitScript(() => localStorage.setItem('radikalReadItems', JSON.stringify(['/marturii/m/unu'])));
+  await page.goto('/marturii');
+  const tree = page.getByTestId('launcher-tree');
+  await expect(tree.getByRole('button', { name: /^Capitolul 1/ })).toContainText('1/1');
+  await expect(tree.getByRole('button', { name: /^Capitolul 2/ })).toContainText('0/1');
+});
+
+test('Despre: textul scurt din admin inlocuieste povestea cinematografica', async ({ page }) => {
+  await setup(page, 'classic', { aboutMode: 'short', aboutShort: { de: 'a', en: 'b', ro: 'Text scurt de test.\n\nAl doilea rand.', ru: 'c' } });
+  await page.addInitScript(() => localStorage.setItem('radikalAboutIntroAt', String(Date.now())));
+  await page.goto('/about');
+  await page.locator('header button').first().click();
+  await expect(page.getByTestId('about-short')).toContainText('Text scurt de test.');
+  await page.getByRole('button', { name: /Închide/ }).click();
+  await expect(page.getByTestId('about-short')).toHaveCount(0);
+});
+
+test('player mic: dupa inchiderea ferestrei cu ✕, pagina ramane unde era (nu sare sus)', async ({ page }) => {
+  await setup(page, 'classic', { miniPlayer: 'bar', miniPlayerSheet: 'modern' });
+  await page.addInitScript((t) => localStorage.setItem('radikalAudioLast', JSON.stringify(t)), lastTrack);
+  await page.goto('/blogs');
+  await expect(page.locator('[data-tour="mini-player"]')).toBeVisible();
+  await page.evaluate(() => {
+    const d = document.createElement('div');
+    d.style.height = '4000px';
+    (document.querySelector('main') ?? document.body).appendChild(d);
+    window.scrollTo({ top: 900, behavior: 'instant' });
+  });
+  await page.waitForTimeout(400);
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(500);
+  await page.locator('[data-tour="mini-player"] button').first().click();
+  await expect(page.locator('[role=dialog] button', { hasText: '✕' }).first()).toBeVisible();
+  await page.locator('[role=dialog] button', { hasText: '✕' }).first().click();
+  await page.waitForTimeout(1200);
+  expect(Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThan(10);
+});
+
+

@@ -98,7 +98,7 @@ export default function SectionTree({
             )}
 
             <span className="min-w-0 flex-1 truncate text-sm text-black dark:text-white">
-              <span className={node.published ? '' : 'opacity-50'}>{node.name}</span>
+              <span data-no-translate className={node.published ? '' : 'opacity-50'}>{node.name}</span>
               {!node.published && (
                 <span className="ml-2 text-[11px] text-black/45 dark:text-white/45">ascunsă</span>
               )}
@@ -110,6 +110,7 @@ export default function SectionTree({
 
             <button
               type="button"
+              data-no-translate
               onClick={() => onEdit(node.id)}
               title="Editează"
               aria-label={`Editează ${node.name}`}
@@ -123,6 +124,7 @@ export default function SectionTree({
 
             <button
               type="button"
+              data-no-translate
               onClick={() => onDelete(node.id)}
               title="Șterge"
               aria-label={`Șterge ${node.name}`}

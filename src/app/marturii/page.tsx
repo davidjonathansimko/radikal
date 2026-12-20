@@ -1,4 +1,4 @@
-// Pagina Mărturii — pasul 2608003 (pasul 1 din 4)
+﻿// Pagina Mărturii — pasul 2608003 (pasul 1 din 4)
 //
 // Ce face acum:
 //   • arată ecranul de intrare cu versetul (Evrei 13:8), o singură dată
@@ -256,7 +256,7 @@ export default function MarturiiPage() {
 
           <MobileCategoryBrowser table="testimonies" itemPath="/marturii/m" className="mb-5" />
 
-          <h2 className="mb-4 text-center text-xs font-semibold uppercase tracking-[0.2em] text-black/45 dark:text-white/45">
+          <h2 className="mb-4 text-center text-xs font-semibold uppercase tracking-[0.2em] text-black/60 dark:text-white/60">
             {t.sectionsTitle}
           </h2>
 
@@ -266,11 +266,11 @@ export default function MarturiiPage() {
             <div className="glass-effect rounded-2xl p-8 text-center">
               <p className="text-black/70 dark:text-white/70">{t.empty}</p>
               {tableMissing ? (
-                <p className="mt-2 text-xs text-black/45 dark:text-white/45">
+                <p className="mt-2 text-xs text-black/60 dark:text-white/60">
                   Rulează <code className="rounded bg-black/10 px-1 dark:bg-white/10">STEP_2608003_MARTURII.sql</code> în Supabase.
                 </p>
               ) : (
-                <p className="mt-2 text-xs text-black/45 dark:text-white/45">{t.emptyHint}</p>
+                <p className="mt-2 text-xs text-black/60 dark:text-white/60">{t.emptyHint}</p>
               )}
             </div>
           ) : (

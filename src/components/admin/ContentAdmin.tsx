@@ -592,9 +592,9 @@ export default function ContentAdmin({ kind }: { kind: ContentKind }) {
             <li key={it.id} className="rounded-xl border border-black/10 p-4 dark:border-white/10">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="font-semibold text-black dark:text-white">{it.title}</p>
+                  <p data-no-translate className="font-semibold text-black dark:text-white">{it.title}</p>
                   {it.excerpt && (
-                    <p className="mt-1 line-clamp-2 text-sm text-black/60 dark:text-white/60">
+                    <p data-no-translate className="mt-1 line-clamp-2 text-sm text-black/60 dark:text-white/60">
                       {it.excerpt}
                     </p>
                   )}

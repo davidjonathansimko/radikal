@@ -8,7 +8,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { createPortal } from 'react-dom';
-import { hub, useAudioHub, getNav, listWindow, type HubTrack } from '@/lib/audioHub';
+import { hub, useAudioHub, getNav, listWindow, RATES, type HubTrack } from '@/lib/audioHub';
 import { fetchCatalog, type Catalog, type CatalogTrack } from '@/lib/audioCatalog';
 import { useUiSettings, type MiniSheetStyle } from '@/lib/uiSettings';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -25,10 +25,10 @@ import AnimatedPlayIcon from '@/components/AnimatedPlayIcon';
 import { Cover, PlayIcon, ReplayIcon, fmt, useSheetDrag } from '@/components/MiniPlayerParts';
 
 const T = {
-  de: { queue: 'Hörliste', nowPlaying: 'Läuft gerade', shuffle: 'Zufälliger Artikel', repeat: 'Artikel wiederholen', myList: 'Meine Hörliste fortsetzen', replay: 'Nochmal', recommended: 'Empfohlene Blogs', latest: 'Letzte Blogs', series: 'Serie', random: 'Zufälligen Artikel wiedergeben', stop: 'Beenden', open: 'Zum Artikel', close: 'Schließen', sleep: 'Einschlafen', off: 'Aus', end: 'Bis zum Ende', min: 'Min.', offline: 'Offline speichern', offlineOn: 'Offline gespeichert', empty: 'Keine Audiodatei verfügbar. Tippe auf Play, um es erneut zu versuchen.', modeStop: 'Danach Ende', modeContinue: 'Weiter abspielen', modeRepeat: 'Artikel wiederholen', prev: 'Zurück', next: 'Weiter', hold: 'Gedrückt halten zum Spulen' },
-  en: { queue: 'Listening list', nowPlaying: 'Now playing', shuffle: 'Random article', repeat: 'Repeat article', myList: 'Resume my listening list', replay: 'Replay', recommended: 'Recommended blogs', latest: 'Latest blogs', series: 'Series', random: 'Play a random article', stop: 'Stop', open: 'Go to article', close: 'Close', sleep: 'Sleep timer', off: 'Off', end: 'Until the end', min: 'min', offline: 'Save offline', offlineOn: 'Saved offline', empty: 'No audio available. Tap Play to try again.', modeStop: 'Stop after', modeContinue: 'Keep playing', modeRepeat: 'Repeat article', prev: 'Previous', next: 'Next', hold: 'Hold to seek' },
-  ro: { queue: 'Lista de ascultare', nowPlaying: 'Acum rulează', shuffle: 'Articol aleatoriu', repeat: 'Repetă articolul', myList: 'Continuă lista mea de ascultare', replay: 'Din nou', recommended: 'Bloguri recomandate', latest: 'Ultimele bloguri', series: 'Serie', random: 'Redă un articol aleatoriu', stop: 'Oprește', open: 'Spre articol', close: 'Închide', sleep: 'Temporizator de somn', off: 'Oprit', end: 'Până la sfârșit', min: 'min', offline: 'Salvează pe telefon', offlineOn: 'Salvat pe telefon', empty: 'Nu există audio. Atinge Play ca să încerci din nou.', modeStop: 'Apoi se oprește', modeContinue: 'Continuă', modeRepeat: 'Repetă articolul', prev: 'Înapoi', next: 'Înainte', hold: 'Ține apăsat ca să derulezi' },
-  ru: { queue: 'Список прослушивания', nowPlaying: 'Сейчас играет', shuffle: 'Случайная статья', repeat: 'Повторить статью', myList: 'Продолжить мой список', replay: 'Ещё раз', recommended: 'Рекомендуемые блоги', latest: 'Последние блоги', series: 'Серия', random: 'Случайная статья', stop: 'Остановить', open: 'К статье', close: 'Закрыть', sleep: 'Таймер сна', off: 'Выкл.', end: 'До конца', min: 'мин', offline: 'Сохранить офлайн', offlineOn: 'Сохранено офлайн', empty: 'Аудио недоступно. Нажмите Play, чтобы повторить.', modeStop: 'Потом стоп', modeContinue: 'Дальше', modeRepeat: 'Повторить статью', prev: 'Назад', next: 'Далее', hold: 'Удерживайте для перемотки' },
+  de: { queue: 'Hörliste', nowPlaying: 'Läuft gerade', shuffle: 'Zufälliger Artikel', repeat: 'Artikel wiederholen', myList: 'Meine Hörliste fortsetzen', replay: 'Nochmal', recommended: 'Empfohlene Blogs', latest: 'Letzte Blogs', series: 'Serie', random: 'Zufälligen Artikel wiedergeben', stop: 'Beenden', open: 'Zum Artikel', close: 'Schließen', sleep: 'Einschlafen', off: 'Aus', end: 'Bis zum Ende', min: 'Min.', offline: 'Offline speichern', offlineOn: 'Offline gespeichert', empty: 'Keine Audiodatei verfügbar. Tippe auf Play, um es erneut zu versuchen.', modeStop: 'Danach Ende', modeContinue: 'Weiter abspielen', modeRepeat: 'Artikel wiederholen', prev: 'Zurück', next: 'Weiter', hold: 'Gedrückt halten zum Spulen', speed: 'Geschwindigkeit' },
+  en: { queue: 'Listening list', nowPlaying: 'Now playing', shuffle: 'Random article', repeat: 'Repeat article', myList: 'Resume my listening list', replay: 'Replay', recommended: 'Recommended blogs', latest: 'Latest blogs', series: 'Series', random: 'Play a random article', stop: 'Stop', open: 'Go to article', close: 'Close', sleep: 'Sleep timer', off: 'Off', end: 'Until the end', min: 'min', offline: 'Save offline', offlineOn: 'Saved offline', empty: 'No audio available. Tap Play to try again.', modeStop: 'Stop after', modeContinue: 'Keep playing', modeRepeat: 'Repeat article', prev: 'Previous', next: 'Next', hold: 'Hold to seek', speed: 'Playback speed' },
+  ro: { queue: 'Lista de ascultare', nowPlaying: 'Acum rulează', shuffle: 'Articol aleatoriu', repeat: 'Repetă articolul', myList: 'Continuă lista mea de ascultare', replay: 'Din nou', recommended: 'Bloguri recomandate', latest: 'Ultimele bloguri', series: 'Serie', random: 'Redă un articol aleatoriu', stop: 'Oprește', open: 'Spre articol', close: 'Închide', sleep: 'Temporizator de somn', off: 'Oprit', end: 'Până la sfârșit', min: 'min', offline: 'Salvează pe telefon', offlineOn: 'Salvat pe telefon', empty: 'Nu există audio. Atinge Play ca să încerci din nou.', modeStop: 'Apoi se oprește', modeContinue: 'Continuă', modeRepeat: 'Repetă articolul', prev: 'Înapoi', next: 'Înainte', hold: 'Ține apăsat ca să derulezi', speed: 'Viteza de redare' },
+  ru: { queue: 'Список прослушивания', nowPlaying: 'Сейчас играет', shuffle: 'Случайная статья', repeat: 'Повторить статью', myList: 'Продолжить мой список', replay: 'Ещё раз', recommended: 'Рекомендуемые блоги', latest: 'Последние блоги', series: 'Серия', random: 'Случайная статья', stop: 'Остановить', open: 'К статье', close: 'Закрыть', sleep: 'Таймер сна', off: 'Выкл.', end: 'До конца', min: 'мин', offline: 'Сохранить офлайн', offlineOn: 'Сохранено офлайн', empty: 'Аудио недоступно. Нажмите Play, чтобы повторить.', modeStop: 'Потом стоп', modeContinue: 'Дальше', modeRepeat: 'Повторить статью', prev: 'Назад', next: 'Далее', hold: 'Удерживайте для перемотки', speed: 'Скорость' },
 } as const;
 
 type Variant = Exclude<MiniSheetStyle, 'classic'>;
@@ -681,6 +681,22 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
               <RepeatIcon />
             </button>
           </div>
+
+          {ui.playbackSpeed && (
+            <div className="mt-1 flex justify-center">
+              <button
+                type="button"
+                onClick={() => hub.setRate(RATES[(Math.max(0, RATES.indexOf(s.rate)) + 1) % RATES.length])}
+                aria-label={`${t.speed}: ${s.rate}×`}
+                title={t.speed}
+                data-testid="sheet-speed"
+                className={`rounded-full border px-3 py-1 text-xs font-semibold tabular-nums active:scale-95 ${pal.line} ${pal.ink}`}
+                style={{ minHeight: 0, minWidth: 0 }}
+              >
+                {String(s.rate).replace('.', lang === 'en' ? '.' : ',')}×
+              </button>
+            </div>
+          )}
 
           {ui.sleepTimer && (
             <div className="mt-5">

@@ -1,4 +1,4 @@
-// Main navigation component / Hauptnavigations-Komponente / Componentă navigare principală
+﻿// Main navigation component / Hauptnavigations-Komponente / Componentă navigare principală
 // This creates the top navigation with logo, menu items, and language switcher
 // Dies erstellt die obere Navigation mit Logo, Menüelementen und Sprachumschalter
 // Aceasta creează navigarea superioară cu logo, elemente de meniu și comutator de limbă
@@ -29,7 +29,7 @@ import SearchModal from '@/components/SearchModal';
 import ReelsIcon from '@/components/ReelsIcon';
 import WayTitle from '@/components/WayTitle';
 import { MARTURII_ACTIVE_KEY } from '@/lib/marturiiSession';
-import { installNavTracking, trackPath, jumpToTopLevel, clearHomeScroll } from '@/lib/navHistory';
+import { installNavTracking, trackPath, jumpToTopLevel, clearHomeScroll } from '@/lib/navHistory';
 import { useBackClose, backCloseLeavingByLink } from '@/hooks/useBackClose';
 import UpLink from '@/components/content/UpLink';
 import { useGuestMode, clearGuestMode, isGuestMode } from '@/hooks/useGuestMode';
@@ -1567,6 +1567,17 @@ export default function Navigation() {
                  'Уведомления'}
               </button>
 
+              {/* „Meine Stellen" (marcaje) si marimea textului: doar aici, in „Mehr", si doar daca sunt pornite din admin */}
+              {uiSettings.bookmarks && (
+                <Link
+                  href="/stellen"
+                  onClick={(e) => goTopLevel(e, '/stellen')}
+                  className="block text-[28px] sm:text-[34px] font-light text-black/90 dark:text-white/90 hover:text-black dark:hover:text-white py-2 transition-colors duration-200"
+                >
+                  {language === 'de' ? 'Meine Stellen' : language === 'en' ? 'My passages' : language === 'ro' ? 'Pasajele mele' : 'Мои места'}
+                </Link>
+              )}
+
               {/* Admin link */}
               {user && isAdmin && (
                 <Link
@@ -1579,7 +1590,7 @@ export default function Navigation() {
               )}
 
               {/* Versiunea aplicatiei (doar in meniul telefonului) */}
-              <p className="py-2 text-sm font-light tracking-wide text-black/45 dark:text-white/45">
+              <p className="py-2 text-sm font-light tracking-wide text-black/60 dark:text-white/60">
                 {versionText}
               </p>
 

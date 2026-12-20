@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Launcher 08 — „Cronologie verticala": o linie subtire pe stanga, cu puncte pentru Vers des Tages, Tagliche Andacht,
 // Neuestes Zeugnis si Letzter Blog; dedesubt, celelalte rubrici. Ca un jurnal spiritual de zi cu zi.
@@ -9,6 +9,7 @@ import { useRowTitles } from '@/hooks/useRowTitles';
 import { useHomeFeed, type FeedRow } from '@/hooks/useHomeFeed';
 import { LOCALES, VERSE_LABEL } from '@/lib/launcherBg';
 import { MORE_LABEL, NEW_LABEL, useHomeMenu } from '@/components/launcher/useHomeMenu';
+import ContinueCard from '@/components/ContinueCard';
 import LauncherIcon from '@/components/launcher/LauncherIcon';
 import ReadTime from '@/components/ReadTime';
 import type { LauncherHomeProps } from '@/components/launcher/LauncherHome';
@@ -104,6 +105,7 @@ export default function LauncherTimeline({ verse, reference, enabledPages, insta
           <span className={muted}>{OTHERS[lang]}</span>
           <span className="h-px flex-1 bg-black/15 dark:bg-white/15" aria-hidden="true" />
         </p>
+        <ContinueCard className="mb-2" />
         <ul>
           {others.map((item) => (
             <li key={item.href}>

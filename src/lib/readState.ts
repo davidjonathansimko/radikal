@@ -24,6 +24,20 @@ function normalize(href: string): string {
   return clean.length > 1 ? clean.replace(/\/$/, '') : clean;
 }
 
+/** Marcheaza ca citit / ascultat fara hook (de ex. din player, cand o marturie a fost ascultata aproape pana la capat). */
+export function markReadHref(href: string): void {
+  if (typeof window === 'undefined') return;
+  const key = normalize(href);
+  const all = readAll();
+  if (all.includes(key)) return;
+  try {
+    localStorage.setItem(KEY, JSON.stringify([...all, key].slice(-MAX)));
+    window.dispatchEvent(new Event(EVENT));
+  } catch {
+    /* fila privata */
+  }
+}
+
 export function useReadItems() {
   const [items, setItems] = useState<Set<string>>(new Set());
 

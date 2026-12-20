@@ -4,6 +4,11 @@
 import crypto from 'crypto';
 import webpush from 'web-push';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  clip, shouldGroup, pickText, itemPayload, groupPayload, GROUP_WINDOW_MS, type PushPayload,
+} from '@/lib/pushPlan';
+
+export { clip };
 
 export type PLang = 'de' | 'en' | 'ro' | 'ru';
 export const PLANGS: PLang[] = ['de', 'en', 'ro', 'ru'];
@@ -32,6 +37,8 @@ export interface PushItem {
   /** Ce a scris adminul / ce exista deja pe randul din baza de date, pe limbi */
   manual: Partial<Record<PLang, string[]>>;
   compose: (parts: string[]) => string;
+  /** Cand a fost publicat (published_at daca exista coloana, altfel created_at); fara data = fara perioada de gratie. */
+  publishedAt?: string | null;
   /** Versetul se traduce singur la trimitere; restul asteapta aprobarea adminului. */
   autoTranslate?: boolean;
 }
@@ -42,11 +49,6 @@ export interface ResolvedItem extends PushItem {
 }
 
 const md5 = (s: string) => crypto.createHash('md5').update(s).digest('hex');
-
-export function clip(s: string, n = 110): string {
-  const t = s.replace(/\s+/g, ' ').trim();
-  return t.length > n ? `${t.slice(0, n - 1)}\u2026` : t;
-}
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
@@ -79,53 +81,80 @@ function manualFrom(row: Record<string, unknown>, field: string, ro: string): Pa
   return out;
 }
 
+const WINDOW_MS = 3 * 24 * 3600 * 1000;
+const MAX_PER_KIND = 60;
+
+const publishedAtOf = (row: Record<string, unknown>) => str(row.published_at) || str(row.created_at) || null;
+
+/**
+ * Randurile publicate recent si inca neanuntate. „Recent" = de la publicare (`published_at`, pus de triggerul din
+ * STEP_201226_PUSH_PUBLISHED_AT.sql), asa ca o ciorna veche publicata azi pleaca, iar o simpla editare nu. Fara coloana
+ * (SQL-ul inca nerulat) se foloseste `created_at`.
+ */
+async function recentPublished(
+  admin: SupabaseClient, table: string, since: string, kinds?: string[],
+): Promise<Record<string, unknown>[]> {
+  const base = () => {
+    const q = admin.from(table).select('*').eq('published', true);
+    return kinds ? q.in('kind', kinds) : q;
+  };
+  const withPublishedAt = await base()
+    .or(`published_at.gte.${since},and(published_at.is.null,created_at.gte.${since})`)
+    .order('published_at', { ascending: false, nullsFirst: false })
+    .order('created_at', { ascending: false })
+    .limit(MAX_PER_KIND);
+  if (!withPublishedAt.error) return (withPublishedAt.data || []) as Record<string, unknown>[];
+  const plain = await base().gte('created_at', since).order('created_at', { ascending: false }).limit(MAX_PER_KIND);
+  return (plain.data || []) as Record<string, unknown>[];
+}
+
 export async function collectItems(admin: SupabaseClient): Promise<PushItem[]> {
   const items: PushItem[] = [];
-  const since = new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString();
+  const since = new Date(Date.now() - WINDOW_MS).toISOString();
 
-  const { data: blogs } = await admin.from('blog_posts').select('*').eq('published', true)
-    .gte('created_at', since).order('created_at', { ascending: false }).limit(5);
-  const bDone = await alreadySent(admin, 'blogs', (blogs || []).map((b) => String(b.id)));
-  for (const b of blogs || []) {
+  const blogs = await recentPublished(admin, 'blog_posts', since);
+  const bDone = await alreadySent(admin, 'blogs', blogs.map((b) => String(b.id)));
+  for (const b of blogs) {
     if (bDone.has(String(b.id)) || !b.slug) continue;
     items.push({
       kind: 'blogs', id: String(b.id), key: `blogs:${b.id}`, url: `/blogs/${b.slug}`, label: str(b.title),
       src: [str(b.title)], manual: manualFrom(b, 'title', str(b.title)), compose: (p) => clip(p[0]),
+      publishedAt: publishedAtOf(b),
     });
   }
 
-  const { data: tests } = await admin.from('testimonies').select('*').eq('published', true)
-    .gte('created_at', since).order('created_at', { ascending: false }).limit(5);
-  const tDone = await alreadySent(admin, 'marturii', (tests || []).map((b) => String(b.id)));
-  for (const b of tests || []) {
+  const tests = await recentPublished(admin, 'testimonies', since);
+  const tDone = await alreadySent(admin, 'marturii', tests.map((b) => String(b.id)));
+  for (const b of tests) {
     if (tDone.has(String(b.id)) || !b.slug) continue;
     items.push({
       kind: 'marturii', id: String(b.id), key: `marturii:${b.id}`, url: `/marturii/${b.slug}`, label: str(b.title),
       src: [str(b.title)], manual: manualFrom(b, 'title', str(b.title)), compose: (p) => clip(p[0]),
+      publishedAt: publishedAtOf(b),
     });
   }
 
-  const { data: reels } = await admin.from('reels').select('*').eq('published', true)
-    .gte('created_at', since).order('created_at', { ascending: false }).limit(5);
-  const rDone = await alreadySent(admin, 'reels', (reels || []).map((b) => String(b.id)));
-  for (const r of reels || []) {
+  const reels = await recentPublished(admin, 'reels', since);
+  const rDone = await alreadySent(admin, 'reels', reels.map((b) => String(b.id)));
+  for (const r of reels) {
     if (rDone.has(String(r.id))) continue;
     items.push({
       kind: 'reels', id: String(r.id), key: `reels:${r.id}`, url: '/blogs?reels=1', label: clip(str(r.content), 60),
       src: [str(r.content)], manual: manualFrom(r, 'content', str(r.content)), compose: (p) => clip(p[0]),
+      publishedAt: publishedAtOf(r),
     });
   }
 
-  const { data: devotions } = await admin.from('content_items').select('*').in('kind', ['andacht', 'copii']).eq('published', true)
-    .gte('created_at', since).order('created_at', { ascending: false }).limit(5);
-  const dAndacht = await alreadySent(admin, 'andacht', (devotions || []).filter((d) => d.kind === 'andacht').map((d) => String(d.id)));
-  const dCopii = await alreadySent(admin, 'copii', (devotions || []).filter((d) => d.kind === 'copii').map((d) => String(d.id)));
-  for (const d of devotions || []) {
+  const devotions = await recentPublished(admin, 'content_items', since, ['andacht', 'copii']);
+  const dAndacht = await alreadySent(admin, 'andacht', devotions.filter((d) => d.kind === 'andacht').map((d) => String(d.id)));
+  const dCopii = await alreadySent(admin, 'copii', devotions.filter((d) => d.kind === 'copii').map((d) => String(d.id)));
+  for (const d of devotions) {
     const kind: Kind = d.kind === 'copii' ? 'copii' : 'andacht';
     if ((kind === 'andacht' ? dAndacht : dCopii).has(String(d.id)) || !d.slug) continue;
     items.push({
       kind, id: String(d.id), key: `${kind}:${d.id}`, url: `/${kind}/a/${d.slug}`, label: str(d.title),
       src: [str(d.title)], manual: manualFrom(d, 'title', str(d.title)), compose: (p) => clip(p[0]),
+      publishedAt: publishedAtOf(d),
     });
   }
 
@@ -194,32 +223,41 @@ export async function resolveItem(admin: SupabaseClient, item: PushItem): Promis
   return { ...item, texts, missing };
 }
 
-/** Traduce prin DeepL ce lipseste (o singura data; ramane in `translation_cache`). */
-export async function translateMissing(admin: SupabaseClient, item: ResolvedItem): Promise<void> {
+/** Traduce prin DeepL ce lipseste, o cerere pe limba pentru toate elementele (ramane in `translation_cache`). */
+export async function translateMissingBatch(admin: SupabaseClient, items: ResolvedItem[]): Promise<void> {
   const key = process.env.DEEPL_API_KEY;
-  if (!key || item.missing.length === 0) return;
-  for (const l of item.missing) {
-    const needed = item.src.filter((t) => t);
-    if (!needed.length) continue;
-    const res = await fetch('https://api.deepl.com/v2/translate', {
-      method: 'POST',
-      headers: { Authorization: `DeepL-Auth-Key ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: needed, target_lang: l.toUpperCase(), source_lang: 'RO' }),
-    });
-    if (!res.ok) continue;
-    const data = (await res.json()) as { translations?: { text: string }[] };
-    const out = data.translations ?? [];
-    for (let i = 0; i < needed.length; i++) {
-      const tr = out[i]?.text;
-      if (!tr) continue;
-      await admin.from('translation_cache').upsert({
-        original_text_hash: md5(needed[i]),
-        source_lang: 'ro',
-        target_lang: l,
-        original_text: needed[i].slice(0, 1000),
-        translated_text: tr,
-        updated_at: new Date().toISOString(),
-      }, { onConflict: 'original_text_hash,source_lang,target_lang' });
+  if (!key) return;
+  for (const l of PLANGS) {
+    if (l === 'ro') continue;
+    const needed = new Set<string>();
+    for (const it of items) if (it.missing.includes(l)) for (const t of it.src) if (t) needed.add(t);
+    const list = [...needed];
+    for (let i = 0; i < list.length; i += 40) {
+      const chunk = list.slice(i, i + 40);
+      try {
+        const res = await fetch('https://api.deepl.com/v2/translate', {
+          method: 'POST',
+          headers: { Authorization: `DeepL-Auth-Key ${key}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: chunk, target_lang: l.toUpperCase(), source_lang: 'RO' }),
+        });
+        if (!res.ok) continue;
+        const data = (await res.json()) as { translations?: { text: string }[] };
+        const out = data.translations ?? [];
+        const rows = chunk
+          .map((original, idx) => ({ original, tr: out[idx]?.text }))
+          .filter((r) => r.tr)
+          .map((r) => ({
+            original_text_hash: md5(r.original),
+            source_lang: 'ro',
+            target_lang: l,
+            original_text: r.original.slice(0, 1000),
+            translated_text: r.tr,
+            updated_at: new Date().toISOString(),
+          }));
+        if (rows.length) await admin.from('translation_cache').upsert(rows, { onConflict: 'original_text_hash,source_lang,target_lang' });
+      } catch {
+        /* DeepL indisponibil: elementul pleaca dupa perioada de gratie cu textul disponibil */
+      }
     }
   }
 }
@@ -235,36 +273,95 @@ export function setupWebPush(): boolean {
   return true;
 }
 
-export async function sendItem(admin: SupabaseClient, item: ResolvedItem): Promise<{ sent: number; removed: number; errors: string[] }> {
-  const { data: subs } = await admin.from('push_subscriptions').select('id, endpoint, p256dh, auth, lang')
-    .contains('prefs', { [prefKind(item.kind)]: true });
+interface Sub { id: string; endpoint: string; p256dh: string; auth: string; lang: string }
 
+/** Toti abonatii care vor tipul acesta (paginat: PostgREST taie la 1000 de randuri). */
+async function loadSubs(admin: SupabaseClient, kind: Kind): Promise<Sub[]> {
+  const out: Sub[] = [];
+  const PAGE = 1000;
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await admin.from('push_subscriptions').select('id, endpoint, p256dh, auth, lang')
+      .contains('prefs', { [prefKind(kind)]: true }).order('id').range(from, from + PAGE - 1);
+    if (error) throw new Error('push_subscriptions');
+    out.push(...((data || []) as Sub[]));
+    if (!data || data.length < PAGE) break;
+  }
+  return out;
+}
+
+const langOf = (s: Sub): PLang => ((PLANGS as string[]).includes(s.lang) ? (s.lang as PLang) : 'de');
+
+/** Trimite cate o notificare fiecarui abonat (cate 25 deodata); 404/410 = abonare moarta. */
+async function deliver(subs: Sub[], payloadFor: (lang: PLang) => PushPayload, dead: Set<string>, errors: string[]): Promise<number> {
   let sent = 0;
-  const dead: string[] = [];
-  const errors: string[] = [];
-  const list = subs || [];
-  for (let i = 0; i < list.length; i += 25) {
-    await Promise.all(list.slice(i, i + 25).map(async (s) => {
-      const lang = (PLANGS as string[]).includes(s.lang) ? (s.lang as PLang) : 'de';
-      const payload = JSON.stringify({
-        title: HEAD[item.kind][lang],
-        body: item.texts[lang] || item.texts.de || item.texts.ro || '',
-        url: item.url,
-        tag: `radikal-${item.kind}`,
-      });
+  const live = subs.filter((s) => !dead.has(s.id));
+  for (let i = 0; i < live.length; i += 25) {
+    await Promise.all(live.slice(i, i + 25).map(async (s) => {
       try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 60 * 60 * 12 });
+        await webpush.sendNotification(
+          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+          JSON.stringify(payloadFor(langOf(s))),
+          { TTL: 60 * 60 * 12 },
+        );
         sent += 1;
       } catch (e) {
         const code = (e as { statusCode?: number }).statusCode;
-        if (code === 404 || code === 410) dead.push(s.id);
+        if (code === 404 || code === 410) dead.add(s.id);
         else errors.push(`${code ?? '?'} ${(e as Error).message?.slice(0, 120) ?? ''}`.trim());
       }
     }));
   }
-  if (dead.length) await admin.from('push_subscriptions').delete().in('id', dead);
-  if (list.length === 0 || sent > 0 || dead.length === list.length) {
-    await admin.from('push_sent').upsert({ kind: item.kind, item_id: item.id }, { onConflict: 'kind,item_id' });
+  return sent;
+}
+
+export interface SendReport { sent: number; removed: number; errors: string[]; mode: 'single' | 'group' }
+
+/**
+ * Trimite elementele gata ale unui tip. Fiecare element se „rezerva" intai in `push_sent` (doua rulari simultane nu pot
+ * anunta acelasi lucru de doua ori). Peste 3 elemente in 10 minute pleaca o singura notificare grupata cu totalul.
+ */
+export async function sendKind(admin: SupabaseClient, kind: Kind, items: ResolvedItem[]): Promise<Record<string, SendReport>> {
+  const report: Record<string, SendReport> = {};
+  if (!items.length) return report;
+
+  const claim = await admin.from('push_sent')
+    .upsert(items.map((i) => ({ kind, item_id: i.id })), { onConflict: 'kind,item_id', ignoreDuplicates: true })
+    .select('item_id');
+  if (claim.error) throw new Error('push_sent');
+  const got = new Set((claim.data || []).map((r: { item_id: string }) => r.item_id));
+  const mine = items.filter((i) => got.has(i.id));
+  if (!mine.length) return report;
+
+  const since = new Date(Date.now() - GROUP_WINDOW_MS).toISOString();
+  const recent = await admin.from('push_sent').select('item_id', { count: 'exact', head: true }).eq('kind', kind).gte('sent_at', since);
+  const total = Math.max(recent.error ? 0 : recent.count ?? 0, mine.length);
+  const group = shouldGroup(kind, total);
+
+  const subs = await loadSubs(admin, kind).catch(async (e) => {
+    await admin.from('push_sent').delete().eq('kind', kind).in('item_id', mine.map((i) => i.id));
+    throw e;
+  });
+  const dead = new Set<string>();
+  const unclaim: string[] = [];
+
+  if (group) {
+    const errors: string[] = [];
+    const sent = await deliver(subs, (lang) => groupPayload(kind, total, mine.map((i) => pickText(i.texts, lang)), lang), dead, errors);
+    if (subs.length > 0 && sent === 0 && dead.size < subs.length) unclaim.push(...mine.map((i) => i.id));
+    for (const it of mine) report[it.key] = { sent, removed: dead.size, errors: errors.slice(0, 3), mode: 'group' };
+  } else {
+    for (const it of mine) {
+      const errors: string[] = [];
+      const before = dead.size;
+      const sent = await deliver(subs, (lang) => itemPayload(kind, it.id, HEAD[kind][lang], pickText(it.texts, lang), it.url), dead, errors);
+      if (subs.length > 0 && sent === 0 && dead.size < subs.length) unclaim.push(it.id);
+      report[it.key] = { sent, removed: dead.size - before, errors: errors.slice(0, 3), mode: 'single' };
+    }
   }
-  return { sent, removed: dead.length, errors: errors.slice(0, 3) };
+
+  const deadIds = [...dead];
+  for (let i = 0; i < deadIds.length; i += 200) await admin.from('push_subscriptions').delete().in('id', deadIds.slice(i, i + 200));
+  // Nimeni nu a primit nimic (eroare temporara): se elibereaza ca urmatoarea rulare sa reincerce.
+  if (unclaim.length) await admin.from('push_sent').delete().eq('kind', kind).in('item_id', unclaim);
+  return report;
 }

@@ -454,8 +454,8 @@ export default function MarturiiAdmin() {
               </div>
             )}
             <div className="min-w-0">
-              <p className="font-semibold text-black dark:text-white">{it.title}</p>
-              {it.excerpt && <p className="mt-1 line-clamp-2 text-sm text-black/60 dark:text-white/60">{it.excerpt}</p>}
+              <p data-no-translate className="font-semibold text-black dark:text-white">{it.title}</p>
+                            {it.excerpt && <p data-no-translate className="mt-1 line-clamp-2 text-sm text-black/60 dark:text-white/60">{it.excerpt}</p>}
               <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
                 <span className={`rounded-full px-2 py-0.5 ${it.published ? 'bg-green-500/15 text-green-700 dark:text-green-300' : 'bg-black/10 text-black/60 dark:bg-white/10 dark:text-white/60'}`}>
                   {it.published ? 'Publicat' : 'Ciornă'}
@@ -503,7 +503,7 @@ export default function MarturiiAdmin() {
         className={`rounded-xl border border-black/10 dark:border-white/10 ${depth === 0 ? 'bg-black/[0.02] dark:bg-white/[0.03]' : ''}`}
       >
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3 text-sm font-semibold text-black dark:text-white [&::-webkit-details-marker]:hidden">
-          <span>{sec.name}</span>
+          <span data-no-translate>{sec.name}</span>
           <span className="rounded-full bg-black/[0.07] px-2 py-0.5 text-xs font-normal tabular-nums text-black/60 dark:bg-white/10 dark:text-white/60">{total}</span>
         </summary>
         <div className="grid gap-3 px-3 pb-3">

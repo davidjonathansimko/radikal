@@ -124,6 +124,7 @@ export default function ReelPreview({
           }`}
         >
           <p
+            data-no-translate
             className={`${textFont === 'cinzel' ? 'font-cinzel' : ''} ${textSize === 's' ? 'text-[9px]' : textSize === 'l' ? 'text-[14px]' : 'text-[11px]'} leading-relaxed text-white`}
             style={{
               textShadow: '0 1px 6px rgba(0,0,0,0.85)',
@@ -134,6 +135,7 @@ export default function ReelPreview({
           </p>
           {reference.trim() && (
             <p
+              data-no-translate
               className="font-cinzel mt-3 text-[9px] font-semibold tracking-wide text-white/80"
               style={{ textShadow: '0 1px 6px rgba(0,0,0,0.85)' }}
             >

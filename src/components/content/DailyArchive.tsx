@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Pasul 2210004 — arhiva: an -> luna -> zi, dupa data textelor.
 
@@ -123,7 +123,7 @@ export default function DailyArchive({ kind }: { kind: ContentKind }) {
                               href={`${def.itemPath}/${row.slug}`}
                               className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
                             >
-                              <span className="w-8 shrink-0 text-right text-sm tabular-nums text-black/45 dark:text-white/45">
+                              <span className="w-8 shrink-0 text-right text-sm tabular-nums text-black/60 dark:text-white/60">
                                 {new Date(row.created_at ?? 0).getDate()}
                               </span>
                               <span className="min-w-0 flex-1 truncate font-cinzel text-base font-semibold text-black dark:text-white">

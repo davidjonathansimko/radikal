@@ -12,7 +12,7 @@ interface ItemView {
 }
 
 const LANGS = ['de', 'en', 'ro', 'ru'];
-const KIND: Record<string, string> = { blogs: 'Blog', marturii: 'Mărturie', reels: 'Reel', verse: 'Verset' };
+const KIND: Record<string, string> = { blogs: 'Blog', marturii: 'Mărturie', reels: 'Reel', verse: 'Verset', andacht: 'Andacht', copii: 'Copii' };
 
 export default function PushAdminPanel() {
   const [stats, setStats] = useState<{ total: number; mine: number } | null>(null);
@@ -139,8 +139,9 @@ export default function PushAdminPanel() {
     <div className="space-y-3">
       <p className="text-xs text-black/60 dark:text-white/60">
         Dispozitive abonate: <strong>{stats ? stats.total : '…'}</strong> · ale contului tău: <strong>{stats ? stats.mine : '…'}</strong>.
-        Blogurile, mărturiile și reels-urile noi pleacă <strong>doar când textul există în toate cele 4 limbi</strong>, ca fiecare cititor să primească notificarea în limba lui.
-        Versetul zilei se traduce singur și pleacă după ora 07:00 (Berlin).
+        Orice conținut nou publicat (blog, mărturie, reel, andacht) pleacă automat la salvare, iar cron-ul zilnic prinde ce a rămas. Traducerile lipsă se completează automat (DeepL);
+        dacă nu se pot completa, pleacă după 10 minute cu textul existent. Peste 3 elemente de același tip în 10 minute pleacă o singură notificare grupată.
+        Versetul zilei pleacă după ora 07:00 (Berlin).
       </p>
 
       {recent.length > 0 && (

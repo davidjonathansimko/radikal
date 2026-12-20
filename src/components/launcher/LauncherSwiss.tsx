@@ -1,9 +1,10 @@
-'use client';
+﻿'use client';
 
 // Launcher 07 — „Swiss Typography / Editorial": fara imagine, fundal mat (carbune / hartie crem), linii foarte subtiri,
 // rubrici in text foarte mare, fara pictograme, cu numarul de articole la exponent. Sagetica din dreapta (sau mouse-ul
 // deasupra) arata o previzualizare a celui mai nou articol din rubrica.
 
+import ContinueCard from '@/components/ContinueCard';
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRowTitles } from '@/hooks/useRowTitles';
@@ -56,6 +57,7 @@ export default function LauncherSwiss({ verse, reference, enabledPages, instant 
         </header>
 
         <nav aria-label="Menu">
+          <ContinueCard className="mb-1" />
           <ul>
             {items.map((item, i) => {
               const count = countOf(item.href);

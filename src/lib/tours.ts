@@ -20,7 +20,7 @@ export const TOUR_IDS = { blogs: 'blogs-2', article: 'article-1', reels: 'reels-
 export const homeTourVariants = ['launcher', 'launcher2', 'launcher3', 'launcher4', 'launcher4b'] as const;
 export const homeTourId = (variant: string, lists: boolean) => `home-${variant}-${lists ? 'l' : 'n'}`;
 
-const miniPlayerStep = (zeugnisse: boolean): TourStep => ({
+const miniPlayerStep = (zeugnisse: boolean, speed = false): TourStep => ({
   target: '[data-tour="mini-player"]',
   gesture: 'tap',
   optional: true,
@@ -45,11 +45,17 @@ const miniPlayerStep = (zeugnisse: boolean): TourStep => ({
           ro: 'Atinge-l: vezi lista care rulează și alte bloguri, cu durată, plus aleatoriu și repetare ca iconițe mici.',
           ru: 'Нажмите на него: виден текущий список и другие блоги с длительностью, а также значки «вперемешку» и «повтор».',
         },
+    speed && {
+      de: 'Mit dem kleinen „1×“ änderst du die Geschwindigkeit (0,85× bis 1,25×), ohne dass etwas neu erzeugt wird.',
+      en: 'The small “1×” changes the speed (0.85× to 1.25×); nothing has to be generated again.',
+      ro: 'Cu micul „1×” schimbi viteza (0,85× – 1,25×), fără să se genereze nimic din nou.',
+      ru: 'Маленькая кнопка «1×» меняет скорость (0,85×–1,25×), ничего заново создавать не нужно.',
+    },
   ),
 });
 
 /** Tutorialul paginii principale in stil Launcher; se adapteaza la aspect, la listele de sub rubrici si la playerul mic. */
-export function getLauncherHomeTour(variant: string, ui: Pick<UiSettings, 'miniPlayer'> & { lists: boolean }): TourStep[] {
+export function getLauncherHomeTour(variant: string, ui: Pick<UiSettings, 'miniPlayer'> & Partial<Pick<UiSettings, 'playbackSpeed'>> & { lists: boolean }): TourStep[] {
   const hero = variant === 'launcher4' || variant === 'launcher4b';
   const steps: TourStep[] = [
     {
@@ -102,12 +108,12 @@ export function getLauncherHomeTour(variant: string, ui: Pick<UiSettings, 'miniP
       },
     });
   }
-  if (ui.miniPlayer !== 'off') steps.push(miniPlayerStep(true));
+  if (ui.miniPlayer !== 'off') steps.push(miniPlayerStep(true, Boolean(ui.playbackSpeed)));
   return steps;
 }
 
 /** Tutorialul listei in stil Launcher, la Blogs sau Zeugnisse (alfabetul „val", pastilele, cuprinsul pe rubrici). */
-export function getLauncherListTour(kind: 'blogs' | 'marturii', ui: Pick<UiSettings, 'miniPlayer'>): TourStep[] {
+export function getLauncherListTour(kind: 'blogs' | 'marturii', ui: Pick<UiSettings, 'miniPlayer'> & Partial<Pick<UiSettings, 'playbackSpeed'>>): TourStep[] {
   const steps: TourStep[] = [
     {
       target: '[data-tour="lb-pills"]',
@@ -169,7 +175,7 @@ export function getLauncherListTour(kind: 'blogs' | 'marturii', ui: Pick<UiSetti
       },
     },
   );
-  if (ui.miniPlayer !== 'off') steps.push(miniPlayerStep(kind === 'marturii'));
+  if (ui.miniPlayer !== 'off') steps.push(miniPlayerStep(kind === 'marturii', Boolean(ui.playbackSpeed)));
   steps.push({
     target: '[data-tour="archive"]',
     gesture: 'tap',

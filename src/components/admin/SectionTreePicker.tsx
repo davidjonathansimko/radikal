@@ -157,6 +157,7 @@ export default function SectionTreePicker({
                   type="button"
                   onClick={() => setPath(path.slice(0, i + 1))}
                   className="rounded px-1 transition-colors hover:text-black dark:hover:text-white"
+                  data-no-translate
                 >
                   {p.name}
                 </button>
@@ -194,7 +195,7 @@ export default function SectionTreePicker({
                       }`}
                     >
                       <span className="shrink-0">{chosen ? '✓' : '＋'}</span>
-                      <span className="min-w-0 truncate">{s.name}</span>
+                      <span data-no-translate className="min-w-0 truncate">{s.name}</span>
                     </button>
 
                     {hasChildren(s.id) && (

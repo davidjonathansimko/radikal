@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Pasul 231026b — cardul „Azi” de pe pagina principala: Andacht-ul zilei si „Weiterlesen”.
 // Apare doar daca exista ceva de aratat si daca este pornit din admin.
@@ -168,7 +168,7 @@ export default function TodayCard({ enabledPages }: Props) {
       )}
       <ContinueReading />
       {ui.todayStreak && streak >= 2 && (
-        <p className="pt-1 text-center text-[11px] text-black/45 dark:text-white/45">{STREAK[lang](streak)}</p>
+        <p className="pt-1 text-center text-[11px] text-black/60 dark:text-white/60">{STREAK[lang](streak)}</p>
       )}
     </div>
   );

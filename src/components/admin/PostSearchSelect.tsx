@@ -180,6 +180,7 @@ export default function PostSearchSelect({
                       : 'text-black dark:text-white'
                   }`}
                   title={p.title}
+                  data-no-translate
                 >
                   <span className="truncate">{p.title}</span>
                   {p.isDynamic && (

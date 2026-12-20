@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Telefon si tableta: o banda de pastile (Archiv + categoriile existente) care se poate glisa,
 // iar sub ea, cand alegi o categorie, textele din ea ca niste placi mici (imagine + titlu).
@@ -110,7 +110,7 @@ export default function MobileCategoryBrowser({
     <div className={`lg:hidden ${className}`}>
       <div className="flex items-center gap-2.5">
         {usable.length > 0 && (
-          <span className="shrink-0 font-cinzel text-[10px] font-semibold uppercase tracking-[0.2em] text-black/45 dark:text-white/45">
+          <span className="shrink-0 font-cinzel text-[10px] font-semibold uppercase tracking-[0.2em] text-black/60 dark:text-white/60">
             {HINT[lang]}
           </span>
         )}

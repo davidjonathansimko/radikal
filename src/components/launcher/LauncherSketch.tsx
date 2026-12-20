@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Launcher 09 — „Schita in creion": negru si alb (dupa tema), cu nuante de gri, ca o pagina de matematica scrisa de mana:
 // patratele, scris de mana (Caveat), linii si chenare tremurate, desenate la intrare ca de un creion.
@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { VERSE_LABEL } from '@/lib/launcherBg';
 import { MORE_LABEL, NEW_LABEL, useHomeMenu } from '@/components/launcher/useHomeMenu';
+import ContinueCard from '@/components/ContinueCard';
 import LauncherIcon from '@/components/launcher/LauncherIcon';
 import type { LauncherHomeProps } from '@/components/launcher/LauncherHome';
 
@@ -80,6 +81,7 @@ export default function LauncherSketch({ verse, reference, enabledPages, instant
         </section>
 
         <nav className="mt-3" aria-label="Menu">
+          <ContinueCard className="mb-1" />
           <ul>
             {items.map((item, i) => (
               <li key={item.href} className={riseClass} style={delay(i + 2)}>

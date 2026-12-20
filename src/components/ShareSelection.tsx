@@ -8,6 +8,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLanguage } from '@/hooks/useLanguage';
 import { shareVerseImage, IMAGE_SAVED } from '@/lib/shareImage';
+import { useUiSettings } from '@/lib/uiSettings';
+import { addBookmark, BOOKMARK_TEXTS } from '@/lib/bookmarks';
 
 const LABEL: Record<string, string> = {
   de: 'Als Bild teilen',
@@ -97,6 +99,9 @@ function sentenceRange(scope: Element, x: number, y: number): { range: Range; te
 
 export default function ShareSelection({ scope, imageUrl, title, enabled = true, protect = false, canShare = true }: Props) {
   const { language } = useLanguage();
+  const ui = useUiSettings();
+  // Semnul de carte („Meine Stellen") apare langa „Als Bild teilen", sau singur daca imaginea e oprita.
+  const canPick = canShare || ui.bookmarks;
   const [pos, setPos] = useState<{ x: number; y: number; text: string } | null>(null);
   const [note, setNote] = useState('');
   const keepRef = useRef(false);
@@ -114,7 +119,7 @@ export default function ShareSelection({ scope, imageUrl, title, enabled = true,
 
   // ---- Fara protectie: selectie libera, ca inainte ----
   useEffect(() => {
-    if (!enabled || protect || !canShare) return;
+    if (!enabled || protect || !canPick) return;
     let timer: number | undefined;
 
     const update = () => {
@@ -146,7 +151,7 @@ export default function ShareSelection({ scope, imageUrl, title, enabled = true,
       window.clearTimeout(timer);
       document.removeEventListener('selectionchange', onChange);
     };
-  }, [scope, enabled, protect, canShare]);
+  }, [scope, enabled, protect, canPick]);
 
   // ---- Cu protectie: fara selectie/copiere, doar atingerea unei propozitii ----
   useEffect(() => {
@@ -192,7 +197,7 @@ export default function ShareSelection({ scope, imageUrl, title, enabled = true,
         return;
       }
       if (target.closest('a, button, .bible-ref, [data-no-share]')) return;
-      if (!canShare) return;
+      if (!canPick) return;
       const scopeEl = target.closest(scope)!;
       const hit = sentenceRange(scopeEl, e.clientX, e.clientY);
       if (!hit) {
@@ -223,9 +228,34 @@ export default function ShareSelection({ scope, imageUrl, title, enabled = true,
       setPicked([]);
       clearHighlight();
     };
-  }, [scope, enabled, protect, canShare]);
+  }, [scope, enabled, protect, canPick]);
+
+  // Semnal pentru semnul de carte de sine statator: aici selectia o gestioneaza ShareSelection.
+  useEffect(() => {
+    if (!enabled) return;
+    document.documentElement.setAttribute('data-share-selection', '1');
+    return () => document.documentElement.removeAttribute('data-share-selection');
+  }, [enabled]);
 
   if (!enabled || typeof document === 'undefined') return null;
+
+  /** Salveaza in „Meine Stellen" propozitiile alese (sau selectia libera), fara sa mai ceara nimic; nota se adauga in lista. */
+  const bookmark = () => {
+    const ordered = selRef.current.length
+      ? [...selRef.current].sort((a, b) => a.range.compareBoundaryPoints(Range.START_TO_START, b.range)).map((s) => s.text).join(' ')
+      : pos?.text;
+    if (!ordered) return;
+    keepRef.current = true;
+    addBookmark({ href: window.location.pathname, title: (title ?? document.title).replace(/\s*[|·-]\s*RADIKAL.*$/i, '').trim() || window.location.pathname, quote: ordered, note: '' });
+    keepRef.current = false;
+    setPos(null);
+    selRef.current = [];
+    setPicked([]);
+    clearHighlight();
+    window.getSelection()?.removeAllRanges();
+    setNote((BOOKMARK_TEXTS[language] ?? BOOKMARK_TEXTS.de).saved);
+    window.setTimeout(() => setNote(''), 2200);
+  };
 
   const share = async () => {
     // Propozitiile alese, in ordinea din articol.
@@ -255,18 +285,42 @@ export default function ShareSelection({ scope, imageUrl, title, enabled = true,
   return createPortal(
     <>
       {(pos || picked.length > 0) && (
-        <button
-          type="button"
-          // Pastram selectia/colorarea cand se apasa butonul.
-          onPointerDown={(e) => e.preventDefault()}
-          onClick={() => void share()}
-          className="btn-solid fixed z-[9000] -translate-x-1/2 rounded-full bg-black px-4 py-2 text-sm font-semibold text-white shadow-xl ring-1 ring-white/20 active:scale-95 dark:bg-white dark:text-black dark:ring-black/10"
+        <div
+          className="fixed z-[9000] flex -translate-x-1/2 items-center gap-2"
           style={picked.length > 0 ? { left: '50%', bottom: 'calc(env(safe-area-inset-bottom, 0px) + 96px)' } : { left: pos!.x, top: pos!.y }}
           data-no-share
         >
-          {LABEL[language] ?? LABEL.de}
-          {picked.length > 1 ? ` (${picked.length})` : ''}
-        </button>
+          {canShare && (
+            <button
+              type="button"
+              // Pastram selectia/colorarea cand se apasa butonul.
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={() => void share()}
+              className="btn-solid rounded-full bg-black px-4 py-2 text-sm font-semibold text-white shadow-xl ring-1 ring-white/20 active:scale-95 dark:bg-white dark:text-black dark:ring-black/10"
+              data-no-share
+            >
+              {LABEL[language] ?? LABEL.de}
+              {picked.length > 1 ? ` (${picked.length})` : ''}
+            </button>
+          )}
+          {ui.bookmarks && (
+            <button
+              type="button"
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={bookmark}
+              aria-label={(BOOKMARK_TEXTS[language] ?? BOOKMARK_TEXTS.de).menu}
+              title={(BOOKMARK_TEXTS[language] ?? BOOKMARK_TEXTS.de).menu}
+              data-testid="bookmark-pick"
+              className="btn-solid flex h-10 w-10 items-center justify-center rounded-full bg-black text-white shadow-xl ring-1 ring-white/20 active:scale-95 dark:bg-white dark:text-black dark:ring-black/10"
+              style={{ minHeight: 0, minWidth: 0 }}
+              data-no-share
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z" />
+              </svg>
+            </button>
+          )}
+        </div>
       )}
       {note && (
         <div className="fixed bottom-28 left-1/2 z-[9000] -translate-x-1/2 rounded-full bg-black px-4 py-2 text-sm text-white shadow-xl dark:bg-white dark:text-black">

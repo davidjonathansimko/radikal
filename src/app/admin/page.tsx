@@ -60,7 +60,7 @@ import {
 } from '@/components/admin/AdminIcons';
 // Pasul 2308006-D — limba panoului, salvata per utilizator
 import { useAdminLang } from '@/hooks/useAdminLang';
-import AdminLangSwitcher from '@/components/admin/AdminLangSwitcher';
+import AdminLangSwitch from '@/components/admin/AdminLangSwitch';
 import { useAdminListFilter } from '@/components/admin/useAdminListFilter';
 import { 
   FaEdit, 
@@ -253,7 +253,7 @@ export default function AdminPage() {
   const [customAudioLangs, setCustomAudioLangs] = useState<string[]>([]);
 
   // Pasul 2308006-D — limba panoului de administrare (salvata per cont)
-  const { lang: adminLang, setLang: setAdminLang, t: adminT } = useAdminLang();
+  const { t: adminT } = useAdminLang('ro');
 
   /**
    * Pasul 2308006-F — „acest articol este pentru pagina News".
@@ -893,19 +893,13 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen py-12">
+    <div className="min-h-screen py-12" data-admin-root>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Admin header / Admin-Kopfbereich */}
         <header className="mb-12">
-          {/* Pasul 2308006-D — alegerea limbii panoului, sus in dreapta.
-              Se salveaza pentru contul tau, deci alt admin poate avea alta
-              limba fara sa va incurcati. */}
+          {/* Limba panoului: traducere la runtime, doar pentru admin (AdminLangSwitch). */}
           <div className="mb-4 flex items-center justify-end">
-            <AdminLangSwitcher
-              lang={adminLang}
-              onChange={setAdminLang}
-              label={adminT('lang.label')}
-            />
+            <AdminLangSwitch />
           </div>
 
           <h1 className="text-4xl font-bold text-white mb-4 animate-fadeIn">
@@ -1964,7 +1958,7 @@ export default function AdminPage() {
                     {/* Post info / Post-Info */}
                     <div className="flex-1">
                       <div className="flex items-center gap-3 mb-2">
-                        <h3 className="text-xl font-semibold text-white">
+                        <h3 data-no-translate className="text-xl font-semibold text-white">
                           {post.title}
                         </h3>
                         <span className={`px-2 py-1 rounded-full text-xs font-medium ${
@@ -1975,7 +1969,7 @@ export default function AdminPage() {
                           {post.published ? 'Veröffentlicht' : 'Entwurf'}
                         </span>
                       </div>
-                      <p className="text-white/70 text-sm mb-2">
+                      <p data-no-translate className="text-white/70 text-sm mb-2">
                         {post.excerpt}
                       </p>
                       <div className="flex items-center gap-4 text-white/60 text-sm">
@@ -1983,7 +1977,7 @@ export default function AdminPage() {
                         <span>❤️ {post.likes_count}</span>
                         <span>💬 {post.comments_count}</span>
                         {post.tags && post.tags.length > 0 && (
-                          <span>🏷️ {Array.isArray(post.tags) ? post.tags.join(', ') : post.tags}</span>
+                          <span data-no-translate>🏷️ {Array.isArray(post.tags) ? post.tags.join(', ') : post.tags}</span>
                         )}
                       </div>
                     </div>

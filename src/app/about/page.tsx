@@ -1,4 +1,4 @@
-// About page component / Über-uns-Seiten-Komponente / Componentă pagina Despre noi
+﻿// About page component / Über-uns-Seiten-Komponente / Componentă pagina Despre noi
 // This displays information about the RADIKAL blog and its mission
 // Dies zeigt Informationen über den RADIKAL-Blog und seine Mission
 // Aceasta afișează informații despre blogul RADIKAL și misiunea sa
@@ -10,6 +10,8 @@ import Link from 'next/link';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useRouteProtection } from '@/hooks/useRouteProtection';
 import AboutStoryModal from '@/components/AboutStoryModal';
+import AboutShortModal from '@/components/AboutShortModal';
+import { useUiSettings } from '@/lib/uiSettings';
 import TriangleLoader from '@/components/TriangleLoader';
 import AboutIntroQuote from '@/components/AboutIntroQuote';
 import { usePageText } from '@/lib/pageContent';
@@ -153,6 +155,7 @@ export default function AboutPage() {
   // Get language / Sprache abrufen / Obține limba
   const { language } = useLanguage();
   const t = usePageText('about', translations, language);
+  const ui = useUiSettings();
   
   // Short verse screen shown before the page itself.
   // Kurzer Versbildschirm, der vor der Seite selbst gezeigt wird.
@@ -211,12 +214,14 @@ export default function AboutPage() {
       {showIntro && <AboutIntroQuote onFinish={finishIntro} />}
 
       {/* Story Modal - now only opened via the "Discover RADIKAL" button */}
-      {showStoryModal && (
+      {showStoryModal && (ui.aboutMode === 'short' ? (
+        <AboutShortModal text={ui.aboutShort[(['de', 'en', 'ro', 'ru'].includes(language) ? language : 'de') as 'de' | 'en' | 'ro' | 'ru']} lang={language} onClose={handleStoryComplete} />
+      ) : (
         <AboutStoryModal 
           onComplete={handleStoryComplete}
           onSkip={handleStoryComplete}
         />
-      )}
+      ))}
       
       {/* Background page - disabled when modal is open to prevent interaction */}
       <div className={`min-h-screen py-12 ${showStoryModal ? 'pointer-events-none select-none' : ''}`}>
@@ -242,7 +247,7 @@ export default function AboutPage() {
             <span className="flex h-20 w-20 items-center justify-center transition-transform duration-300 hover:scale-110">
               <TriangleLoader size={64} rotate={90} />
             </span>
-            <span className="-mt-1 text-[10px] font-medium uppercase tracking-[0.3em] text-black/45 dark:text-white/45">
+            <span className="-mt-1 text-[10px] font-medium uppercase tracking-[0.3em] text-black/60 dark:text-white/60">
               {t.discoverHint}
             </span>
           </button>

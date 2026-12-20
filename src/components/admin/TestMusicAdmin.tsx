@@ -91,7 +91,7 @@ export default function TestMusicAdmin({ value, onChange }: { value: TestMusic; 
             onClick={(e) => e.stopPropagation()}
             aria-label={`Toată secțiunea ${sec.name}`}
           />
-          <span className="min-w-0 flex-1">{sec.name}</span>
+          <span data-no-translate className="min-w-0 flex-1">{sec.name}</span>
           <span className="text-xs font-normal text-black/55 dark:text-white/55">{all ? 'tot' : own.filter((it) => value.slugs.includes(it.slug)).length > 0 ? 'parțial' : ''}</span>
         </summary>
         <div className="space-y-2 px-2 pb-2">
@@ -104,7 +104,7 @@ export default function TestMusicAdmin({ value, onChange }: { value: TestMusic; 
                   <li key={`${sec.id}-${it.slug}`}>
                     <label className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-sm text-black dark:text-white">
                       <input type="checkbox" checked={on} disabled={all} onChange={() => toggleSlug(it.slug)} />
-                      <span className="min-w-0 flex-1 truncate">{it.title}</span>
+                      <span data-no-translate className="min-w-0 flex-1 truncate">{it.title}</span>
                     </label>
                   </li>
                 );
@@ -141,7 +141,7 @@ export default function TestMusicAdmin({ value, onChange }: { value: TestMusic; 
             >
               <option value="">— alege —</option>
               {songs.map((x) => (
-                <option key={x.url} value={x.url}>
+                <option key={x.url} value={x.url} data-no-translate>
                   {x.title}
                 </option>
               ))}

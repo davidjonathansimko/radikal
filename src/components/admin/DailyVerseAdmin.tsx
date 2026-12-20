@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase';
 import ImageUpload from '@/components/ImageUpload';
 import { cleanupReplaced, cleanupDeleted, storageFolder } from '@/lib/storageCleanup';
+import { triggerPush } from '@/lib/pushTrigger';
 import ImageEffectsEditor from '@/components/admin/ImageEffectsEditor';
 import { DEFAULT_IMAGE_EFFECTS, type ImageEffectSettings } from '@/components/ImageEffectLayers';
 
@@ -191,6 +192,7 @@ export default function DailyVerseAdmin() {
         return;
       }
       say('ok', 'Versetul este acum pe ziua de azi.');
+      void triggerPush();
       setForDay(today);
       await load();
     },
@@ -335,6 +337,7 @@ export default function DailyVerseAdmin() {
           return;
         }
         say('ok', 'Versetul zilei a fost salvat.');
+        void triggerPush();
         void cleanupReplaced(originalImage.current, imageUrl.trim() || null);
         originalImage.current = imageUrl.trim() || null;
         await load();

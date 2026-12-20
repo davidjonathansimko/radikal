@@ -8,6 +8,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { getUiSettingsSync } from '@/lib/uiSettings';
+import { markReadHref } from '@/lib/readState';
 import { wideArtwork, ARTWORK_SIZE } from '@/lib/mediaArtwork';
 import { loadSpeechText, buildSpeechUrl } from '@/lib/blogSpeech';
 import { fetchCatalog } from '@/lib/audioCatalog';
@@ -90,9 +91,12 @@ export interface HubState {
   /** Blogurile ascultate inainte de cel curent (pentru „anteriorul"). */
   history: HubTrack[];
   mode: HubMode;
+  /** Viteza de redare aleasa de cititor (0,85 - 1,25), cand optiunea e pornita din admin. */
+  rate: number;
 }
 
 const QUEUE_KEY = 'radikalAudioQueue';
+const RATE_KEY = 'radikalAudioRate';
 const MODE_KEY = 'radikalAudioMode';
 const LAST_KEY = 'radikalAudioLast';
 const LIST_KEY = 'radikalAudioList';
@@ -131,12 +135,16 @@ let state: HubState = {
   error: false,
   history: [],
   mode: 'continue',
+  rate: 1,
 };
 const listeners = new Set<() => void>();
 let sleepTimer: ReturnType<typeof setTimeout> | undefined;
 let gapTarget: ListTarget | null = null;
 let lastSave = 0;
 let queueLoaded = false;
+let rateLoaded = false;
+/** Vitezele oferite cititorului. */
+export const RATES = [0.85, 1, 1.15, 1.25];
 
 /** Un singur element audio pentru toate piesele din player: pe telefon, trecerea la piesa urmatoare cu ecranul stins merge doar asa. */
 let shared: HTMLAudioElement | null = null;
@@ -146,6 +154,17 @@ function sharedEl(): HTMLAudioElement {
     shared.preload = 'auto';
   }
   return shared;
+}
+
+/** Viteza cu care ruleaza vocea acum (1 daca optiunea e oprita din admin). Fara regenerarea audio-ului: doar `playbackRate`. */
+function applyRate(el: HTMLAudioElement): void {
+  const r = getUiSettingsSync().playbackSpeed ? state.rate : 1;
+  try {
+    el.defaultPlaybackRate = r;
+    el.playbackRate = r;
+  } catch {
+    /* ignorat */
+  }
 }
 
 /** 2 secunde de liniste (WAV mic): pauza dintre doua piese se masoara cu sunetul, nu cu un cronometru oprit de telefon. */
@@ -308,6 +327,8 @@ function savePosition(force = false) {
   try {
     const ratio = audio.currentTime / d;
     const t = state.track;
+    // Ascultata aproape pana la capat: se bifeaza in cuprins (doar la Zeugnisse, cand progresul pe capitole e pornit din admin).
+    if (ratio >= 0.9 && ui.chapterProgress && t.table === 'testimonies') markReadHref(t.href);
     if (ratio >= 0.97) {
       localStorage.removeItem(`${POS_PREFIX}${t.slug}:${t.lang}`);
       localStorage.removeItem(LAST_KEY);
@@ -315,9 +336,51 @@ function savePosition(force = false) {
       localStorage.setItem(`${POS_PREFIX}${t.slug}:${t.lang}`, String(ratio));
       // Pentru „reintru in aplicatie si playerul mic e unde l-am lasat".
       if (state.origin !== null && ui.miniPlayer !== 'off') localStorage.setItem(LAST_KEY, JSON.stringify({ track: t, ratio }));
+      writeContinue(t, ratio);
       // Lista (capitol / rubrica) tine minte ultima piesa si locul ei: „Ascultă capitolul" continua de acolo.
       if (state.listIndex >= 0 && state.list[state.listIndex]?.slug === t.slug) writeListPos(state.listId, t.slug, ratio);
     }
+  } catch {
+    /* ignorat */
+  }
+}
+
+// ---- „Continua de unde ai ramas" ---------------------------------------------------------------------
+const CONTINUE_KEY = 'radikalContinue';
+const CONTINUE_LIST_KEY = 'radikalContinueList';
+const CONTINUE_TTL = 14 * 24 * 3600 * 1000;
+let continueListFor = '';
+
+export interface ContinueRecord {
+  track: HubTrack;
+  ratio: number;
+  list: HubTrack[];
+  listIndex: number;
+  listId: string;
+  listTitle: string;
+}
+
+function writeContinue(t: HubTrack, ratio: number): void {
+  if (typeof window === 'undefined' || state.origin === null) return;
+  try {
+    const listKey = `${state.listId}|${state.list.length}|${state.list[0]?.slug ?? ''}`;
+    if (continueListFor !== listKey) {
+      localStorage.setItem(CONTINUE_LIST_KEY, JSON.stringify(state.list.slice(0, 400)));
+      continueListFor = listKey;
+    }
+    localStorage.setItem(CONTINUE_KEY, JSON.stringify({ track: t, ratio, listIndex: state.listIndex, listId: state.listId, listTitle: state.listTitle, at: Date.now() }));
+    window.dispatchEvent(new Event('radikal-continue'));
+  } catch {
+    /* ignorat */
+  }
+}
+
+function clearContinue(): void {
+  try {
+    localStorage.removeItem(CONTINUE_KEY);
+    localStorage.removeItem(CONTINUE_LIST_KEY);
+    continueListFor = '';
+    window.dispatchEvent(new Event('radikal-continue'));
   } catch {
     /* ignorat */
   }
@@ -410,6 +473,12 @@ function bind(a: HTMLAudioElement) {
       writeListPos(target.id, target.tracks[target.index].slug, 0);
       gapTarget = target;
       emit({ gap: true });
+      try {
+        a.defaultPlaybackRate = 1;
+        a.playbackRate = 1;
+      } catch {
+        /* ignorat */
+      }
       a.src = silenceUrl();
       void a.play().catch(() => {
         // Fara sunet de liniste (redare blocata), trecem direct la urmatoarea.
@@ -422,6 +491,7 @@ function bind(a: HTMLAudioElement) {
     }
     // Lista s-a terminat: playerul ramane pe ultima piesa, cu „Replay"; data viitoare lista porneste de la inceput.
     writeListPos(state.listId, null);
+    clearContinue();
     emit({ ended: true, playing: false, position: Number.isFinite(a.duration) ? a.duration : state.position });
   };
   a.addEventListener('timeupdate', onTime);
@@ -552,6 +622,48 @@ export const hub = {
     if (audio) hub.seek(audio.currentTime + d);
   },
 
+  /** Ultimul lucru ascultat (cu lista lui), pastrat 14 zile, pentru cardul „Continua de unde ai ramas". */
+  getContinue(): ContinueRecord | null {
+    if (typeof window === 'undefined') return null;
+    try {
+      const raw = JSON.parse(localStorage.getItem(CONTINUE_KEY) || 'null') as (Omit<ContinueRecord, 'list'> & { at?: number }) | null;
+      if (!raw?.track?.slug || typeof raw.ratio !== 'number' || Date.now() - (raw.at ?? 0) > CONTINUE_TTL) return null;
+      const list = (JSON.parse(localStorage.getItem(CONTINUE_LIST_KEY) || '[]') as HubTrack[]).filter((x) => x && typeof x.slug === 'string');
+      const ok = list[raw.listIndex]?.slug === raw.track.slug;
+      return { track: raw.track, ratio: raw.ratio, list: ok ? list : [raw.track], listIndex: ok ? raw.listIndex : 0, listId: ok ? raw.listId : 'single', listTitle: ok ? raw.listTitle : '' };
+    } catch {
+      return null;
+    }
+  },
+  /** Reia de unde a ramas, in lista in care era. */
+  async resumeContinue(): Promise<void> {
+    const c = hub.getContinue();
+    if (!c || state.external) return;
+    await hub.playBlog({ ...c.track, lang: hubLang }, { startRatio: c.ratio, list: { id: c.listId, tracks: c.list, index: c.listIndex, title: c.listTitle } });
+  },
+
+  /** Viteza de redare (doar daca optiunea e pornita din admin); se tine minte pe telefon. */
+  setRate(r: number) {
+    const rate = RATES.includes(r) ? r : 1;
+    try {
+      localStorage.setItem(RATE_KEY, String(rate));
+    } catch {
+      /* ignorat */
+    }
+    emit({ rate });
+    if (shared && !gapTarget) applyRate(shared);
+  },
+  loadRate() {
+    if (rateLoaded || typeof window === 'undefined') return;
+    rateLoaded = true;
+    try {
+      const v = Number(localStorage.getItem(RATE_KEY));
+      if (RATES.includes(v) && v !== state.rate) emit({ rate: v });
+    } catch {
+      /* ignorat */
+    }
+  },
+
   /** Inchide playerul mic: se opreste sunetul si dispare, dar ramane o mica „ureche” (R.) care il readuce. Lista ta si locul ramas in capitole se pastreaza. */
   stop() {
     ++playToken;
@@ -649,6 +761,7 @@ export const hub = {
   /** Dupa repornirea aplicatiei: playerul mic apare din nou, in pauza, de unde a ramas (sau doar „urechea” R., daca l-ai inchis). */
   restoreLast() {
     loadQueue();
+    hub.loadRate();
     if (state.track || typeof window === 'undefined' || getUiSettingsSync().miniPlayer === 'off') return;
     try {
       const raw = JSON.parse(localStorage.getItem(LAST_KEY) || 'null') as { track?: HubTrack; ratio?: number } | null;
@@ -825,6 +938,7 @@ export const hub = {
       unbind(el);
       el.src = url;
       el.load?.();
+      applyRate(el);
       hub.attach(el, t, 'hub');
       const mode = opts.resume ?? 'auto';
       const ratio =

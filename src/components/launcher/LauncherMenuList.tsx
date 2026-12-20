@@ -6,6 +6,7 @@
 import React from 'react';
 import Link from 'next/link';
 import LauncherIcon from '@/components/launcher/LauncherIcon';
+import ContinueCard from '@/components/ContinueCard';
 import Reveal from '@/components/launcher/Reveal';
 import { MORE_LABEL as MORE, NEW_LABEL, useHomeMenu } from '@/components/launcher/useHomeMenu';
 
@@ -41,6 +42,8 @@ export default function LauncherMenuList({ enabledPages, instant, mode, size = '
     );
 
   return (
+    <>
+    <ContinueCard className="mb-2" />
     <ul className={className}>
       {items.map((item, i) => (
         <li key={item.href}>
@@ -68,5 +71,6 @@ export default function LauncherMenuList({ enabledPages, instant, mode, size = '
         )}
       </li>
     </ul>
+    </>
   );
 }

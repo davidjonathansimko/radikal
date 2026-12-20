@@ -30,6 +30,7 @@ const TOUR_CHOICES: { id: TourPick; title: string; text: string }[] = [
   { id: 'all', title: 'Toate tutorialele', text: 'Le resetează pe toate, apoi pornește de la început.' },
 ];
 import ErrorLogAdmin from '@/components/admin/ErrorLogAdmin';
+import DbStatusAdmin from '@/components/admin/DbStatusAdmin';
 import SignatureAdmin from '@/components/admin/SignatureAdmin';
 import {
   EDITABLE_PAGES,
@@ -559,6 +560,10 @@ export default function PageContentAdmin() {
 
       <AdminGroup title="Semnătura RADIKAL." summary="Reels și Play Blog">
         <SignatureAdmin />
+      </AdminGroup>
+
+      <AdminGroup title="Stare bază de date: SQL de rulat" summary="Ce lipsește în Supabase, într-un singur loc">
+        <DbStatusAdmin />
       </AdminGroup>
 
       <AdminGroup title="Erori din aplicație" summary="Monitorizare automată">

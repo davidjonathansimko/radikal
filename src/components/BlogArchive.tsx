@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Arhiva blogurilor: an -> luna -> articole. Pentru cine nu vrea sa foloseasca
 // „Blogs durchsuchen" si vrea sa rasfoiasca dupa data.
@@ -121,7 +121,7 @@ export default function BlogArchive() {
                               href={`/blogs/${r.slug}`}
                               className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
                             >
-                              <span className="w-8 shrink-0 text-right text-sm tabular-nums text-black/45 dark:text-white/45">
+                              <span className="w-8 shrink-0 text-right text-sm tabular-nums text-black/60 dark:text-white/60">
                                 {new Date(r.created_at).getDate()}
                               </span>
                               <span className="min-w-0 flex-1 truncate font-cinzel text-base font-semibold text-black dark:text-white">

@@ -403,6 +403,35 @@ export default function UiSettingsAdmin() {
         <TestMusicAdmin value={s.testMusic} onChange={(testMusic) => update({ ...s, testMusic })} />
       </Sect>
 
+      <Sect title="Pagina „Despre”: povestea sau un text scurt (butonul „Discover RADIKAL”)">
+        <Choice
+          name="about-mode"
+          value={s.aboutMode}
+          options={[
+            { id: 'story', title: 'Povestea cinematografică (ca până acum)', text: 'Butonul pornește povestea „Entdecke radikal”, cu muzică și text care apare pe rând.' },
+            { id: 'short', title: 'Text scurt, liniștit, scris de tine', text: 'Butonul deschide un ecran negru cu textul de mai jos, apărând rând cu rând, fără sunet. Se închide cu ✕ sau cu butonul „înapoi”.' },
+          ]}
+          onChange={(v) => update({ ...s, aboutMode: v })}
+        />
+        {s.aboutMode === 'short' && (
+          <div className="mt-3 space-y-3">
+            <p className="text-xs text-black/55 dark:text-white/55">Primul paragraf apare mare, ca titlu; paragrafele se despart printr-un rând gol. Textele de pornire sunt un exemplu: schimbă-le după cum vrei.</p>
+            {(['de', 'en', 'ro', 'ru'] as const).map((l) => (
+              <label key={l} className="block text-xs font-semibold uppercase tracking-wide text-black/60 dark:text-white/60">
+                {l}
+                <textarea
+                  value={s.aboutShort[l]}
+                  onChange={(e) => update({ ...s, aboutShort: { ...s.aboutShort, [l]: e.target.value } })}
+                  rows={6}
+                  maxLength={2500}
+                  className="mt-1 block w-full rounded-lg border border-black/15 bg-white p-2 text-sm font-normal normal-case tracking-normal text-black dark:border-white/20 dark:bg-black dark:text-white"
+                />
+              </label>
+            ))}
+          </div>
+        )}
+      </Sect>
+
       <Sect title="Tutoriale: repornește-le pe acest dispozitiv">
         <p className="text-xs text-black/55 dark:text-white/55">
           Șterge din acest telefon / browser faptul că ai văzut tutorialele (pagina principală, Blogs, Zeugnisse, articol, Reels, ecranul de bun venit). Apoi te duce pe pagina principală și ele pornesc din nou, pe setările de acum. Salvează întâi ce ai schimbat aici, altfel modificările nesalvate se pierd la ieșirea din admin.

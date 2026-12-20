@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React from 'react';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -43,7 +43,7 @@ export function ReadTick({ href, className = '' }: { href: string; className?: s
   if (!isRead(href)) return null;
   return (
     <svg
-      className={`h-3.5 w-3.5 shrink-0 text-black/45 dark:text-white/45 ${className}`}
+      className={`h-3.5 w-3.5 shrink-0 text-black/60 dark:text-white/60 ${className}`}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

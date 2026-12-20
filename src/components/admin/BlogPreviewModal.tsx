@@ -99,7 +99,7 @@ export default function BlogPreviewModal({
           </button>
         </div>
 
-        <div className="px-5 py-5 sm:px-8 sm:py-7">
+        <div data-no-translate className="px-5 py-5 sm:px-8 sm:py-7">
           {/* ---- Imaginea, cu efectele alese ---- */}
           {imageUrl && (
             <div className="relative mb-5 overflow-hidden rounded-xl" style={{ aspectRatio: '16/9' }}>

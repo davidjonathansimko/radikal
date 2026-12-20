@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Butonul „Archiv" (pictograma animata + text) care deschide arhiva intr-o fereastra: an -> luna -> texte.
 // Aceeasi componenta la bloguri, marturii, Andacht si Pentru copii.
@@ -145,7 +145,7 @@ function ArchiveSheet({ table, kind, itemPath, onClose }: Omit<Props, 'className
                                 onClick={onClose}
                                 className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
                               >
-                                <span className="w-7 shrink-0 text-right text-sm tabular-nums text-black/45 dark:text-white/45">
+                                <span className="w-7 shrink-0 text-right text-sm tabular-nums text-black/60 dark:text-white/60">
                                   {new Date(r.created_at).getDate()}
                                 </span>
                                 <span className="min-w-0 flex-1 truncate font-cinzel text-base font-semibold">{titleOf(r)}</span>

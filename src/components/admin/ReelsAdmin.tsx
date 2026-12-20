@@ -678,7 +678,9 @@ export default function ReelsAdmin() {
       // Revenim daca a esuat
       setReels((prev) => prev.map((r) => (r.id === reel.id ? { ...r, published: reel.published } : r)));
       notify('err', `Nu am putut schimba starea: ${error.message}`);
+      return;
     }
+    if (!reel.published) void triggerPush();
   };
 
   const handleDelete = async (reel: ReelRow) => {
@@ -1208,11 +1210,11 @@ export default function ReelsAdmin() {
               <div className="min-w-0 w-full sm:w-auto sm:flex-1">
                 {/* Pasul 2308000 — titlul intern, ca sa te descurci mai usor prin listă */}
                 {reel.title && (
-                  <p className="truncate text-sm font-semibold text-black dark:text-white">
+                  <p data-no-translate className="truncate text-sm font-semibold text-black dark:text-white">
                     {reel.title}
                   </p>
                 )}
-                <p className={`truncate text-sm ${reel.title ? 'text-black/60 dark:text-white/60' : 'font-medium text-black dark:text-white'}`}>
+                <p data-no-translate className={`truncate text-sm ${reel.title ? 'text-black/60 dark:text-white/60' : 'font-medium text-black dark:text-white'}`}>
                   {reel.content}
                 </p>
                 <p className="truncate text-xs text-black/50 dark:text-white/50">

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Lista in stil „launcher" (doar pe telefon, aleasa din admin), pentru Blogs si Zeugnisse: o banda de pastile
 // (sortare + categorii), o lista curata si, in dreapta, alfabetul „val" cu care sari la litera dorita (ca la Niagara Launcher).
@@ -247,8 +247,8 @@ export default function LauncherList({
                     ) : (
                       <span className="block h-4 w-3/4 animate-pulse rounded bg-black/10 dark:bg-white/10" />
                     )}
-                    <span className="mt-0.5 flex items-center gap-3 text-xs text-black/45 dark:text-white/45">
-                      <span className="text-black/45 dark:text-white/45">{new Date(row.created_at).toLocaleDateString(LOCALES[lang], { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                    <span className="mt-0.5 flex items-center gap-3 text-xs text-black/60 dark:text-white/60">
+                      <span className="text-black/60 dark:text-white/60">{new Date(row.created_at).toLocaleDateString(LOCALES[lang], { day: 'numeric', month: 'short', year: 'numeric' })}</span>
                       <ReadTime table={table} id={row.id} lang={lang} />
                     </span>
                   </span>
