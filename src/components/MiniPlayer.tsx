@@ -13,7 +13,7 @@ import { useBackClose, backCloseLeavingByLink } from '@/hooks/useBackClose';
 import { useTrackTitles, useCategories, categoryOf } from '@/hooks/useTrackTitles';
 import { useTestimonyEnrich } from '@/hooks/useTestimonyCover';
 import { fetchCatalog } from '@/lib/audioCatalog';
-import { Cover, PlayIcon, ReplayIcon, fmt } from '@/components/MiniPlayerParts';
+import { Cover, PlayIcon, ReplayIcon, SeekBar, fmt } from '@/components/MiniPlayerParts';
 import ModernSheet from '@/components/MiniPlayerSheet';
 
 const T = {
@@ -75,14 +75,11 @@ function Sheet({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="mt-4">
-          <input
-            type="range"
-            min={0}
-            max={Math.max(1, Math.floor(s.duration))}
-            value={Math.floor(s.position)}
-            onChange={(e) => hub.seek(Number(e.target.value))}
+          <SeekBar
+            position={s.position}
+            duration={s.duration}
+            onSeek={(v) => hub.seek(v)}
             className="w-full accent-black dark:accent-white"
-            aria-label="Seek"
             disabled={s.loading || s.restored}
           />
           <div className="flex justify-between text-[11px] tabular-nums text-black/55 dark:text-white/55">
@@ -229,6 +226,8 @@ export default function MiniPlayer() {
       <button
         type="button"
         onClick={() => {
+          // Apasarea pe casti deschide fereastra mare (maximizata), nu doar bara.
+          setOpen(true);
           if (s.closed) return hub.reopen();
           void fetchCatalog().then((c) => c.all[0] && hub.reopen({ ...c.all[0], lang }));
         }}

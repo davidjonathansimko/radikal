@@ -445,10 +445,11 @@ function bind(a: HTMLAudioElement) {
   const logEvents = ['play', 'pause', 'ended', 'waiting', 'stalled', 'error', 'suspend', 'emptied'] as const;
   const logIt = (e?: Event) => audioLog(e?.type ?? 'event', a);
   logEvents.forEach((n) => a.addEventListener(n, logIt));
-  const sync = () => {
+  const sync = (touchSession = true) => {
     // In pauza dintre piese (liniste) se afiseaza in continuare piesa terminata, nu clipul de liniste.
     if (gapTarget) return;
     emit({ position: a.currentTime || 0, duration: Number.isFinite(a.duration) ? a.duration : 0, playing: !a.paused && !a.ended });
+    if (!touchSession) return;
     try {
       navigator.mediaSession.playbackState = a.paused || a.ended ? 'paused' : 'playing';
     } catch {
@@ -493,6 +494,13 @@ function bind(a: HTMLAudioElement) {
     const target = nextTarget();
     if (target) {
       writeListPos(target.id, target.tracks[target.index].slug, 0);
+      // Cu ecranul blocat nu mai schimbam sursa de doua ori (mp3 -> liniste -> mp3): telefonul taia sunetul dupa 2-3 cuvinte.
+      // Trecem direct la urmatoarea piesa, in acelasi gest sincron, fara pauza de liniste.
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        audioLog('fara-pauza-ecran-blocat', a);
+        void hub.playFrom(target.id, target.tracks, target.index, target.title);
+        return;
+      }
       gapTarget = target;
       emit({ gap: true });
       try {
@@ -517,12 +525,14 @@ function bind(a: HTMLAudioElement) {
     emit({ ended: true, playing: false, position: Number.isFinite(a.duration) ? a.duration : state.position });
   };
   a.addEventListener('timeupdate', onTime);
-  a.addEventListener('play', sync);
+  const onSync = () => sync();
+  a.addEventListener('play', onSync);
   a.addEventListener('pause', onPause);
-  a.addEventListener('durationchange', sync);
+  a.addEventListener('durationchange', onSync);
   a.addEventListener('ended', onEnded);
   // La revenirea in aplicatie (ecran deblocat) afisajul se aliniaza cu ce face de fapt elementul audio.
   const onVisible = () => {
+    audioLog(`vizibilitate-${document.visibilityState}`, a);
     if (document.visibilityState === 'visible' && audio === a && !gapTarget) sync();
   };
   document.addEventListener('visibilitychange', onVisible);
@@ -530,12 +540,13 @@ function bind(a: HTMLAudioElement) {
     logEvents.forEach((n) => a.removeEventListener(n, logIt));
     document.removeEventListener('visibilitychange', onVisible);
     a.removeEventListener('timeupdate', onTime);
-    a.removeEventListener('play', sync);
+    a.removeEventListener('play', onSync);
     a.removeEventListener('pause', onPause);
-    a.removeEventListener('durationchange', sync);
+    a.removeEventListener('durationchange', onSync);
     a.removeEventListener('ended', onEnded);
   };
-  sync();
+  // La legare elementul e inca oprit (urmeaza play): nu anuntam „pauza" telefonului in mijlocul schimbului de piese.
+  sync(false);
 }
 
 function unbind(a: HTMLAudioElement | null) {
@@ -1049,6 +1060,11 @@ export const hub = {
         typeof opts.startRatio === 'number' ? opts.startRatio : mode === 'none' ? 0 : mode === 'force' || getUiSettingsSync().resumePos ? getSavedRatio(t.slug, t.lang) : 0;
       if (ratio > 0) el.addEventListener('loadedmetadata', () => token === playToken && (el.currentTime = ratio * el.duration), { once: true });
       await el.play().catch(() => {});
+      try {
+        if (!el.paused) navigator.mediaSession.playbackState = 'playing';
+      } catch {
+        /* ignorat */
+      }
       return true;
     } catch {
       return fail();

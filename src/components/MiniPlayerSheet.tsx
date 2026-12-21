@@ -22,7 +22,7 @@ import { fetchTestimonyGroups, type TestimonyGroups } from '@/lib/testimonyCatal
 import { useTrackTitles, useCategories, categoryOf } from '@/hooks/useTrackTitles';
 import { useSeriesTitle } from '@/lib/blogSeries';
 import AnimatedPlayIcon from '@/components/AnimatedPlayIcon';
-import { Cover, PlayIcon, ReplayIcon, fmt, useSheetDrag } from '@/components/MiniPlayerParts';
+import { Cover, PlayIcon, ReplayIcon, SeekBar, fmt, useSheetDrag } from '@/components/MiniPlayerParts';
 
 const T = {
   de: { queue: 'Hörliste', nowPlaying: 'Läuft gerade', shuffle: 'Zufälliger Artikel', repeat: 'Artikel wiederholen', myList: 'Meine Hörliste fortsetzen', replay: 'Nochmal', recommended: 'Empfohlene Blogs', latest: 'Letzte Blogs', series: 'Serie', random: 'Zufälligen Artikel wiedergeben', stop: 'Beenden', open: 'Zum Artikel', close: 'Schließen', sleep: 'Einschlafen', off: 'Aus', end: 'Bis zum Ende', min: 'Min.', offline: 'Offline speichern', offlineOn: 'Offline gespeichert', empty: 'Keine Audiodatei verfügbar. Tippe auf Play, um es erneut zu versuchen.', modeStop: 'Danach Ende', modeContinue: 'Weiter abspielen', modeRepeat: 'Artikel wiederholen', prev: 'Zurück', next: 'Weiter', hold: 'Gedrückt halten zum Spulen', speed: 'Geschwindigkeit' },
@@ -266,6 +266,35 @@ function Row({
   );
 }
 
+/** „Deck": bara cu capitolele listei; atingi un capitol si vezi doar piesele lui (ramane la indemana si cu 20 de capitole). */
+function ChapterChips({ chapters, shown, playing, onPick, pal }: { chapters: { id: string; name: string }[]; shown?: string; playing?: string; onPick: (id: string) => void; pal: Pal }) {
+  const active = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    active.current?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
+  }, [shown]);
+  return (
+    <div className="scrollbar-hide -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1" style={{ scrollbarWidth: 'none' }} data-testid="chapter-chips">
+      {chapters.map((c) => {
+        const on = c.id === shown;
+        return (
+          <button
+            key={c.id}
+            ref={on ? active : undefined}
+            type="button"
+            onClick={() => onPick(c.id)}
+            aria-pressed={on}
+            className={`font-mont relative shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${on ? `border-transparent ${pal.primary}` : `${pal.line} ${pal.ink}`}`}
+            style={{ minHeight: 0, minWidth: 0 }}
+          >
+            {c.name}
+            {c.id === playing && !on && <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-current" aria-hidden="true" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function ShuffleIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -306,6 +335,9 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const listAnchor = useRef<HTMLDivElement>(null);
   const [atTop, setAtTop] = useState(true);
   const [canScroll, setCanScroll] = useState(false);
+  // Capitole pliate / deschise de cititor („Clar") si capitolul ales in bara („Deck"); fara alegere se urmareste piesa care ruleaza.
+  const [openCh, setOpenCh] = useState<Record<string, boolean>>({});
+  const [pickCh, setPickCh] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -368,11 +400,14 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const audioSlugs = useMemo(() => Array.from(new Set(all.map((x) => x.audioSlug ?? x.slug))), [all]);
   const durations = useDurations(audioSlugs, lang);
 
-  // „Clar": cand piesa se schimba, randul ei din lista se aduce la vedere (nu si la prima deschidere, ca sa se vada coperta).
+  // „Clar" / „Deck": cand piesa se schimba, randul ei din lista se aduce la vedere (nu si la prima deschidere, ca sa se vada coperta).
+  // Comenzile sunt fixe jos, deci derularea listei nu le mai scoate din raza degetului.
   const lastSlug = useRef(raw?.slug);
   useEffect(() => {
-    if (variant !== 'clear' || !raw || lastSlug.current === raw.slug) return;
+    if (variant !== 'clear' && variant !== 'deck') return;
+    if (!raw || lastSlug.current === raw.slug) return;
     lastSlug.current = raw.slug;
+    setPickCh(null);
     const id = window.setTimeout(() => scroller.current?.querySelector('[data-current="true"]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 300);
     return () => window.clearTimeout(id);
   }, [variant, raw]);
@@ -396,28 +431,80 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const testimoniesLabel = TESTIMONIES[lang];
   const rubricName = track.cover?.rubric ?? '';
   const windowHeading = s.listId === 'custom' ? t.queue : activeHeading;
-  /** Fara „Hörliste", lista care ruleaza sta sus; aceeasi lista nu se mai repeta mai jos. */
-  const hideActive = (id: string) => !ui.queue && s.listId === id && s.list.length > 0;
+  /** Cu „Clar" / „Deck" lista care ruleaza sta sus, intreaga si structurata, iar comenzile raman fixe jos. */
+  const pinned = variant === 'clear' || variant === 'deck';
+  const deck = variant === 'deck';
+  /** Aceeasi lista nu se mai repeta mai jos: nici cand ruleaza exact acea sectiune, nici cand lista activa o cuprinde in intregime. */
+  const hideActive = (id: string, list?: CatalogTrack[]) => {
+    if (s.list.length === 0 || !(pinned || !ui.queue)) return false;
+    if (s.listId === id) return true;
+    if (!list || list.length === 0 || s.list.length < 2) return false;
+    const have = new Set(s.list.map((x) => x.slug));
+    return list.every((x) => have.has(x.slug));
+  };
+  const pad2 = (n: number | undefined) => String(n ?? 0).padStart(2, '0');
+  const curChapterId = s.list[s.listIndex]?.chapterId;
+  const chapters: { id: string; name: string }[] = [];
+  s.list.forEach((x) => {
+    if (x.chapterId && !chapters.some((c) => c.id === x.chapterId)) chapters.push({ id: x.chapterId, name: chapterShort(x.chapter || sectionNames[x.chapterId]) || '…' });
+  });
+  const shownCh = pickCh ?? curChapterId ?? chapters[0]?.id;
+  /** „05 / 12": numarul piesei in capitol (ca in lista), nu pozitia in lista intreaga, ca sa nu se confunde. */
+  const inChapterNums = track.chapterId ? s.list.filter((x) => x.chapterId === track.chapterId).map((x) => x.num ?? 0) : [];
+  const numLabel = inChapterNums.length > 0 ? `${pad2(track.num)} / ${pad2(Math.max(...inChapterNums))}` : s.list.length > 1 ? `${s.listIndex + 1} / ${s.list.length}` : '';
   /** O piesa din „sectiunea" ei: sectiunea devine lista activa, iar piesa porneste de la inceput (cea curenta doar se pune pe pauza / reia). */
   const playIn = (id: string, tracks: CatalogTrack[], i: number, listTitle: string) =>
     void hub.playFrom(id, tracks.map((x) => ({ ...x, lang })), i, listTitle);
-  /** Piesele unei liste. La Zeugnisse sunt grupate pe capitole (cu durata capitolului), numerotate „00, 01...” in fiecare; in rest 1, 2, 3. */
-  const rowsOf = (tracks: CatalogTrack[], activeIndex: (x: CatalogTrack, i: number) => boolean, onPlay: (i: number) => void, categoryOverride?: string) => {
+  /** Piesele unei liste. La Zeugnisse sunt grupate pe capitole (cu durata capitolului), numerotate „00, 01...” in fiecare; in rest 1, 2, 3.
+   *  `view`: „accordion" = capitolele se pliaza (e deschis cel curent); „single" = doar capitolul ales (alegerea se face din bara cu capitole). */
+  const rowsOf = (
+    tracks: CatalogTrack[],
+    activeIndex: (x: CatalogTrack, i: number) => boolean,
+    onPlay: (i: number) => void,
+    categoryOverride?: string,
+    view?: { mode: 'accordion' } | { mode: 'single'; chapter?: string },
+  ) => {
     const out: React.ReactNode[] = [];
     let lastChapter: string | undefined;
     tracks.forEach((x, i) => {
+      if (view?.mode === 'single' && x.chapterId && x.chapterId !== view.chapter) return;
+      const isOpen = view?.mode !== 'accordion' || !x.chapterId || (openCh[x.chapterId] ?? x.chapterId === curChapterId);
       if (x.chapterId && x.chapterId !== lastChapter) {
         lastChapter = x.chapterId;
         const inChapter = tracks.filter((y) => y.chapterId === x.chapterId);
         const name = x.chapter || sectionNames[x.chapterId] || '';
-        out.push(
-          <li key={`ch-${x.chapterId}-${i}`} className={`flex items-center gap-2 px-1 pb-0.5 pt-3 text-[11px] font-semibold uppercase tracking-[0.14em] ${pal.soft}`} aria-hidden="true">
-            <span className="truncate">{name}</span>
-            <span className="h-px flex-1 bg-current opacity-15" />
-            <Dura d={sumOf(inChapter)} lang={lang} />
-          </li>,
-        );
+        if (view?.mode === 'accordion') {
+          const id = x.chapterId;
+          out.push(
+            <li key={`ch-${id}-${i}`}>
+              <button
+                type="button"
+                onClick={() => setOpenCh((p) => ({ ...p, [id]: !isOpen }))}
+                aria-expanded={isOpen}
+                className={`font-mont flex w-full items-center gap-2 px-1 pb-1 pt-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] ${pal.soft}`}
+                style={{ minHeight: 0 }}
+              >
+                <svg className={`h-3.5 w-3.5 shrink-0 transition-transform ${isOpen ? 'rotate-90' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m9 6 6 6-6 6" />
+                </svg>
+                <span className="truncate">{name}</span>
+                <span className="h-px flex-1 bg-current opacity-15" />
+                <span className="shrink-0 tabular-nums">{inChapter.length}</span>
+                <Dura d={sumOf(inChapter)} lang={lang} />
+              </button>
+            </li>,
+          );
+        } else if (view?.mode !== 'single') {
+          out.push(
+            <li key={`ch-${x.chapterId}-${i}`} className={`flex items-center gap-2 px-1 pb-0.5 pt-3 text-[11px] font-semibold uppercase tracking-[0.14em] ${pal.soft}`} aria-hidden="true">
+              <span className="truncate">{name}</span>
+              <span className="h-px flex-1 bg-current opacity-15" />
+              <Dura d={sumOf(inChapter)} lang={lang} />
+            </li>,
+          );
+        }
       }
+      if (!isOpen) return;
       out.push(
         <Row
           key={`${x.slug}-${i}`}
@@ -457,7 +544,8 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
     </Link>
   );
 
-  const subtitle = trackChapter ? `${trackChapter.toUpperCase()} · ${rubricName ? `${rubricName} (${testimoniesLabel})` : testimoniesLabel}` : '';
+  /** „Zeugnisse · Auch heute noch! · Kapitel 1": de la general la concret. */
+  const subtitle = trackChapter ? [testimoniesLabel, rubricName, trackChapter].filter(Boolean).join(' · ') : '';
   const catChip = (
     <div className="mt-1 flex min-w-0 items-center gap-2">
       {cat && !subtitle && <span className={`truncate rounded-full border px-2 py-0.5 font-cinzel text-[10px] font-semibold uppercase tracking-[0.16em] ${pal.line} ${pal.ink}`}>{cat}</span>}
@@ -554,18 +642,35 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
       case 'clear':
         return (
           <div className="text-center">
-            <div className="mb-4 flex justify-center">
-              <Cover src={track.imageUrl} size={Math.min(coverSize, 190)} radius={24} info={track.cover} big />
+            <div className="mb-3 flex justify-center">
+              <Cover src={track.imageUrl} size={Math.min(coverSize, 150)} radius={22} info={track.cover} big />
             </div>
-            <p className={`text-[11px] font-semibold uppercase tracking-[0.2em] ${pal.soft}`}>
+            <p className={`font-mont text-[11px] font-semibold uppercase tracking-[0.18em] ${pal.soft}`}>
               {t.nowPlaying}
-              {s.list.length > 1 ? ` · ${s.listIndex + 1} / ${s.list.length}` : ''}
+              {numLabel ? ` · ${numLabel}` : ''}
             </p>
-            <h2 className={`mt-1 font-cinzel text-xl font-bold leading-snug ${pal.ink}`} data-testid="clear-title">
+            <p className={`font-mont mt-1 text-lg font-bold leading-snug ${pal.ink}`} data-testid="clear-title">
               {title || '\u00a0'}
-            </h2>
-            <p className={`mt-1 text-xs ${pal.soft}`}>{subtitle || cat || 'RADIKAL.'}</p>
+            </p>
+            <p className={`font-mont mt-1 text-xs ${pal.soft}`}>{subtitle || cat || 'RADIKAL.'}</p>
             <div className="mt-2 flex justify-center">{openLink()}</div>
+          </div>
+        );
+      case 'deck':
+        return (
+          <div className="flex items-center gap-3">
+            <Cover src={track.imageUrl} size={60} radius={14} info={track.cover} />
+            <div className="min-w-0 flex-1">
+              <p className={`font-mont text-[10px] font-semibold uppercase tracking-[0.16em] ${pal.soft}`}>
+                {t.nowPlaying}
+                {numLabel ? ` · ${numLabel}` : ''}
+              </p>
+              <p className={`font-mont line-clamp-2 text-sm font-bold leading-snug ${pal.ink}`} data-testid="deck-title">
+                {title || '\u00a0'}
+              </p>
+              <p className={`font-mont truncate text-[11px] ${pal.soft}`}>{subtitle || cat || 'RADIKAL.'}</p>
+            </div>
+            {openLink()}
           </div>
         );
       default:
@@ -591,7 +696,107 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
     </section>
   );
 
-  const bigPlay = variant === 'vinyl' ? 64 : 72;
+  const bigPlay = variant === 'vinyl' ? 64 : pinned ? 64 : 72;
+
+  const speedChip = ui.playbackSpeed ? (
+    <button
+      type="button"
+      onClick={() => hub.setRate(RATES[(Math.max(0, RATES.indexOf(s.rate)) + 1) % RATES.length])}
+      aria-label={`${t.speed}: ${s.rate}×`}
+      title={t.speed}
+      data-testid="sheet-speed"
+      className={`rounded-full border px-3 py-1 text-xs font-semibold tabular-nums active:scale-95 ${pal.line} ${pal.ink}`}
+      style={{ minHeight: 0, minWidth: 0 }}
+    >
+      {String(s.rate).replace('.', lang === 'en' ? '.' : ',')}×
+    </button>
+  ) : null;
+
+  const seekBlock = (
+    <div className={pinned ? '' : 'mt-5'}>
+      <SeekBar
+        position={s.position}
+        duration={s.duration}
+        onSeek={(v) => hub.seek(v)}
+        className={`w-full ${pal.accent ? '' : 'accent-black dark:accent-white'}`}
+        style={pal.accent ? { accentColor: pal.accent } : undefined}
+        disabled={s.loading || s.restored}
+      />
+      <div className={`flex items-center justify-between text-xs tabular-nums ${pal.soft}`}>
+        <span>{fmt(s.position)}</span>
+        {pinned && speedChip}
+        <span>{s.loading ? `${s.buildPct}%` : fmt(s.duration)}</span>
+      </div>
+      {s.error && <p className={`mt-2 text-center text-xs ${pal.ink}`}>{t.empty}</p>}
+    </div>
+  );
+
+  const transport = (
+    <div className={`${pinned ? 'mt-1' : 'mt-2'} flex items-center justify-center gap-3 ${pal.ink}`}>
+      <button
+        type="button"
+        onClick={() => void hub.playRandom()}
+        aria-label={t.shuffle}
+        title={t.shuffle}
+        data-testid="sheet-shuffle"
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full opacity-70 active:scale-95"
+        style={{ minHeight: 0, minWidth: 0 }}
+      >
+        <ShuffleIcon />
+      </button>
+      <div className="h-12 w-12">
+        {nav.hasPrev ? (
+          <HoldSeek dir={-1} onTap={() => void hub.prev()} label={`${t.prev} · ${t.hold}`}>
+            <svg className="h-7 w-7" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z" /></svg>
+          </HoldSeek>
+        ) : (
+          <span className="flex h-12 w-12 items-center justify-center opacity-25" aria-hidden="true">
+            <svg className="h-7 w-7" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z" /></svg>
+          </span>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={() => hub.toggle()}
+        aria-label={s.ended ? 'Replay' : 'Play/Pause'}
+        className={`flex items-center justify-center rounded-full shadow-lg ${pal.primary}`}
+        style={{ width: bigPlay, height: bigPlay }}
+      >
+        {s.loading ? (
+          <span className="block h-7 w-7 animate-spin rounded-full border-[3px] border-current border-t-transparent" />
+        ) : s.ended ? (
+          <ReplayIcon size={32} />
+        ) : s.playing ? (
+          <PlayIcon playing size={32} />
+        ) : (
+          <AnimatedPlayIcon className="h-9 w-9" />
+        )}
+      </button>
+      <div className="h-12 w-12">
+        {nav.hasNext ? (
+          <HoldSeek dir={1} onTap={() => void hub.next()} label={`${t.next} · ${t.hold}`}>
+            <svg className="h-7 w-7" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z" /></svg>
+          </HoldSeek>
+        ) : (
+          <span className="flex h-12 w-12 items-center justify-center opacity-25" aria-hidden="true">
+            <svg className="h-7 w-7" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z" /></svg>
+          </span>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={() => hub.setMode(s.mode === 'repeat' ? 'continue' : 'repeat')}
+        aria-label={t.repeat}
+        aria-pressed={s.mode === 'repeat'}
+        title={t.repeat}
+        data-testid="sheet-repeat"
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full active:scale-95 ${s.mode === 'repeat' ? pal.primary : 'opacity-70'}`}
+        style={{ minHeight: 0, minWidth: 0 }}
+      >
+        <RepeatIcon />
+      </button>
+    </div>
+  );
 
   return createPortal(
     <TestimonyEnrichProvider value={enrich}>
@@ -616,113 +821,24 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
           <div className="h-1 w-10 rounded-full bg-current opacity-30" />
         </div>
         <button type="button" onClick={onClose} aria-label={t.close} className="absolute right-2 top-2 z-30 h-10 w-10 rounded-full bg-black/35 text-lg text-white backdrop-blur-md" style={{ minHeight: 0, minWidth: 0 }}>✕</button>
+        {/* „Deck": antetul mic si bara de capitole raman fixe sus. */}
+        {deck && (
+          <div className="relative z-10 shrink-0 px-4 pb-1 pt-11" data-testid="deck-top">
+            {header}
+            {chapters.length > 1 && <ChapterChips chapters={chapters} shown={shownCh} playing={curChapterId} onPick={setPickCh} pal={pal} />}
+          </div>
+        )}
+        <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           ref={scroller}
           onScroll={(e) => setAtTop((e.currentTarget as HTMLDivElement).scrollTop < 24)}
-          className={`scrollbar-hide relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom,0px)+20px)] ${variant === 'poster' ? 'pt-2' : 'pt-12'}`}
+          className={`scrollbar-hide relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom,0px)+20px)] ${variant === 'poster' || deck ? 'pt-2' : 'pt-12'}`}
           style={{ scrollbarWidth: 'none' }}
         >
-          {header}
-
-          <div className="mt-5">
-            <input
-              type="range"
-              min={0}
-              max={Math.max(1, Math.floor(s.duration))}
-              value={Math.floor(s.position)}
-              onChange={(e) => hub.seek(Number(e.target.value))}
-              className={`w-full ${pal.accent ? '' : 'accent-black dark:accent-white'}`}
-              style={pal.accent ? { accentColor: pal.accent } : undefined}
-              aria-label="Seek"
-              disabled={s.loading || s.restored}
-            />
-            <div className={`flex justify-between text-xs tabular-nums ${pal.soft}`}>
-              <span>{fmt(s.position)}</span>
-              <span>{s.loading ? `${s.buildPct}%` : fmt(s.duration)}</span>
-            </div>
-            {s.error && <p className={`mt-2 text-center text-xs ${pal.ink}`}>{t.empty}</p>}
-          </div>
-
-          <div className={`mt-2 flex items-center justify-center gap-3 ${pal.ink}`}>
-            <button
-              type="button"
-              onClick={() => void hub.playRandom()}
-              aria-label={t.shuffle}
-              title={t.shuffle}
-              data-testid="sheet-shuffle"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full opacity-70 active:scale-95"
-              style={{ minHeight: 0, minWidth: 0 }}
-            >
-              <ShuffleIcon />
-            </button>
-            <div className="h-12 w-12">
-              {nav.hasPrev ? (
-                <HoldSeek dir={-1} onTap={() => void hub.prev()} label={`${t.prev} · ${t.hold}`}>
-                  <svg className="h-7 w-7" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z" /></svg>
-                </HoldSeek>
-              ) : (
-                <span className="flex h-12 w-12 items-center justify-center opacity-25" aria-hidden="true">
-                  <svg className="h-7 w-7" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z" /></svg>
-                </span>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => hub.toggle()}
-              aria-label={s.ended ? 'Replay' : 'Play/Pause'}
-              className={`flex items-center justify-center rounded-full shadow-lg ${pal.primary}`}
-              style={{ width: bigPlay, height: bigPlay }}
-            >
-              {s.loading ? (
-                <span className="block h-7 w-7 animate-spin rounded-full border-[3px] border-current border-t-transparent" />
-              ) : s.ended ? (
-                <ReplayIcon size={32} />
-              ) : s.playing ? (
-                <PlayIcon playing size={32} />
-              ) : (
-                <AnimatedPlayIcon className="h-9 w-9" />
-              )}
-            </button>
-            <div className="h-12 w-12">
-              {nav.hasNext ? (
-                <HoldSeek dir={1} onTap={() => void hub.next()} label={`${t.next} · ${t.hold}`}>
-                  <svg className="h-7 w-7" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z" /></svg>
-                </HoldSeek>
-              ) : (
-                <span className="flex h-12 w-12 items-center justify-center opacity-25" aria-hidden="true">
-                  <svg className="h-7 w-7" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z" /></svg>
-                </span>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => hub.setMode(s.mode === 'repeat' ? 'continue' : 'repeat')}
-              aria-label={t.repeat}
-              aria-pressed={s.mode === 'repeat'}
-              title={t.repeat}
-              data-testid="sheet-repeat"
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full active:scale-95 ${s.mode === 'repeat' ? pal.primary : 'opacity-70'}`}
-              style={{ minHeight: 0, minWidth: 0 }}
-            >
-              <RepeatIcon />
-            </button>
-          </div>
-
-          {ui.playbackSpeed && (
-            <div className="mt-1 flex justify-center">
-              <button
-                type="button"
-                onClick={() => hub.setRate(RATES[(Math.max(0, RATES.indexOf(s.rate)) + 1) % RATES.length])}
-                aria-label={`${t.speed}: ${s.rate}×`}
-                title={t.speed}
-                data-testid="sheet-speed"
-                className={`rounded-full border px-3 py-1 text-xs font-semibold tabular-nums active:scale-95 ${pal.line} ${pal.ink}`}
-                style={{ minHeight: 0, minWidth: 0 }}
-              >
-                {String(s.rate).replace('.', lang === 'en' ? '.' : ',')}×
-              </button>
-            </div>
-          )}
+          {!deck && header}
+          {!pinned && seekBlock}
+          {!pinned && transport}
+          {!pinned && speedChip && <div className="mt-1 flex justify-center">{speedChip}</div>}
 
           {variant === 'clear' && s.list.length > 1 && (
             <div className="mt-4 grid grid-cols-2 gap-2" data-testid="prevnext">
@@ -791,7 +907,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
           )}
 
           <div ref={listAnchor} className="scroll-mt-12" aria-hidden="true" />
-          {ui.queue && variant !== 'clear' ? (
+          {ui.queue && !pinned ? (
             <>
               {s.list.length > 0 &&
                 section(
@@ -834,13 +950,19 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             s.list.length > 0 &&
             section(
               activeHeading,
-              rowsOf(s.list, (_x, i) => i === s.listIndex, (i) => (i === s.listIndex ? hub.toggle() : void hub.playFrom(s.listId, s.list, i, s.listTitle))),
+              rowsOf(
+                s.list,
+                (_x, i) => i === s.listIndex,
+                (i) => (i === s.listIndex ? hub.toggle() : void hub.playFrom(s.listId, s.list, i, s.listTitle)),
+                undefined,
+                variant === 'clear' ? { mode: 'accordion' } : deck && chapters.length > 1 ? { mode: 'single', chapter: shownCh } : undefined,
+              ),
               'active',
               s.list.length > 1 ? sumOf(s.list) : null,
             )
           )}
 
-          {catalog && catalog.recommended.length > 0 && !hideActive('rec') &&
+          {catalog && catalog.recommended.length > 0 && !hideActive('rec', catalog.recommended) &&
             section(
               t.recommended,
               rowsOf(catalog.recommended, (x) => x.slug === track.slug, (i) => playIn('rec', catalog.recommended, i, t.recommended)),
@@ -848,7 +970,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
               sumOf(catalog.recommended),
             )}
 
-          {latest.length > 0 && !hideActive('latest') &&
+          {latest.length > 0 && !hideActive('latest', latest) &&
             section(
               t.latest,
               rowsOf(latest, (x) => x.slug === track.slug, (i) => playIn('latest', latest, i, t.latest)),
@@ -857,7 +979,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             )}
 
           {catalog?.series.map((g) => {
-            if (hideActive(`series:${g.series.id}`)) return null;
+            if (hideActive(`series:${g.series.id}`, g.tracks)) return null;
             const heading = `${t.series}: ${seriesTitle(g.series) || '…'}`;
             return section(heading, rowsOf(g.tracks, (x) => x.slug === track.slug, (i) => playIn(`series:${g.series.id}`, g.tracks, i, heading)), `series-${g.series.id}`, sumOf(g.tracks));
           })}
@@ -865,7 +987,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
           {/* Marturiile fiecarei rubrici, direct cu Play, grupate pe capitole si numerotate „00, 01...” in fiecare capitol. */}
           {rubrics.map((r) => {
             const list = groups?.[r.id] ?? [];
-            if (list.length === 0 || hideActive(`tests:${r.id}`)) return null;
+            if (list.length === 0 || hideActive(`tests:${r.id}`, list)) return null;
             const heading = `${TESTIMONIES[lang]}: ${r.name || '…'}`;
             return section(heading, rowsOf(list, (x) => x.slug === track.slug, (i) => playIn(`tests:${r.id}`, list, i, heading)), `testimonies-${r.id}`, sumOf(list));
           })}
@@ -919,6 +1041,15 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             </svg>
             {t.nowPlaying}
           </button>
+        )}
+        </div>
+        {/* „Clar" / „Deck": comenzile stau fixe jos, in raza degetului, oricat ai derula lista. */}
+        {pinned && (
+          <div className={`relative z-10 shrink-0 border-t px-4 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2 ${pal.line} bg-inherit`} data-testid="pinned-controls">
+            {variant === 'clear' && <p className={`font-mont mb-1 truncate text-xs font-semibold ${pal.ink}`}>{title}</p>}
+            {seekBlock}
+            {transport}
+          </div>
         )}
       </div>
       </div>

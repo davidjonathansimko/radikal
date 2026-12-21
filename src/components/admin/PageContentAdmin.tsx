@@ -76,7 +76,16 @@ const FEATURE_GROUPS: { id: FeatureGroup; title: string }[] = [
   { id: 'kids', title: 'Pagina pentru copii' },
 ];
 
-/** Grup care se deschide si se inchide, ca panoul sa ramana ordonat. */
+const OPEN_GROUPS_KEY = 'radikalAdminOpenGroups';
+function readOpenGroups(): Record<string, boolean> {
+  try {
+    return JSON.parse(localStorage.getItem(OPEN_GROUPS_KEY) || '{}') as Record<string, boolean>;
+  } catch {
+    return {};
+  }
+}
+
+/** Grup care se deschide si se inchide, ca panoul sa ramana ordonat. Ce era deschis se tine minte: la intoarcere esti exact unde ai ramas. */
 function AdminGroup({
   title,
   summary,
@@ -89,11 +98,24 @@ function AdminGroup({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  useEffect(() => {
+    const saved = readOpenGroups()[title];
+    if (typeof saved === 'boolean') setOpen(saved);
+  }, [title]);
+  const toggle = () =>
+    setOpen((v) => {
+      try {
+        localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify({ ...readOpenGroups(), [title]: !v }));
+      } catch {
+        /* nu conteaza */
+      }
+      return !v;
+    });
   return (
     <div className="rounded-xl border border-black/10 dark:border-white/10">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggle}
         aria-expanded={open}
         className="btn-solid flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.04]"
       >

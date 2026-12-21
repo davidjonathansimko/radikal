@@ -63,8 +63,10 @@ export default function TestimonyMusic() {
   }, [want, hold, m.url, m.volume, m.fade]);
 
   // „Reincepe la fiecare marturie": melodia se intoarce la inceput cand incepe o piesa noua.
+  // Cu ecranul blocat nu cream elemente audio noi (telefonul poate lua focusul audio vocii): melodia curge mai departe.
   useEffect(() => {
     if (!m.restart || !want) return;
+    if (document.visibilityState === 'hidden' && engine.current?.running) return;
     engine.current?.dispose();
     engine.current = null;
     const e = get();

@@ -152,6 +152,23 @@ describe('Hörliste: lista activa, next / previous, fereastra de 3', () => {
     expect(a.src).toBe('http://x/a.mp3');
   });
 
+  it('cu ecranul blocat nu mai e pauza de liniste: sursa se schimba o singura data, direct pe urmatoarea piesa', async () => {
+    await hub.playFrom('c', four, 0);
+    await flush();
+    await flush();
+    const a = FakeAudio.last!;
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    try {
+      a.finish();
+      expect(hub.getState().gap).toBe(false);
+      expect(a.src).toBe('http://x/a.mp3');
+      expect(a.paused).toBe(false);
+      expect(idx()).toBe(1);
+    } finally {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    }
+  });
+
   it('X pe player lasa „urechea” R.; atingerea o readuce pe pauza, in aceeasi lista si piesa', async () => {
     await hub.playFrom('c', four, 1);
     hub.stop();

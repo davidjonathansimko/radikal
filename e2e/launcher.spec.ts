@@ -439,6 +439,17 @@ test('player mic: „Clar” — titlul intreg si coperta, iar dupa „Play” d
   await page.goto('/');
   await page.locator('[data-tour="mini-player"] button').first().click();
   await expect(page.getByTestId('clear-title')).toContainText('Titlu test');
+  // Comenzile sunt fixe jos (in afara zonei care se deruleaza).
+  await expect(page.getByTestId('pinned-controls').getByRole('button', { name: 'Play/Pause' })).toBeVisible();
+});
+
+test('player mic: „Deck” — antet fix sus si comenzi fixe jos', async ({ page }) => {
+  await setup(page, 'launcher', { miniPlayer: 'bar', miniPlayerSheet: 'deck' });
+  await page.addInitScript((t) => localStorage.setItem('radikalAudioLast', JSON.stringify(t)), lastTrack);
+  await page.goto('/');
+  await page.locator('[data-tour="mini-player"] button').first().click();
+  await expect(page.getByTestId('deck-top').getByTestId('deck-title')).toContainText('Titlu test');
+  await expect(page.getByTestId('pinned-controls').getByRole('button', { name: 'Play/Pause' })).toBeVisible();
 });
 
 test('Zeugnisse: „Ganze Rubrik anhören” deschide singur fereastra mare a playerului (si nu, daca optiunea e oprita)', async ({ page }) => {

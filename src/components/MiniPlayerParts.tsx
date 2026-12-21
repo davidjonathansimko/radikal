@@ -44,6 +44,48 @@ export const fmt = (s: number) => {
   return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 };
 
+/** Bara de progres: in timp ce o tragi (sau o atingi) doar se muta degetul; sunetul sare abia cand ridici degetul, deci o atingere gresita nu strica redarea pe parcurs. */
+export function SeekBar({
+  position,
+  duration,
+  disabled,
+  onSeek,
+  className = '',
+  style,
+}: {
+  position: number;
+  duration: number;
+  disabled?: boolean;
+  onSeek: (seconds: number) => void;
+  className?: string;
+  style?: React.CSSProperties;
+}) {
+  const [drag, setDrag] = useState<number | null>(null);
+  const commit = () => {
+    if (drag === null) return;
+    onSeek(drag);
+    setDrag(null);
+  };
+  return (
+    <input
+      type="range"
+      min={0}
+      max={Math.max(1, Math.floor(duration))}
+      value={drag ?? Math.floor(position)}
+      onChange={(e) => setDrag(Number(e.target.value))}
+      onPointerUp={commit}
+      onPointerCancel={() => setDrag(null)}
+      onTouchEnd={commit}
+      onKeyUp={commit}
+      onBlur={commit}
+      className={className}
+      style={{ touchAction: 'pan-y', ...style }}
+      aria-label="Seek"
+      disabled={disabled}
+    />
+  );
+}
+
 // Regula globala a temei luminoase coloreaza negru tot ce e in interiorul unui buton; aceste clase (cu „dark:text-") scot iconita din regula.
 const KEEP = 'text-inherit dark:text-inherit';
 

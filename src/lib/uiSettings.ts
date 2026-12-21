@@ -18,7 +18,7 @@ export type ThemeFx = 'fade' | 'circle' | 'iris' | 'wipe' | 'wipeR' | 'curtain' 
 export type LangFx = 'shake' | 'fade' | 'blur' | 'rise' | 'none';
 export type MiniPlayerStyle = 'off' | 'bar' | 'pill' | 'card' | 'glass' | 'minimal' | 'line' | 'island' | 'equalizer' | 'outline' | 'tab' | 'ticket' | 'ticketglass' | 'disc';
 /** Fereastra care se deschide la atingerea playerului mic. */
-export type MiniSheetStyle = 'classic' | 'clear' | 'modern' | 'cover' | 'compact' | 'vinyl' | 'poster' | 'quiet' | 'split' | 'glass' | 'paper' | 'frost' | 'mist' | 'pearl' | 'smoke';
+export type MiniSheetStyle = 'classic' | 'clear' | 'deck' | 'modern' | 'cover' | 'compact' | 'vinyl' | 'poster' | 'quiet' | 'split' | 'glass' | 'paper' | 'frost' | 'mist' | 'pearl' | 'smoke';
 /** Efectul cu care se deschide fereastra playerului mic. */
 export type MiniSheetFx = 'none' | 'rise' | 'fade' | 'zoom' | 'blur' | 'spring' | 'curtain';
 
@@ -332,7 +332,8 @@ export const MINI_SHEET_FX: { id: MiniSheetFx; title: string; text: string }[] =
 
 export const MINI_SHEETS: { id: MiniSheetStyle; title: string; text: string }[] = [
   { id: 'classic', title: 'Clasic (cel vechi)', text: 'Fereastra de până acum: copertă mică, bară de progres, −15 / +30, temporizator și lista.' },
-  { id: 'clear', title: 'Clar (nou, ușor de înțeles)', text: 'Gândit să se explice singur: coperta, apoi „Acum rulează” cu numărul și titlul întreg, bara de progres, comenzile cu titlul piesei anterioare și al celei următoare scris dedesubt, și toată lista rubricii / capitolului (cu piesa curentă evidențiată și derulată la vedere) chiar sub comenzi. Fără „Hörliste” cu 3 rânduri.' },
+  { id: 'clear', title: 'Clar (nou, ușor de înțeles)', text: 'Coperta și „Acum rulează” sus; comenzile (progres, ‹ ▶ ›) rămân FIXE jos, mereu la îndemâna degetului, iar lista rubricii / capitolului se derulează deasupra lor. Capitolele se pliază (se deschide doar cel curent), deci și 20 de capitole cu 20 de mărturii rămân ușor de parcurs.' },
+  { id: 'deck', title: 'Deck (nou, cel mai practic)', text: 'Antet mic fix sus (copertă + titlu), comenzile fixe jos, iar la mijloc o bară cu capitolele (Prolog, Kapitel 1, 2…) ca să sari direct la capitolul dorit: se arată doar piesele capitolului ales. Cel mai simplu de folosit cu liste foarte lungi.' },
   { id: 'modern', title: 'Modern', text: 'Copertă mare la mijloc, titlu care se mișcă dacă e lung, buton spre articol, înainte/înapoi (ține apăsat = derulare), opțiuni de redare, lista cu imagini și categorii, apoi recomandate, ultimele și serii.' },
   { id: 'cover', title: 'Modern, fundal din copertă', text: 'La fel ca Modern, dar cu coperta încețoșată pe tot fundalul și text alb.' },
   { id: 'compact', title: 'Modern compact', text: 'Fără copertă mare: un rând cu imaginea, titlul și butoanele, apoi aceleași liste. Ocupă puțin loc.' },

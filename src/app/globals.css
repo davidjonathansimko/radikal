@@ -188,6 +188,12 @@ body {
   font-family: 'EB Garamond', Georgia, 'Times New Roman', serif;
 }
 
+/* Montserrat explicit (fiecare element isi are fontul, deci clasa acopera si copiii) */
+.font-mont,
+.font-mont * {
+  font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+}
+
 /* Cinzel font class - explicit override */
 .font-cinzel {
   font-family: 'Cinzel', Georgia, 'Times New Roman', serif !important;
