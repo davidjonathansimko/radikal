@@ -76,6 +76,7 @@ function palette(variant: Variant) {
     case 'aura':
       return darkPal('bg-neutral-950');
     case 'aura2':
+    case 'auradeck':
       return lightPal('bg-white dark:bg-neutral-950');
     case 'glass':
       return lightPal('bg-white/70 dark:bg-black/50 backdrop-blur-2xl backdrop-saturate-150');
@@ -106,7 +107,7 @@ function palette(variant: Variant) {
 type Pal = ReturnType<typeof palette>;
 
 /** Lumina din copertă care se vede prin sticlă (opacitatea ei). */
-const GLOW: Partial<Record<Variant, number>> = { cover: 0.45, glass: 0.25, mist: 0.35, pearl: 0.3, smoke: 0.25, frost: 0.12, aura: 0.5, aura2: 0.4 };
+const GLOW: Partial<Record<Variant, number>> = { cover: 0.45, glass: 0.25, mist: 0.35, pearl: 0.3, smoke: 0.25, frost: 0.12, aura: 0.5, aura2: 0.4, auradeck: 0.55 };
 
 /** Titlul pe un rand; daca e mai lung decat spatiul, se misca stanga-dreapta in bucla. */
 function Marquee({ text, className = '' }: { text: string; className?: string }) {
@@ -271,12 +272,16 @@ function Row({
 }
 
 /** „Aura": o piesa ca o carte intr-un sir orizontal (copertă, număr, titlu); cea care rulează are inel. */
-function TrackCard({ track, active, now, label, title, pal, onPlay, size = 112, ring = 'ring-white/80' }: { track: CatalogTrack; active: boolean; now: boolean; label: string; title: string; pal: Pal; onPlay: () => void; size?: number; ring?: string }) {
+function TrackCard({ track, active, now, label, title, pal, onPlay, size = 112, ring = 'ring-white/80', emph = false }: { track: CatalogTrack; active: boolean; now: boolean; label: string; title: string; pal: Pal; onPlay: () => void; size?: number; ring?: string; emph?: boolean }) {
   const et = useEnrich()(track);
+  // „Mix": piesa curenta creste putin si straluceste, celelalte se retrag.
+  const emphStyle: React.CSSProperties | undefined = emph
+    ? { transform: active ? 'scale(1.06)' : 'scale(0.92)', opacity: active ? 1 : 0.72, transition: 'transform 0.35s ease, opacity 0.35s ease', transformOrigin: 'bottom center' }
+    : undefined;
   return (
-    <li className="shrink-0 snap-center" style={{ width: size + 4 }} data-current={active ? 'true' : undefined}>
+    <li className="shrink-0 snap-center" style={{ width: size + 4, ...emphStyle }} data-current={active ? 'true' : undefined}>
       <button type="button" onClick={onPlay} aria-label={`${now ? 'Pause' : 'Play'}: ${title}`} className="block w-full text-left" style={{ minHeight: 0, minWidth: 0 }}>
-        <span className={`relative block rounded-2xl p-0.5 ${active ? `ring-2 ${ring}` : ''}`}>
+        <span className={`relative block rounded-2xl p-0.5 ${active ? `ring-2 ${ring}` : ''}`} style={emph && active ? { boxShadow: '0 14px 34px rgba(0,0,0,0.38)' } : undefined}>
           <Cover src={et.imageUrl} size={size} radius={14} info={et.cover} />
           <span className="font-mont absolute left-2 top-2 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white dark:text-white">{label}</span>
           {now && <span className="absolute bottom-2 right-2 rounded-full bg-black/60 p-1 text-white dark:text-white"><Eq /></span>}
@@ -349,7 +354,8 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const deck = variant === 'deck' || variant === 'deck2';
   const deck2 = variant === 'deck2';
   const aura2 = variant === 'aura2';
-  const aura = variant === 'aura' || aura2;
+  const mix = variant === 'auradeck';
+  const aura = variant === 'aura' || aura2 || mix;
   const thumb = variant === 'thumb';
   const pinned = variant === 'clear' || deck || aura || thumb;
   /** Variantele care arata lista activa intreaga (nu fereastra de 3 din „Hörliste”). */
@@ -547,8 +553,8 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
     return out;
   };
   const coverSize = Math.min(210, Math.round((typeof window !== 'undefined' ? window.innerWidth : 360) * 0.5));
-  // „Aura 02": coperta se potriveste inaltimii ecranului, ca totul sa incapa fara derulat.
-  const auraCover = Math.max(80, Math.min(140, Math.round(((typeof window !== 'undefined' ? window.innerHeight : 760) - 520) * 0.4)));
+  // „Aura 02": coperta e cat incape pe inaltimea ecranului (restul continutului are ~490 px), ca totul sa se vada fara derulat.
+  const auraCover = Math.max(100, Math.min(185, Math.round((typeof window !== 'undefined' ? window.innerHeight : 760) * 0.94 - 500)));
   const sepia = variant === 'paper' ? { filter: 'sepia(0.3)' } : undefined;
 
   const openLink = (cls = '') => (
@@ -681,6 +687,25 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             <div className="mt-2 flex justify-center">{openLink()}</div>
           </div>
         );
+      case 'auradeck':
+        return (
+          <div className="flex items-center gap-3">
+            <span className="shrink-0 rounded-2xl" style={{ boxShadow: '0 10px 30px rgba(0,0,0,0.35)' }}>
+              <Cover src={track.imageUrl} size={68} radius={16} info={track.cover} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className={`font-mont text-[10px] font-semibold uppercase tracking-[0.2em] ${pal.soft}`}>
+                {t.nowPlaying}
+                {numLabel ? ` · ${numLabel}` : ''}
+              </p>
+              <p className={`font-mont line-clamp-2 text-base font-bold leading-snug ${pal.ink}`} data-testid="aura-title">
+                {title || '\u00a0'}
+              </p>
+              <p className={`font-mont truncate text-[11px] ${pal.soft}`}>{subtitle || cat || 'RADIKAL.'}</p>
+            </div>
+            {openLink()}
+          </div>
+        );
       case 'aura2':
         return (
           <div className="text-center">
@@ -790,7 +815,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
     </section>
   );
 
-  const bigPlay = thumb ? 80 : aura2 ? 60 : variant === 'vinyl' ? 64 : pinned ? 64 : 72;
+  const bigPlay = thumb ? 80 : mix ? 66 : aura2 ? 60 : variant === 'vinyl' ? 64 : pinned ? 64 : 72;
 
   const speedChip = ui.playbackSpeed ? (
     <button
@@ -849,6 +874,13 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
           </span>
         )}
       </div>
+      <span className="relative flex shrink-0 items-center justify-center" style={mix ? { width: bigPlay + 14, height: bigPlay + 14 } : undefined}>
+      {mix && (
+        <svg className="pointer-events-none absolute inset-0 -rotate-90" viewBox="0 0 100 100" aria-hidden="true" data-testid="progress-ring">
+          <circle cx="50" cy="50" r="47" fill="none" stroke="currentColor" strokeWidth="2.5" opacity="0.18" />
+          <circle cx="50" cy="50" r="47" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={2 * Math.PI * 47} strokeDashoffset={2 * Math.PI * 47 * (1 - (s.duration > 0 ? Math.min(1, s.position / s.duration) : 0))} style={{ transition: 'stroke-dashoffset 0.9s linear' }} />
+        </svg>
+      )}
       <button
         type="button"
         onClick={() => hub.toggle()}
@@ -866,6 +898,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
           <AnimatedPlayIcon className="h-9 w-9" />
         )}
       </button>
+      </span>
       <div className="h-12 w-12">
         {nav.hasNext ? (
           <HoldSeek dir={1} onTap={() => void hub.next()} label={`${t.next} · ${t.hold}`}>
@@ -900,33 +933,28 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
         hub.stop();
         onClose();
       }}
-      className={`${aura2 ? 'font-mont py-2.5 text-xs' : 'mt-3 py-3 text-sm'} w-full rounded-2xl px-3 font-semibold ${pal.primary}`}
-      style={aura2 ? { minHeight: 0 } : undefined}
+      className={`mt-3 w-full rounded-2xl px-3 py-3 text-sm font-semibold ${pal.primary}`}
     >
       {t.stop}
     </button>
   );
+  // Sageata care se misca arata cititorului ca lista se poate deschide (aceeasi animatie ca la vechiul „Läuft gerade").
   const toggleBtn = (
     <button
       type="button"
       onClick={() => setShowAll((v) => !v)}
       aria-expanded={showAll}
       data-testid="toggle-all"
-      className={`font-mont ${aura2 ? '' : 'mt-3'} w-full rounded-2xl border px-3 py-2.5 text-xs font-semibold ${pal.line} ${pal.ink}`}
+      className={`font-mont mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border px-3 py-2.5 text-xs font-semibold ${pal.line} ${pal.ink}`}
       style={{ minHeight: 0 }}
     >
+      <svg className={showAll ? 'h-4 w-4 rotate-180' : 'mini-hint-arrow h-4 w-4'} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="m6 9 6 6 6-6" />
+      </svg>
       {showAll ? t.less : `${t.all} (${s.list.length})`}
     </button>
   );
-  // „Aura 02": „Ganze Liste" si „Beenden" stau pe acelasi rand, ca totul sa incapa pe ecran.
-  const toggleAll = aura2 ? (
-    <div className="mt-3 grid grid-cols-2 gap-2">
-      {s.list.length > 1 ? toggleBtn : <span />}
-      {stopBtn}
-    </div>
-  ) : (aura || thumb) && s.list.length > 1 ? (
-    toggleBtn
-  ) : null;
+  const toggleAll = (aura || thumb) && s.list.length > 1 ? toggleBtn : null;
 
   return createPortal(
     <TestimonyEnrichProvider value={enrich}>
@@ -954,19 +982,19 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
         {/* „Aura 02": butonul spre marturia scrisa sta in colt, langa ✕, ca sa faca loc pe ecran. */}
         {aura2 && <div className="absolute left-2 top-2 z-30">{openLink('!h-10 !w-10 border-transparent bg-black/35 !text-white backdrop-blur-md')}</div>}
         {/* „Deck": antetul mic si bara de capitole raman fixe sus. */}
-        {deck && (
+        {(deck || mix) && (
           <div className="relative z-10 shrink-0 px-4 pb-1 pt-11" data-testid="deck-top">
             {header}
-            {chapters.length > 1 && <ChapterChips chapters={chapters} shown={shownCh} playing={curChapterId} onPick={setPickCh} pal={pal} />}
+            {deck && chapters.length > 1 && <ChapterChips chapters={chapters} shown={shownCh} playing={curChapterId} onPick={setPickCh} pal={pal} />}
           </div>
         )}
         <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           ref={scroller}
-          className={`scrollbar-hide relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom,0px)+20px)] ${variant === 'poster' || deck ? 'pt-2' : aura2 ? 'pt-9' : 'pt-12'}`}
+          className={`scrollbar-hide relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom,0px)+20px)] ${variant === 'poster' || deck || mix ? 'pt-2' : aura2 ? 'pt-9' : 'pt-12'}`}
           style={{ scrollbarWidth: 'none' }}
         >
-          {!deck && header}
+          {!deck && !mix && header}
           {!pinned && seekBlock}
           {!pinned && transport}
           {!pinned && speedChip && <div className="mt-1 flex justify-center">{speedChip}</div>}
@@ -1104,9 +1132,20 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
                     )
                   : aura && !showAll
                     ? (
-                      <section className={aura2 ? 'mt-3' : 'mt-5'} data-testid="aura-carousel">
+                      <section className={aura2 ? 'mt-3' : mix ? 'mt-4' : 'mt-5'} data-testid="aura-carousel">
                         {chapters.length > 1 && <ChapterChips chapters={chapters} shown={shownCh} playing={curChapterId} onPick={setPickCh} pal={pal} />}
-                        <ul ref={carousel} className={`scrollbar-hide -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 ${aura2 ? 'mt-2' : 'mt-3'}`} style={{ scrollbarWidth: 'none' }}>
+                        {mix && (
+                          <div className="mt-5">
+                            <h3 className={`flex items-center gap-3 font-cinzel text-xs font-semibold uppercase tracking-[0.2em] ${pal.ink}`}>
+                              <span className="truncate">{activeHeading}</span>
+                              <span className="h-px flex-1 bg-current opacity-15" aria-hidden="true" />
+                            </h3>
+                            {chapters.find((c) => c.id === shownCh) && (
+                              <p className={`font-mont mt-1 text-[10px] font-medium uppercase tracking-[0.22em] ${pal.soft}`} data-testid="section-sub">{chapters.find((c) => c.id === shownCh)?.name.toUpperCase()}</p>
+                            )}
+                          </div>
+                        )}
+                        <ul ref={carousel} className={`scrollbar-hide -mx-4 flex snap-x gap-3 overflow-x-auto px-4 ${mix ? 'mt-4 items-end pb-3' : aura2 ? 'mt-2 pb-1' : 'mt-3 pb-1'}`} style={{ scrollbarWidth: 'none' }}>
                           {s.list.map((x, i) => ({ x, i })).filter(({ x, i }) => (chapters.length > 1 ? x.chapterId === shownCh : Math.abs(i - s.listIndex) <= 25)).map(({ x, i }) => (
                             <TrackCard
                               key={`${x.slug}-${i}`}
@@ -1116,8 +1155,9 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
                               label={x.chapterId ? pad2(x.num) : String(i + 1)}
                               title={titleOf({ ...x, lang })}
                               pal={pal}
-                              size={aura2 ? Math.max(84, Math.min(104, auraCover)) : 112}
-                              ring={aura2 ? 'ring-black/70 dark:ring-white/80' : 'ring-white/80'}
+                              size={mix ? 124 : aura2 ? Math.max(84, Math.min(104, auraCover)) : 112}
+                              ring={aura2 || mix ? 'ring-black/70 dark:ring-white/80' : 'ring-white/80'}
+                              emph={mix}
                               onPlay={() => (i === s.listIndex ? hub.toggle() : void hub.playFrom(s.listId, s.list, i, s.listTitle))}
                             />
                           ))}
@@ -1197,12 +1237,12 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
 
 
 
-          {!(aura2 && s.list.length > 0) && stopBtn}
+          {!aura && stopBtn}
         </div>
         </div>
         {/* „Clar" / „Deck" / „Aura" / „Degetul mare": comenzile stau fixe jos, in raza degetului, oricat ai derula lista. */}
         {pinned && (
-          <div className={`relative z-10 shrink-0 border-t px-4 ${deck2 ? 'pb-[calc(env(safe-area-inset-bottom,0px)+22px)] pt-5' : aura2 ? 'pb-[calc(env(safe-area-inset-bottom,0px)+8px)] pt-1' : 'pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2'} ${pal.line} bg-inherit`} data-testid="pinned-controls">
+          <div className={`relative z-10 shrink-0 border-t px-4 ${deck2 || mix ? 'pb-[calc(env(safe-area-inset-bottom,0px)+22px)] pt-5' : aura2 ? 'pb-[calc(env(safe-area-inset-bottom,0px)+8px)] pt-1' : 'pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2'} ${pal.line} ${mix ? 'bg-white/55 backdrop-blur-xl dark:bg-black/35' : 'bg-inherit'}`} data-testid="pinned-controls">
             {variant === 'clear' && <p className={`font-mont mb-1 truncate text-xs font-semibold ${pal.ink}`}>{title}</p>}
             {seekBlock}
             {transport}

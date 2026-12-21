@@ -13,6 +13,7 @@ import { canListen, blockedListen } from '@/lib/listenGate';
 import { wideArtwork, ARTWORK_SIZE } from '@/lib/mediaArtwork';
 import { loadSpeechText, buildSpeechUrl } from '@/lib/blogSpeech';
 import { fetchCatalog } from '@/lib/audioCatalog';
+import { applyVoiceFx, voiceFxEngaged, voiceFxFor, voiceFxState, warmVoiceFx } from '@/lib/voiceFx';
 
 export type HubLang = 'de' | 'en' | 'ru' | 'ro';
 /** Ce se intampla cand se termina o piesa: `continue` = urmatoarea din lista (daca mai e), `repeat` = aceeasi piesa. (`stop` ramane doar pentru valorile vechi.) */
@@ -352,6 +353,7 @@ function clearGap() {
 }
 
 function ensureCatalog() {
+  warmVoiceFx();
   if (getUiSettingsSync().miniPlayerSheet === 'classic') return;
   void fetchCatalog().then(() => {
     emit({});
@@ -523,8 +525,14 @@ export function audioLog(ev: string, el?: HTMLAudioElement | null): void {
 }
 
 /** Dupa pornirea unei piese, la 3 s si la 9 s se scrie in jurnal starea reala a elementului (volum, mut, buffer, ancora): arata de ce nu se aude ceva. */
+let diagTimers: ReturnType<typeof setTimeout>[] = [];
+function clearDiag(): void {
+  diagTimers.forEach(clearTimeout);
+  diagTimers = [];
+}
 function audioDiag(el: HTMLAudioElement, token: number): void {
-  [3000, 9000].forEach((ms) =>
+  clearDiag();
+  diagTimers = [3000, 9000].map((ms) =>
     setTimeout(() => {
       if (token !== playToken) return;
       let ms2 = '-';
@@ -533,7 +541,7 @@ function audioDiag(el: HTMLAudioElement, token: number): void {
       } catch {
         /* ignorat */
       }
-      audioLog(`diag+${ms / 1000}s vol=${el.volume} mut=${el.muted} ready=${el.readyState} net=${el.networkState} ancora=${anchor && !anchor.paused ? 'canta' : 'oprita'} ms=${ms2}`, el);
+      audioLog(`diag+${ms / 1000}s vol=${el.volume} mut=${el.muted} ready=${el.readyState} net=${el.networkState} ancora=${anchor && !anchor.paused ? 'canta' : 'oprita'} ms=${ms2} fx=${voiceFxState(el)}`, el);
     }, ms),
   );
 }
@@ -897,6 +905,7 @@ export const hub = {
   /** Inchide playerul mic: se opreste sunetul si dispare, dar ramane o mica „ureche” (R.) care il readuce. Lista ta si locul ramas in capitole se pastreaza. */
   stop() {
     ++playToken;
+    clearDiag();
     stopKeepAlive();
     dropAudio(true);
     clearGap();
@@ -1176,9 +1185,13 @@ export const hub = {
       keepAliveOn = false;
       el.loop = false;
       unbind(el);
+      // Filtrul de voce (admin) cere sursa cu CORS; odata legat de Web Audio, elementul o cere pentru toate piesele.
+      const fxMode = voiceFxFor(t);
+      if (fxMode !== 'off' || voiceFxEngaged()) el.crossOrigin = 'anonymous';
       el.src = url;
       el.load?.();
       applyRate(el);
+      applyVoiceFx(el, fxMode);
       audioLog(readyUrl ? 'start-pe-loc' : 'start-dupa-cerere', el);
       hub.attach(el, t, 'hub');
       const mode = opts.resume ?? 'auto';

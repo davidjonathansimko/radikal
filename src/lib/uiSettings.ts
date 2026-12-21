@@ -18,7 +18,7 @@ export type ThemeFx = 'fade' | 'circle' | 'iris' | 'wipe' | 'wipeR' | 'curtain' 
 export type LangFx = 'shake' | 'fade' | 'blur' | 'rise' | 'none';
 export type MiniPlayerStyle = 'off' | 'bar' | 'pill' | 'card' | 'glass' | 'minimal' | 'line' | 'island' | 'equalizer' | 'outline' | 'tab' | 'ticket' | 'ticketglass' | 'disc';
 /** Fereastra care se deschide la atingerea playerului mic. */
-export type MiniSheetStyle = 'classic' | 'clear00' | 'clear' | 'deck' | 'deck2' | 'aura' | 'aura2' | 'thumb' | 'modern' | 'cover' | 'compact' | 'vinyl' | 'poster' | 'quiet' | 'split' | 'glass' | 'paper' | 'frost' | 'mist' | 'pearl' | 'smoke';
+export type MiniSheetStyle = 'classic' | 'clear00' | 'clear' | 'deck' | 'deck2' | 'aura' | 'aura2' | 'auradeck' | 'thumb' | 'modern' | 'cover' | 'compact' | 'vinyl' | 'poster' | 'quiet' | 'split' | 'glass' | 'paper' | 'frost' | 'mist' | 'pearl' | 'smoke';
 /** Efectul cu care se deschide fereastra playerului mic. */
 export type MiniSheetFx = 'none' | 'rise' | 'fade' | 'zoom' | 'blur' | 'spring' | 'curtain';
 
@@ -72,6 +72,41 @@ export interface TestMusic {
 
 export const TEST_MUSIC_DEFAULTS: TestMusic = { enabled: false, url: '', volume: 15, scope: 'all', sectionIds: [], slugs: [], fade: true, restart: false };
 
+/** Cum se aude vocea: natural sau cu un „filtru" (telefon, interfon, radio vechi, sala). */
+export type VoiceFxMode = 'off' | 'phone' | 'intercom' | 'radio' | 'hall';
+export interface VoiceFx {
+  mode: VoiceFxMode;
+  /** `all` = la tot ce se aude in player; `selected` = doar unde bifezi mai jos. */
+  scope: 'all' | 'selected';
+  /** `selected`: toate blogurile (in afara de serii) / toate marturiile. */
+  blogs: boolean;
+  testimonies: boolean;
+  /** `selected`: seriile de bloguri alese (id) si rubricile / capitolele de marturii alese (id). */
+  seriesIds: string[];
+  sectionIds: string[];
+}
+export const VOICE_FX_DEFAULTS: VoiceFx = { mode: 'off', scope: 'all', blogs: true, testimonies: true, seriesIds: [], sectionIds: [] };
+export const VOICE_FX_MODES: { id: VoiceFxMode; title: string; text: string }[] = [
+  { id: 'off', title: 'Natural (fără efect)', text: 'Vocea se aude exact cum a fost generată.' },
+  { id: 'phone', title: 'Telefon · 8 kHz / 8 biți', text: 'Ca la un apel telefonic: doar frecvențele de la 300 la 3400 Hz și sunet „în trepte” de 8 biți. Cel mai apropiat de sunetul care s-a auzit din greșeală.' },
+  { id: 'intercom', title: 'Interfon / portavon', text: 'Mai îngust și „nazal”, cu puțină distorsiune: vocea de la poartă sau din stație.' },
+  { id: 'radio', title: 'Radio vechi', text: 'Cald și puțin înăbușit, ca de la un aparat de radio de altădată (cu puțină saturație).' },
+  { id: 'hall', title: 'Sală / biserică (ecou)', text: 'Vocea rămâne clară, dar se aude într-o sală mare, cu un ecou discret.' },
+];
+
+function normalizeVoiceFx(v: unknown): VoiceFx {
+  const o = (v && typeof v === 'object' ? v : {}) as Partial<VoiceFx>;
+  const strings = (x: unknown) => (Array.isArray(x) ? x.filter((i): i is string => typeof i === 'string').slice(0, 2000) : []);
+  return {
+    mode: VOICE_FX_MODES.some((m) => m.id === o.mode) ? (o.mode as VoiceFxMode) : 'off',
+    scope: o.scope === 'selected' ? 'selected' : 'all',
+    blogs: o.blogs !== false,
+    testimonies: o.testimonies !== false,
+    seriesIds: strings(o.seriesIds),
+    sectionIds: strings(o.sectionIds),
+  };
+}
+
 function normalizeAboutShort(v: unknown): AboutShort {
   const o = (v && typeof v === 'object' ? v : {}) as Partial<AboutShort>;
   const pick = (l: keyof AboutShort) => (typeof o[l] === 'string' && o[l]!.trim() ? o[l]!.slice(0, 2500) : ABOUT_SHORT_DEFAULTS[l]);
@@ -110,6 +145,7 @@ export interface UiSettings extends Record<UiToggleKey, boolean> {
   testCoverImage: boolean;
   testCoverText: TestCoverText;
   testMusic: TestMusic;
+  voiceFx: VoiceFx;
   aboutMode: AboutMode;
   aboutShort: AboutShort;
   /** Pagina principala in stil Launcher: arata „Vers des Tages" in lista rubricilor. */
@@ -152,6 +188,7 @@ export const UI_DEFAULTS: UiSettings = {
   testCoverImage: true,
   testCoverText: 'roman',
   testMusic: TEST_MUSIC_DEFAULTS,
+  voiceFx: VOICE_FX_DEFAULTS,
   aboutMode: 'story',
   aboutShort: ABOUT_SHORT_DEFAULTS,
   homeVerseItem: true,
@@ -339,7 +376,8 @@ export const MINI_SHEETS: { id: MiniSheetStyle; title: string; text: string }[] 
   { id: 'deck', title: 'Deck (cel mai practic)', text: 'Antet mic fix sus (copertă + titlu), comenzile fixe jos, iar la mijloc o bară cu capitolele (Prolog, Kapitel 1, 2…) ca să sari direct la capitolul dorit: se arată doar piesele capitolului ales. Cel mai simplu de folosit cu liste foarte lungi.' },
   { id: 'deck2', title: 'Deck 2 (Deck, mai aerisit)', text: 'Ca Deck, dar sub titlul listei scrie discret și capitolul („KAPITEL 1”), iar comenzile stau puțin mai jos, cu bara de progres mai departe de zona unde derulezi lista, ca să nu o atingi din greșeală.' },
   { id: 'aura', title: 'Aura (nou)', text: 'Coperta mare pe fundal luminos din aceeași imagine, titlul mare, iar în loc de listă lungă: un șir orizontal de cărți (piesele capitolului) pe care le tragi cu degetul. Comenzile mari, fixe jos. Se simte ca un player de muzică modern, fără derulat fără sfârșit.' },
-  { id: 'aura2', title: 'Aura 02 (Aura, totul pe un singur ecran)', text: 'Același design ca Aura, dar compact: coperta se micșorează după înălțimea ecranului, butonul spre mărturia scrisă trece în colțul din stânga sus, iar șirul de piese, „Ganze Liste” și „Beenden” încap pe ecran fără derulat. Se adaptează și la tema luminoasă (fundal alb, text negru; în tema întunecată rămâne ca Aura).' },
+  { id: 'aura2', title: 'Aura 02 (Aura, totul pe un singur ecran)', text: 'Același design ca Aura, dar gândit să încapă pe un singur ecran: coperta mare se potrivește înălțimii telefonului, butonul spre mărturia scrisă stă în colțul din stânga sus, iar șirul de piese și „Ganze Liste” (cu o săgeată care se mișcă, ca să se vadă că se poate deschide) se văd fără derulat. Fără „Beenden” (ai ✕ și „înapoi”). Se adaptează și la tema luminoasă.' },
+  { id: 'auradeck', title: 'Aura DECK MIX (cea mai specială)', text: 'Aura + Deck 2 într-una: fundal luminos din coperta piesei, antet aerisit fix sus, capitolele ca pastile, titlul listei cu „KAPITEL …” dedesubt, un șir de cărți mari în care piesa curentă crește și celelalte se retrag, iar jos o bară de comenzi de sticlă, cu butonul Play înconjurat de un inel care arată cât s-a ascultat din piesă. Fără „Beenden”; „Ganze Liste” cu săgeată animată. Se adaptează la tema luminoasă.' },
   { id: 'thumb', title: 'Degetul mare (nou)', text: 'Gândit pentru o singură mână: totul important e jos, la îndemâna degetului mare. Vezi doar piesa curentă și „Urmează” (următoarele 3); „Toată lista” se deschide doar dacă o ceri. Zero derulat inutil, zero frică de a atinge ceva greșit.' },
   { id: 'modern', title: 'Modern', text: 'Copertă mare la mijloc, titlu care se mișcă dacă e lung, buton spre articol, înainte/înapoi (ține apăsat = derulare), opțiuni de redare, lista cu imagini și categorii, apoi recomandate, ultimele și serii.' },
   { id: 'cover', title: 'Modern, fundal din copertă', text: 'La fel ca Modern, dar cu coperta încețoșată pe tot fundalul și text alb.' },
@@ -510,6 +548,7 @@ function normalize(v: Partial<UiSettings> | null | undefined): UiSettings {
     testCoverImage: typeof o.testCoverImage === 'boolean' ? o.testCoverImage : UI_DEFAULTS.testCoverImage,
     testCoverText: ONE_OF(o.testCoverText, ['roman', 'chapter', 'chapterRubric', 'numeral', 'poster', 'none'] as const, UI_DEFAULTS.testCoverText),
     testMusic: normalizeMusic(o.testMusic),
+    voiceFx: normalizeVoiceFx(o.voiceFx),
     aboutMode: o.aboutMode === 'short' ? 'short' : 'story',
     aboutShort: normalizeAboutShort(o.aboutShort),
     homeVerseItem: typeof o.homeVerseItem === 'boolean' ? o.homeVerseItem : UI_DEFAULTS.homeVerseItem,

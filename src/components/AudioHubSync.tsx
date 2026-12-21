@@ -10,6 +10,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { useTrackTitles, useCategories, categoryOf } from '@/hooks/useTrackTitles';
 import { touchStreak } from '@/lib/streak';
 import { useTestimonyEnrich } from '@/hooks/useTestimonyCover';
+import { warmVoiceFx } from '@/lib/voiceFx';
 
 export default function AudioHubSync() {
   const { language } = useLanguage();
@@ -30,6 +31,11 @@ export default function AudioHubSync() {
   useEffect(() => {
     if (ui.todayStreak) touchStreak();
   }, [ui.todayStreak]);
+
+  // Filtrul de voce „doar unde aleg eu": seriile si capitolele se incarca din timp.
+  useEffect(() => {
+    warmVoiceFx();
+  }, [ui.voiceFx]);
 
   const title = track ? titleOf(track) : '';
   const category = track ? categoryOf(cats, track, language) : '';

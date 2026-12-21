@@ -34,6 +34,7 @@ import { removeIfUnused } from '@/lib/storageCleanup';
 import { HERO_VERSE_STYLES } from '@/lib/heroVerseStyles';
 import LauncherBgPicker from './LauncherBgPicker';
 import TestMusicAdmin from './TestMusicAdmin';
+import VoiceFxAdmin from './VoiceFxAdmin';
 
 const BG_PICKERS: { key: LauncherBgKey; title: string }[] = [
   { key: 'hero-dark', title: 'Launcher 04, tema întunecată' },
@@ -401,6 +402,10 @@ export default function UiSettingsAdmin() {
 
       <Sect title="Muzică de fundal la Zeugnisse (melodie, volum, unde se aude)">
         <TestMusicAdmin value={s.testMusic} onChange={(testMusic) => update({ ...s, testMusic })} />
+      </Sect>
+
+      <Sect title="Cum se aude vocea (natural, telefon, interfon, radio, sală)">
+        <VoiceFxAdmin value={s.voiceFx} onChange={(voiceFx) => update({ ...s, voiceFx })} />
       </Sect>
 
       <Sect title="Pagina „Despre”: povestea sau un text scurt (butonul „Discover RADIKAL”)">

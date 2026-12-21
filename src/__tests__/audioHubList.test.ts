@@ -75,6 +75,8 @@ beforeEach(() => {
   hub.stop();
 });
 
+afterAll(() => hub.stop());
+
 const idx = () => hub.getState().listIndex;
 const win = () => listWindow(hub.getState()).map((w) => w.index + 1);
 
