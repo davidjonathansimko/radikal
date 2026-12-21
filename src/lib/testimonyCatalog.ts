@@ -160,6 +160,16 @@ export async function fetchTestimonyGroups(): Promise<TestimonyGroups> {
   return out;
 }
 
+/** Lista oficiala a unei marturii: toata rubrica ei, in ordinea din cuprins, si locul marturiei in ea (pentru „Jetzt hören”: anterior / urmator corecte). */
+export async function fetchTestimonyContext(rawSlug: string): Promise<{ rubricId: string; tracks: CatalogTrack[]; index: number } | null> {
+  const full = await fetchFullGroups();
+  for (const [root, list] of Object.entries(full)) {
+    const index = list.findIndex((r) => r.slug === rawSlug);
+    if (index >= 0) return { rubricId: root, tracks: list.map(toTrack), index };
+  }
+  return null;
+}
+
 /** Adresele (slug) tuturor marturiilor din rubrica in care se afla aceasta, in ordinea cuprinsului: pentru glisarea stanga / dreapta. */
 export async function fetchTestimonyOrder(rawSlug: string): Promise<string[]> {
   const full = await fetchFullGroups();

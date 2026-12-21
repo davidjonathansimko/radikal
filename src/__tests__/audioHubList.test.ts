@@ -51,7 +51,12 @@ class FakeAudio {
     this.paused = true;
     (this.handlers.ended || []).forEach((f) => f());
   }
+  tick() {
+    (this.handlers.timeupdate || []).forEach((f) => f());
+  }
 }
+
+const mediaPlay = jest.fn().mockResolvedValue(undefined);
 
 const track = (n: number): HubTrack => ({ slug: `m-t${n}`, lang: 'de', title: `T${n}`, href: `/marturii/m/t${n}` });
 const four = [1, 2, 3, 4].map(track);
@@ -60,6 +65,9 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 beforeAll(() => {
   (global as unknown as { Audio: unknown }).Audio = FakeAudio;
   (global as unknown as { fetch: unknown }).fetch = jest.fn().mockResolvedValue({ json: () => Promise.resolve({ audioUrl: 'http://x/a.mp3' }) });
+  // „Ancora” de sesiune foloseste un element audio real (jsdom nu stie sa-l porneasca).
+  window.HTMLMediaElement.prototype.play = mediaPlay;
+  window.HTMLMediaElement.prototype.pause = jest.fn();
 });
 
 beforeEach(() => {
@@ -164,6 +172,29 @@ describe('Hörliste: lista activa, next / previous, fereastra de 3', () => {
       expect(a.src).toBe('http://x/a.mp3');
       expect(a.paused).toBe(false);
       expect(idx()).toBe(1);
+    } finally {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    }
+  });
+
+  it('cu ecranul blocat piesa urmatoare porneste cu ~0,3 s inainte de final, fara „ended”; o a doua pista de liniste tine sesiunea vie', async () => {
+    await hub.playFrom('c', four, 0);
+    await flush();
+    await flush();
+    const a = FakeAudio.last!;
+    const anchors = mediaPlay.mock.instances as HTMLAudioElement[];
+    expect(anchors.some((e) => e.loop)).toBe(true);
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    try {
+      a.currentTime = 90;
+      a.tick();
+      expect(idx()).toBe(0);
+      a.currentTime = 99.8;
+      a.tick();
+      expect(idx()).toBe(1);
+      expect(a.ended).toBe(false);
+      expect(a.paused).toBe(false);
+      expect(a.src).toBe('http://x/a.mp3');
     } finally {
       Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
     }

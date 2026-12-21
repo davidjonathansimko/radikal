@@ -59,6 +59,17 @@ describe('navHistory', () => {
     expect(stepsBackTo('/auth/login')).toBe(0);
   });
 
+  it('un link din fereastra (player) inlocuieste semnul din istoric: pentru harta e o intrare noua, ca „logo” sa numere corect', () => {
+    trackPath('/');
+    go('/marturii');
+    // fereastra pune un semn peste pagina curenta
+    window.history.pushState({ radikalBackClose: 0.5 }, '');
+    // linkul din fereastra (replace) duce la marturie: semnul dispare, dar lista de dedesubt ramane in istoric
+    go('/marturii/m/unu', 'replace');
+    expect(stepsBackTo('/')).toBe(2);
+    expect(stepsBackTo('/marturii')).toBe(1);
+  });
+
   it('salt la o rubrica din meniu: intai inapoi la pagina principala, apoi doar rubrica noua', () => {
     trackPath('/');
     go('/blogs');

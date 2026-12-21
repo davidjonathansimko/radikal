@@ -9,6 +9,7 @@ import { useUiSettings } from '@/lib/uiSettings';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useTrackTitles, useCategories, categoryOf } from '@/hooks/useTrackTitles';
 import { touchStreak } from '@/lib/streak';
+import { useTestimonyEnrich } from '@/hooks/useTestimonyCover';
 
 export default function AudioHubSync() {
   const { language } = useLanguage();
@@ -32,14 +33,47 @@ export default function AudioHubSync() {
 
   const title = track ? titleOf(track) : '';
   const category = track ? categoryOf(cats, track, language) : '';
+  // Imaginea rubricii (la Zeugnisse) apare pe ecranul de blocare in locul siglei.
+  const enrich = useTestimonyEnrich(language);
+  const image = track ? enrich(track).imageUrl ?? null : null;
   useEffect(() => {
     if (!track) {
       if (s.display) hub.setDisplay(null);
       return;
     }
     if (!title) return;
-    if (s.display?.title !== title || s.display?.category !== category) hub.setDisplay({ title, category });
-  }, [track, title, category, s.display]);
+    if (s.display?.title !== title || s.display?.category !== category || (s.display?.image ?? null) !== image) hub.setDisplay({ title, category, image });
+  }, [track, title, category, image, s.display]);
+
+  // Cat timp se aude ceva si aplicatia e pe ecran, telefonul nu stinge ecranul (ca la YouTube). Optiune din admin.
+  const awake = ui.keepScreenOn && s.playing && !s.external;
+  useEffect(() => {
+    if (!awake || typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
+    type Lock = { release: () => Promise<void> };
+    let lock: Lock | null = null;
+    let alive = true;
+    const acquire = async () => {
+      if (!alive || lock || document.visibilityState !== 'visible') return;
+      try {
+        lock = await (navigator as Navigator & { wakeLock: { request: (t: 'screen') => Promise<Lock> } }).wakeLock.request('screen');
+        if (!alive) void lock.release().catch(() => {});
+      } catch {
+        lock = null;
+      }
+    };
+    // La ecran blocat telefonul elibereaza singur; la revenire se cere din nou.
+    const onVisible = () => {
+      lock = null;
+      void acquire();
+    };
+    void acquire();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      alive = false;
+      document.removeEventListener('visibilitychange', onVisible);
+      void lock?.release().catch(() => {});
+    };
+  }, [awake]);
 
   return null;
 }

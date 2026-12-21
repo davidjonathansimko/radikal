@@ -84,7 +84,7 @@ export interface HubState {
   closed: ClosedPlayer | null;  /** Momentul (ms) la care se opreste somnul, sau `'end'` = la sfarsitul blogului. */
   sleep: number | 'end' | null;
   /** Titlul si categoria in limba cititorului (le completeaza `AudioHubSync`). */
-  display: { title: string; category: string } | null;
+  display: { title: string; category: string; image?: string | null } | null;
   /** Play Blog (modalul) este deschis. */
   external: boolean;
   /** Audio-ul nu a putut fi pornit (nu exista fisier si nici text din care sa se construiasca). */
@@ -171,12 +171,10 @@ function applyRate(el: HTMLAudioElement): void {
   }
 }
 
-/** 2 secunde de liniste (WAV mic): pauza dintre doua piese se masoara cu sunetul, nu cu un cronometru oprit de telefon. */
-let silence: string | null = null;
-function silenceUrl(): string {
-  if (silence) return silence;
+/** WAV de liniste (8 kHz, mono, 8 biti) de `seconds` secunde. */
+function silenceBytes(seconds: number): Uint8Array {
   const rate = 8000;
-  const n = rate * (GAP_MS / 1000);
+  const n = rate * seconds;
   const bytes = new Uint8Array(44 + n);
   const dv = new DataView(bytes.buffer);
   const w = (o: number, s: string) => {
@@ -195,10 +193,62 @@ function silenceUrl(): string {
   w(36, 'data');
   dv.setUint32(40, n, true);
   bytes.fill(128, 44);
+  return bytes;
+}
+
+/** 2 secunde de liniste (WAV mic): pauza dintre doua piese se masoara cu sunetul, nu cu un cronometru oprit de telefon. */
+let silence: string | null = null;
+function silenceUrl(): string {
+  if (silence) return silence;
+  const bytes = silenceBytes(GAP_MS / 1000);
   let bin = '';
   for (let i = 0; i < bytes.length; i += 4096) bin += String.fromCharCode(...bytes.subarray(i, i + 4096));
   silence = `data:audio/wav;base64,${btoa(bin)}`;
   return silence;
+}
+
+// ---- „ancora" de sesiune --------------------------------------------------------------------------
+// Pe Android, cand elementul vocii se termina / isi schimba sursa cu ecranul blocat, sesiunea audio a paginii ramane o clipa
+// fara niciun sunet activ; telefonul o trece in fundal si pornirea piesei urmatoare ramane fara sunet (ruleaza, dar mut).
+// O a doua pista, de liniste in bucla, tine sesiunea vie cat timp ruleaza lista, deci voce -> voce nu mai trece printr-un gol.
+let anchor: HTMLAudioElement | null = null;
+let anchorStop: ReturnType<typeof setTimeout> | undefined;
+function anchorSrc(): string {
+  try {
+    if (typeof URL.createObjectURL === 'function') return URL.createObjectURL(new Blob([silenceBytes(20) as BlobPart], { type: 'audio/wav' }));
+  } catch {
+    /* ignorat */
+  }
+  return silenceUrl();
+}
+function anchorFollow(): void {
+  if (typeof document === 'undefined') return;
+  const want = Boolean(state.track) && !state.external && !state.ended && !state.error && (state.playing || state.loading || state.gap);
+  if (want) {
+    clearTimeout(anchorStop);
+    anchorStop = undefined;
+    try {
+      if (!anchor) {
+        anchor = document.createElement('audio');
+        anchor.loop = true;
+        anchor.preload = 'auto';
+        anchor.src = anchorSrc();
+      }
+      if (anchor.paused) void anchor.play?.()?.catch(() => {});
+    } catch {
+      /* ignorat */
+    }
+  } else if (anchor && !anchor.paused && !anchorStop) {
+    // Intre doua piese starea trece o clipa prin „oprit": ancora se opreste doar daca ramane asa.
+    anchorStop = setTimeout(() => {
+      anchorStop = undefined;
+      try {
+        anchor?.pause();
+      } catch {
+        /* ignorat */
+      }
+    }, 2500);
+  }
 }
 
 interface ListTarget {
@@ -212,6 +262,7 @@ type Bound = HTMLAudioElement & { __hubUnbind?: () => void };
 
 function emit(patch: Partial<HubState>) {
   state = { ...state, ...patch };
+  anchorFollow();
   listeners.forEach((l) => l());
 }
 
@@ -394,8 +445,12 @@ function clearContinue(): void {
 function applyMediaSession() {
   if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !state.track || state.external) return;
   const t = state.track;
-  const title = state.display?.title || t.titles?.[hubLang as HubLang] || t.title;
+  // Titlul in limba cititorului; pana e gata, ramane cel de pana acum (nu apare o clipa titlul brut, in alta limba).
+  const localized = state.display?.title || t.titles?.[hubLang as HubLang] || (hubLang === 'ro' ? t.title : '');
+  const title = localized || t.title;
+  const hold = !localized && Boolean(navigator.mediaSession.metadata);
   const album = state.display?.category || 'Radikale Bibellehre';
+  const image = state.display?.image || t.imageUrl;
   const set = (art: { src: string; sizes: string; type: string }[]) => {
     try {
       navigator.mediaSession.metadata = new MediaMetadata({ title, artist: 'RADIKAL.', album, artwork: art });
@@ -403,11 +458,13 @@ function applyMediaSession() {
       /* ignorat */
     }
   };
-  set(t.imageUrl ? [{ src: t.imageUrl, sizes: '512x512', type: 'image/jpeg' }] : [{ src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }]);
-  if (t.imageUrl) {
-    void wideArtwork(t.imageUrl).then((d) => {
-      if (d && state.track === t && !state.external) set([{ src: d, sizes: ARTWORK_SIZE, type: 'image/jpeg' }]);
-    });
+  if (!hold) {
+    set(image ? [{ src: image, sizes: '512x512', type: 'image/jpeg' }] : [{ src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }]);
+    if (image) {
+      void wideArtwork(image).then((d) => {
+        if (d && state.track === t && !state.external) set([{ src: d, sizes: ARTWORK_SIZE, type: 'image/jpeg' }]);
+      });
+    }
   }
   try {
     const ms = navigator.mediaSession;
@@ -426,6 +483,22 @@ function applyMediaSession() {
 }
 
 // ---- Evenimentele elementului audio -----------------------------------------------------------------
+let lastPosPush = 0;
+/** Ecranul de blocare / notificarea arata durata si locul real si pot fi trase cu degetul (`seekto`). */
+function pushPosition(a: HTMLAudioElement, force = false): void {
+  const now = Date.now();
+  if (!force && now - lastPosPush < 1000) return;
+  lastPosPush = now;
+  try {
+    const d = a.duration;
+    if (Number.isFinite(d) && d > 0) {
+      navigator.mediaSession.setPositionState({ duration: d, position: Math.min(d, Math.max(0, a.currentTime || 0)), playbackRate: a.playbackRate || 1 });
+    }
+  } catch {
+    /* ignorat */
+  }
+}
+
 const LOG_KEY = 'radikalAudioLog';
 /** Jurnal scurt (ultimele 120 de evenimente audio), ca sa se poata vedea din admin ce s-a intamplat cu ecranul blocat. */
 export function audioLog(ev: string, el?: HTMLAudioElement | null): void {
@@ -439,6 +512,22 @@ export function audioLog(ev: string, el?: HTMLAudioElement | null): void {
   } catch {
     /* ignorat */
   }
+}
+
+/** Dupa pornirea unei piese, la 3 s si la 9 s se scrie in jurnal starea reala a elementului (volum, mut, buffer, ancora): arata de ce nu se aude ceva. */
+function audioDiag(el: HTMLAudioElement, token: number): void {
+  [3000, 9000].forEach((ms) =>
+    setTimeout(() => {
+      if (token !== playToken) return;
+      let ms2 = '-';
+      try {
+        ms2 = navigator.mediaSession.playbackState;
+      } catch {
+        /* ignorat */
+      }
+      audioLog(`diag+${ms / 1000}s vol=${el.volume} mut=${el.muted} ready=${el.readyState} net=${el.networkState} ancora=${anchor && !anchor.paused ? 'canta' : 'oprita'} ms=${ms2}`, el);
+    }, ms),
+  );
 }
 
 function bind(a: HTMLAudioElement) {
@@ -455,11 +544,28 @@ function bind(a: HTMLAudioElement) {
     } catch {
       /* ignorat */
     }
+    pushPosition(a, true);
   };
+  // Cu ecranul blocat piesa urmatoare porneste inainte ca cea curenta sa se termine (ultimele ~0,3 s sunt liniste): elementul nu trece
+  // prin „pauza / ended", deci sesiunea audio a telefonului nu ramane nicio clipa goala.
+  let handedOff = false;
   const onTime = () => {
     if (gapTarget) return;
     emit({ position: a.currentTime || 0, duration: Number.isFinite(a.duration) ? a.duration : 0 });
     savePosition();
+    pushPosition(a);
+    if (handedOff || document.visibilityState !== 'hidden' || a.paused) return;
+    const d = a.duration;
+    if (!Number.isFinite(d) || d < 4 || d - a.currentTime > 0.35) return;
+    if (state.sleep === 'end' || (getUiSettingsSync().miniPlayerSheet !== 'classic' && state.mode === 'repeat')) return;
+    const target = nextTarget();
+    const next = target?.tracks[target.index];
+    if (!target || !next || !urlCache.has(urlKey(next, hubLang))) return;
+    handedOff = true;
+    savePosition(true);
+    writeListPos(target.id, next.slug, 0);
+    audioLog('predare-inainte-de-sfarsit', a);
+    void hub.playFrom(target.id, target.tracks, target.index, target.title);
   };
   const onPause = () => {
     if (gapTarget) return;
@@ -714,6 +820,7 @@ export const hub = {
     if (audio && Number.isFinite(audio.duration)) {
       audio.currentTime = Math.max(0, Math.min(audio.duration, t));
       if (state.ended && audio.currentTime < audio.duration - 0.5) emit({ ended: false });
+      pushPosition(audio, true);
     }
   },
 
@@ -845,7 +952,7 @@ export const hub = {
   },
 
   // ---- afisare in limba cititorului ----
-  setDisplay(display: { title: string; category: string } | null) {
+  setDisplay(display: { title: string; category: string; image?: string | null } | null) {
     emit({ display });
     applyMediaSession();
   },
@@ -1059,6 +1166,13 @@ export const hub = {
       const ratio =
         typeof opts.startRatio === 'number' ? opts.startRatio : mode === 'none' ? 0 : mode === 'force' || getUiSettingsSync().resumePos ? getSavedRatio(t.slug, t.lang) : 0;
       if (ratio > 0) el.addEventListener('loadedmetadata', () => token === playToken && (el.currentTime = ratio * el.duration), { once: true });
+      try {
+        el.muted = false;
+        el.volume = 1;
+      } catch {
+        /* ignorat */
+      }
+      audioDiag(el, token);
       await el.play().catch(() => {});
       try {
         if (!el.paused) navigator.mediaSession.playbackState = 'playing';

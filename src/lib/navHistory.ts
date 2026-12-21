@@ -75,7 +75,12 @@ export function installNavTracking(): void {
     return push(data, unused, url);
   };
   window.history.replaceState = (data, unused, url) => {
-    lastOp = 'replace';
+    // Un link dintr-o fereastra (player, meniu) inlocuieste „semnul" pus de fereastra, dar semnul sta fizic PESTE pagina de dedesubt:
+    // pentru harta e o intrare noua. Altfel harta ramane cu o intrare in minus, iar „logo" / „inapoi" ajung pe alta pagina decat cea asteptata.
+    const cur = window.history.state as { radikalBackClose?: number } | null;
+    const markerOnTop = typeof cur?.radikalBackClose === 'number';
+    const changesPage = url != null && plain(String(url)) !== plain(window.location.pathname);
+    lastOp = markerOnTop && changesPage ? 'push' : 'replace';
     return replace(data, unused, url);
   };
 

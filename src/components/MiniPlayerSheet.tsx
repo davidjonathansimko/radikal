@@ -25,10 +25,10 @@ import AnimatedPlayIcon from '@/components/AnimatedPlayIcon';
 import { Cover, PlayIcon, ReplayIcon, SeekBar, fmt, useSheetDrag } from '@/components/MiniPlayerParts';
 
 const T = {
-  de: { queue: 'Hörliste', nowPlaying: 'Läuft gerade', shuffle: 'Zufälliger Artikel', repeat: 'Artikel wiederholen', myList: 'Meine Hörliste fortsetzen', replay: 'Nochmal', recommended: 'Empfohlene Blogs', latest: 'Letzte Blogs', series: 'Serie', random: 'Zufälligen Artikel wiedergeben', stop: 'Beenden', open: 'Zum Artikel', close: 'Schließen', sleep: 'Einschlafen', off: 'Aus', end: 'Bis zum Ende', min: 'Min.', offline: 'Offline speichern', offlineOn: 'Offline gespeichert', empty: 'Keine Audiodatei verfügbar. Tippe auf Play, um es erneut zu versuchen.', modeStop: 'Danach Ende', modeContinue: 'Weiter abspielen', modeRepeat: 'Artikel wiederholen', prev: 'Zurück', next: 'Weiter', hold: 'Gedrückt halten zum Spulen', speed: 'Geschwindigkeit' },
-  en: { queue: 'Listening list', nowPlaying: 'Now playing', shuffle: 'Random article', repeat: 'Repeat article', myList: 'Resume my listening list', replay: 'Replay', recommended: 'Recommended blogs', latest: 'Latest blogs', series: 'Series', random: 'Play a random article', stop: 'Stop', open: 'Go to article', close: 'Close', sleep: 'Sleep timer', off: 'Off', end: 'Until the end', min: 'min', offline: 'Save offline', offlineOn: 'Saved offline', empty: 'No audio available. Tap Play to try again.', modeStop: 'Stop after', modeContinue: 'Keep playing', modeRepeat: 'Repeat article', prev: 'Previous', next: 'Next', hold: 'Hold to seek', speed: 'Playback speed' },
-  ro: { queue: 'Lista de ascultare', nowPlaying: 'Acum rulează', shuffle: 'Articol aleatoriu', repeat: 'Repetă articolul', myList: 'Continuă lista mea de ascultare', replay: 'Din nou', recommended: 'Bloguri recomandate', latest: 'Ultimele bloguri', series: 'Serie', random: 'Redă un articol aleatoriu', stop: 'Oprește', open: 'Spre articol', close: 'Închide', sleep: 'Temporizator de somn', off: 'Oprit', end: 'Până la sfârșit', min: 'min', offline: 'Salvează pe telefon', offlineOn: 'Salvat pe telefon', empty: 'Nu există audio. Atinge Play ca să încerci din nou.', modeStop: 'Apoi se oprește', modeContinue: 'Continuă', modeRepeat: 'Repetă articolul', prev: 'Înapoi', next: 'Înainte', hold: 'Ține apăsat ca să derulezi', speed: 'Viteza de redare' },
-  ru: { queue: 'Список прослушивания', nowPlaying: 'Сейчас играет', shuffle: 'Случайная статья', repeat: 'Повторить статью', myList: 'Продолжить мой список', replay: 'Ещё раз', recommended: 'Рекомендуемые блоги', latest: 'Последние блоги', series: 'Серия', random: 'Случайная статья', stop: 'Остановить', open: 'К статье', close: 'Закрыть', sleep: 'Таймер сна', off: 'Выкл.', end: 'До конца', min: 'мин', offline: 'Сохранить офлайн', offlineOn: 'Сохранено офлайн', empty: 'Аудио недоступно. Нажмите Play, чтобы повторить.', modeStop: 'Потом стоп', modeContinue: 'Дальше', modeRepeat: 'Повторить статью', prev: 'Назад', next: 'Далее', hold: 'Удерживайте для перемотки', speed: 'Скорость' },
+  de: { queue: 'Hörliste', nowPlaying: 'Läuft gerade', shuffle: 'Zufälliger Artikel', repeat: 'Artikel wiederholen', myList: 'Meine Hörliste fortsetzen', replay: 'Nochmal', recommended: 'Empfohlene Blogs', latest: 'Letzte Blogs', series: 'Serie', random: 'Zufälligen Artikel wiedergeben', stop: 'Beenden', open: 'Zum Artikel', close: 'Schließen', sleep: 'Einschlafen', off: 'Aus', end: 'Bis zum Ende', min: 'Min.', offline: 'Offline speichern', offlineOn: 'Offline gespeichert', empty: 'Keine Audiodatei verfügbar. Tippe auf Play, um es erneut zu versuchen.', modeStop: 'Danach Ende', modeContinue: 'Weiter abspielen', modeRepeat: 'Artikel wiederholen', prev: 'Zurück', next: 'Weiter', hold: 'Gedrückt halten zum Spulen', speed: 'Geschwindigkeit', upNext: 'Als Nächstes', all: 'Ganze Liste', less: 'Weniger' },
+  en: { queue: 'Listening list', nowPlaying: 'Now playing', shuffle: 'Random article', repeat: 'Repeat article', myList: 'Resume my listening list', replay: 'Replay', recommended: 'Recommended blogs', latest: 'Latest blogs', series: 'Series', random: 'Play a random article', stop: 'Stop', open: 'Go to article', close: 'Close', sleep: 'Sleep timer', off: 'Off', end: 'Until the end', min: 'min', offline: 'Save offline', offlineOn: 'Saved offline', empty: 'No audio available. Tap Play to try again.', modeStop: 'Stop after', modeContinue: 'Keep playing', modeRepeat: 'Repeat article', prev: 'Previous', next: 'Next', hold: 'Hold to seek', speed: 'Playback speed', upNext: 'Up next', all: 'Full list', less: 'Less' },
+  ro: { queue: 'Lista de ascultare', nowPlaying: 'Acum rulează', shuffle: 'Articol aleatoriu', repeat: 'Repetă articolul', myList: 'Continuă lista mea de ascultare', replay: 'Din nou', recommended: 'Bloguri recomandate', latest: 'Ultimele bloguri', series: 'Serie', random: 'Redă un articol aleatoriu', stop: 'Oprește', open: 'Spre articol', close: 'Închide', sleep: 'Temporizator de somn', off: 'Oprit', end: 'Până la sfârșit', min: 'min', offline: 'Salvează pe telefon', offlineOn: 'Salvat pe telefon', empty: 'Nu există audio. Atinge Play ca să încerci din nou.', modeStop: 'Apoi se oprește', modeContinue: 'Continuă', modeRepeat: 'Repetă articolul', prev: 'Înapoi', next: 'Înainte', hold: 'Ține apăsat ca să derulezi', speed: 'Viteza de redare', upNext: 'Urmează', all: 'Toată lista', less: 'Mai puțin' },
+  ru: { queue: 'Список прослушивания', nowPlaying: 'Сейчас играет', shuffle: 'Случайная статья', repeat: 'Повторить статью', myList: 'Продолжить мой список', replay: 'Ещё раз', recommended: 'Рекомендуемые блоги', latest: 'Последние блоги', series: 'Серия', random: 'Случайная статья', stop: 'Остановить', open: 'К статье', close: 'Закрыть', sleep: 'Таймер сна', off: 'Выкл.', end: 'До конца', min: 'мин', offline: 'Сохранить офлайн', offlineOn: 'Сохранено офлайн', empty: 'Аудио недоступно. Нажмите Play, чтобы повторить.', modeStop: 'Потом стоп', modeContinue: 'Дальше', modeRepeat: 'Повторить статью', prev: 'Назад', next: 'Далее', hold: 'Удерживайте для перемотки', speed: 'Скорость', upNext: 'Далее', all: 'Весь список', less: 'Меньше' },
 } as const;
 
 type Variant = Exclude<MiniSheetStyle, 'classic'>;
@@ -73,6 +73,8 @@ function palette(variant: Variant) {
       return darkPal('bg-neutral-950');
     case 'smoke':
       return darkPal('bg-neutral-950/80 backdrop-blur-2xl backdrop-saturate-150');
+    case 'aura':
+      return darkPal('bg-neutral-950');
     case 'glass':
       return lightPal('bg-white/70 dark:bg-black/50 backdrop-blur-2xl backdrop-saturate-150');
     case 'frost':
@@ -102,7 +104,7 @@ function palette(variant: Variant) {
 type Pal = ReturnType<typeof palette>;
 
 /** Lumina din copertă care se vede prin sticlă (opacitatea ei). */
-const GLOW: Partial<Record<Variant, number>> = { cover: 0.45, glass: 0.25, mist: 0.35, pearl: 0.3, smoke: 0.25, frost: 0.12 };
+const GLOW: Partial<Record<Variant, number>> = { cover: 0.45, glass: 0.25, mist: 0.35, pearl: 0.3, smoke: 0.25, frost: 0.12, aura: 0.5 };
 
 /** Titlul pe un rand; daca e mai lung decat spatiul, se misca stanga-dreapta in bucla. */
 function Marquee({ text, className = '' }: { text: string; className?: string }) {
@@ -266,6 +268,23 @@ function Row({
   );
 }
 
+/** „Aura": o piesa ca o carte intr-un sir orizontal (copertă, număr, titlu); cea care rulează are inel. */
+function TrackCard({ track, active, now, label, title, pal, onPlay }: { track: CatalogTrack; active: boolean; now: boolean; label: string; title: string; pal: Pal; onPlay: () => void }) {
+  const et = useEnrich()(track);
+  return (
+    <li className="w-[116px] shrink-0 snap-center" data-current={active ? 'true' : undefined}>
+      <button type="button" onClick={onPlay} aria-label={`${now ? 'Pause' : 'Play'}: ${title}`} className="block w-full text-left" style={{ minHeight: 0, minWidth: 0 }}>
+        <span className={`relative block rounded-2xl p-0.5 ${active ? 'ring-2 ring-white/80' : ''}`}>
+          <Cover src={et.imageUrl} size={112} radius={14} info={et.cover} />
+          <span className="font-mont absolute left-2 top-2 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">{label}</span>
+          {now && <span className="absolute bottom-2 right-2 rounded-full bg-black/60 p-1 text-white"><Eq /></span>}
+        </span>
+        <span className={`font-mont mt-1.5 line-clamp-2 text-[11px] font-semibold leading-snug ${active ? pal.ink : pal.soft}`}>{title || '\u00a0'}</span>
+      </button>
+    </li>
+  );
+}
+
 /** „Deck": bara cu capitolele listei; atingi un capitol si vezi doar piesele lui (ramane la indemana si cu 20 de capitole). */
 function ChapterChips({ chapters, shown, playing, onPick, pal }: { chapters: { id: string; name: string }[]; shown?: string; playing?: string; onPick: (id: string) => void; pal: Pal }) {
   const active = useRef<HTMLButtonElement>(null);
@@ -324,6 +343,14 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const { language } = useLanguage();
   const lang = (['de', 'en', 'ro', 'ru'].includes(language) ? language : 'de') as keyof typeof T;
   const t = T[lang];
+  const clear00 = variant === 'clear00';
+  const deck = variant === 'deck' || variant === 'deck2';
+  const deck2 = variant === 'deck2';
+  const aura = variant === 'aura';
+  const thumb = variant === 'thumb';
+  const pinned = variant === 'clear' || deck || aura || thumb;
+  /** Variantele care arata lista activa intreaga (nu fereastra de 3 din „Hörliste”). */
+  const fullList = pinned || clear00;
   const cats = useCategories();
   const rubrics = useTestimonyRubrics(lang);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -332,12 +359,11 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   useBodyScrollLock(true);
   const drag = useSheetDrag(onClose);
   const scroller = useRef<HTMLDivElement>(null);
-  const listAnchor = useRef<HTMLDivElement>(null);
-  const [atTop, setAtTop] = useState(true);
-  const [canScroll, setCanScroll] = useState(false);
   // Capitole pliate / deschise de cititor („Clar") si capitolul ales in bara („Deck"); fara alegere se urmareste piesa care ruleaza.
   const [openCh, setOpenCh] = useState<Record<string, boolean>>({});
   const [pickCh, setPickCh] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const carousel = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
     let alive = true;
@@ -355,19 +381,6 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   }, [onClose]);
 
   const raw = s.track;
-  // Daca dedesubt mai e de derulat (lista de ascultare, serii, marturii), apare o sageata care o arata.
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const measure = () => setCanScroll(el.scrollHeight - el.clientHeight > 60);
-    measure();
-    const t = window.setTimeout(measure, 600);
-    window.addEventListener('resize', measure);
-    return () => {
-      window.clearTimeout(t);
-      window.removeEventListener('resize', measure);
-    };
-  }, [raw?.slug, catalog, groups, s.queue.length]);
   useEffect(() => {
     if (!raw || !ui.offlineAudio) return;
     let alive = true;
@@ -400,17 +413,26 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const audioSlugs = useMemo(() => Array.from(new Set(all.map((x) => x.audioSlug ?? x.slug))), [all]);
   const durations = useDurations(audioSlugs, lang);
 
-  // „Clar" / „Deck": cand piesa se schimba, randul ei din lista se aduce la vedere (nu si la prima deschidere, ca sa se vada coperta).
-  // Comenzile sunt fixe jos, deci derularea listei nu le mai scoate din raza degetului.
+  // Variantele cu lista intreaga: cand piesa se schimba, randul ei din lista se aduce la vedere (nu si la prima deschidere, ca sa se vada coperta).
+  // Comenzile sunt fixe jos, deci derularea listei nu le mai scoate din raza degetului. „Aura” deruleaza doar caruselul, pe orizontala.
   const lastSlug = useRef(raw?.slug);
   useEffect(() => {
-    if (variant !== 'clear' && variant !== 'deck') return;
+    if (!fullList) return;
     if (!raw || lastSlug.current === raw.slug) return;
     lastSlug.current = raw.slug;
     setPickCh(null);
+    if (aura) return;
     const id = window.setTimeout(() => scroller.current?.querySelector('[data-current="true"]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 300);
     return () => window.clearTimeout(id);
-  }, [variant, raw]);
+  }, [fullList, aura, raw]);
+  // „Aura”: cartea piesei care ruleaza se aduce la mijlocul caruselului, fara sa miste pagina pe verticala.
+  useEffect(() => {
+    if (!aura) return;
+    const box = carousel.current;
+    const el = box?.querySelector<HTMLElement>('[data-current="true"]');
+    if (!box || !el) return;
+    box.scrollTo({ left: el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2, behavior: 'smooth' });
+  }, [aura, raw?.slug, pickCh]);
 
   if (!raw) return null;
   const track = enrich(raw);
@@ -432,11 +454,9 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const rubricName = track.cover?.rubric ?? '';
   const windowHeading = s.listId === 'custom' ? t.queue : activeHeading;
   /** Cu „Clar" / „Deck" lista care ruleaza sta sus, intreaga si structurata, iar comenzile raman fixe jos. */
-  const pinned = variant === 'clear' || variant === 'deck';
-  const deck = variant === 'deck';
   /** Aceeasi lista nu se mai repeta mai jos: nici cand ruleaza exact acea sectiune, nici cand lista activa o cuprinde in intregime. */
   const hideActive = (id: string, list?: CatalogTrack[]) => {
-    if (s.list.length === 0 || !(pinned || !ui.queue)) return false;
+    if (s.list.length === 0 || !(fullList || !ui.queue)) return false;
     if (s.listId === id) return true;
     if (!list || list.length === 0 || s.list.length < 2) return false;
     const have = new Set(s.list.map((x) => x.slug));
@@ -639,6 +659,57 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             </div>
           </div>
         );
+      case 'clear00':
+        return (
+          <div className="text-center">
+            <div className="mb-4 flex justify-center">
+              <Cover src={track.imageUrl} size={Math.min(coverSize, 190)} radius={24} info={track.cover} big />
+            </div>
+            <p className={`font-mont text-[11px] font-semibold uppercase tracking-[0.2em] ${pal.soft}`}>
+              {t.nowPlaying}
+              {numLabel ? ` · ${numLabel}` : ''}
+            </p>
+            <p className={`font-mont mt-1 text-xl font-bold leading-snug ${pal.ink}`} data-testid="clear-title">
+              {title || '\u00a0'}
+            </p>
+            <p className={`font-mont mt-1 text-xs ${pal.soft}`}>{subtitle || cat || 'RADIKAL.'}</p>
+            <div className="mt-2 flex justify-center">{openLink()}</div>
+          </div>
+        );
+      case 'aura':
+        return (
+          <div className="text-center">
+            <div className="mb-4 flex justify-center">
+              <Cover src={track.imageUrl} size={Math.min(coverSize, 210)} radius={28} info={track.cover} big />
+            </div>
+            <p className={`font-mont text-[11px] font-semibold uppercase tracking-[0.2em] ${pal.soft}`}>
+              {t.nowPlaying}
+              {numLabel ? ` · ${numLabel}` : ''}
+            </p>
+            <p className={`font-mont mt-1 text-xl font-bold leading-snug ${pal.ink}`} data-testid="aura-title">
+              {title || '\u00a0'}
+            </p>
+            <p className={`font-mont mt-1 text-xs ${pal.soft}`}>{subtitle || cat || 'RADIKAL.'}</p>
+            <div className="mt-2 flex justify-center">{openLink()}</div>
+          </div>
+        );
+      case 'thumb':
+        return (
+          <div className="flex items-center gap-3">
+            <Cover src={track.imageUrl} size={64} radius={16} info={track.cover} />
+            <div className="min-w-0 flex-1">
+              <p className={`font-mont text-[10px] font-semibold uppercase tracking-[0.16em] ${pal.soft}`}>
+                {t.nowPlaying}
+                {numLabel ? ` · ${numLabel}` : ''}
+              </p>
+              <p className={`font-mont line-clamp-2 text-base font-bold leading-snug ${pal.ink}`} data-testid="thumb-title">
+                {title || '\u00a0'}
+              </p>
+              <p className={`font-mont truncate text-[11px] ${pal.soft}`}>{subtitle || cat || 'RADIKAL.'}</p>
+            </div>
+            {openLink()}
+          </div>
+        );
       case 'clear':
         return (
           <div className="text-center">
@@ -657,6 +728,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
           </div>
         );
       case 'deck':
+      case 'deck2':
         return (
           <div className="flex items-center gap-3">
             <Cover src={track.imageUrl} size={60} radius={14} info={track.cover} />
@@ -685,18 +757,19 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
     }
   })();
 
-  const section = (heading: string, rows: React.ReactNode, key: string, total?: Dur | null) => (
+  const section = (heading: string, rows: React.ReactNode, key: string, total?: Dur | null, sub?: string) => (
     <section key={key} className="mt-7">
-      <h3 className={`mb-3 flex items-center gap-3 font-cinzel text-xs font-semibold uppercase tracking-[0.2em] ${pal.ink}`}>
+      <h3 className={`${sub ? 'mb-1' : 'mb-3'} flex items-center gap-3 font-cinzel text-xs font-semibold uppercase tracking-[0.2em] ${pal.ink}`}>
         <span className="truncate">{heading}</span>
         <span className="h-px flex-1 bg-current opacity-15" aria-hidden="true" />
         <Dura d={total} lang={lang} className="font-sans normal-case tracking-normal" />
       </h3>
+      {sub && <p className={`font-mont mb-3 text-[10px] font-medium uppercase tracking-[0.22em] ${pal.soft}`} data-testid="section-sub">{sub}</p>}
       <ol className="space-y-2">{rows}</ol>
     </section>
   );
 
-  const bigPlay = variant === 'vinyl' ? 64 : pinned ? 64 : 72;
+  const bigPlay = thumb ? 80 : variant === 'vinyl' ? 64 : pinned ? 64 : 72;
 
   const speedChip = ui.playbackSpeed ? (
     <button
@@ -798,6 +871,21 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
     </div>
   );
 
+  const hideExtras = (aura || thumb) && !showAll;
+  const toggleAll =
+    (aura || thumb) && s.list.length > 1 ? (
+      <button
+        type="button"
+        onClick={() => setShowAll((v) => !v)}
+        aria-expanded={showAll}
+        data-testid="toggle-all"
+        className={`font-mont mt-3 w-full rounded-2xl border px-3 py-2.5 text-xs font-semibold ${pal.line} ${pal.ink}`}
+        style={{ minHeight: 0 }}
+      >
+        {showAll ? t.less : `${t.all} (${s.list.length})`}
+      </button>
+    ) : null;
+
   return createPortal(
     <TestimonyEnrichProvider value={enrich}>
     <div className="fixed inset-0 z-[9992] flex items-end justify-center" role="dialog" aria-modal="true">
@@ -831,7 +919,6 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
         <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           ref={scroller}
-          onScroll={(e) => setAtTop((e.currentTarget as HTMLDivElement).scrollTop < 24)}
           className={`scrollbar-hide relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom,0px)+20px)] ${variant === 'poster' || deck ? 'pt-2' : 'pt-12'}`}
           style={{ scrollbarWidth: 'none' }}
         >
@@ -840,7 +927,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
           {!pinned && transport}
           {!pinned && speedChip && <div className="mt-1 flex justify-center">{speedChip}</div>}
 
-          {variant === 'clear' && s.list.length > 1 && (
+          {(variant === 'clear' || clear00) && s.list.length > 1 && (
             <div className="mt-4 grid grid-cols-2 gap-2" data-testid="prevnext">
               {([-1, 1] as const).map((d) => {
                 const i = s.listIndex + d;
@@ -906,8 +993,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             </button>
           )}
 
-          <div ref={listAnchor} className="scroll-mt-12" aria-hidden="true" />
-          {ui.queue && !pinned ? (
+          {ui.queue && !fullList ? (
             <>
               {s.list.length > 0 &&
                 section(
@@ -947,22 +1033,70 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             </>
           ) : (
             // Fara „Hörliste": sus apare lista care ruleaza acum, intreaga si structurata (capitole, numere, durate).
-            s.list.length > 0 &&
-            section(
-              activeHeading,
-              rowsOf(
-                s.list,
-                (_x, i) => i === s.listIndex,
-                (i) => (i === s.listIndex ? hub.toggle() : void hub.playFrom(s.listId, s.list, i, s.listTitle)),
-                undefined,
-                variant === 'clear' ? { mode: 'accordion' } : deck && chapters.length > 1 ? { mode: 'single', chapter: shownCh } : undefined,
-              ),
-              'active',
-              s.list.length > 1 ? sumOf(s.list) : null,
+            s.list.length > 0 && (
+              <>
+                {thumb && !showAll
+                  ? section(
+                      t.upNext,
+                      s.list.slice(Math.max(0, s.listIndex), s.listIndex + 4).map((x, k) => {
+                        const i = Math.max(0, s.listIndex) + k;
+                        return (
+                          <Row
+                            key={`${x.slug}-${i}`}
+                            n={i + 1}
+                            label={x.chapterId ? pad2(x.num) : undefined}
+                            track={x}
+                            active={i === s.listIndex}
+                            title={titleOf({ ...x, lang })}
+                            category={x.table === 'testimonies' ? TESTIMONIES[lang] : catOf(x)}
+                            dur={durOf(x)}
+                            lang={lang}
+                            pal={pal}
+                            onPlay={() => (i === s.listIndex ? hub.toggle() : void hub.playFrom(s.listId, s.list, i, s.listTitle))}
+                          />
+                        );
+                      }),
+                      'next',
+                    )
+                  : aura && !showAll
+                    ? (
+                      <section className="mt-5" data-testid="aura-carousel">
+                        {chapters.length > 1 && <ChapterChips chapters={chapters} shown={shownCh} playing={curChapterId} onPick={setPickCh} pal={pal} />}
+                        <ul ref={carousel} className="scrollbar-hide -mx-4 mt-3 flex snap-x gap-3 overflow-x-auto px-4 pb-2" style={{ scrollbarWidth: 'none' }}>
+                          {s.list.map((x, i) => ({ x, i })).filter(({ x, i }) => (chapters.length > 1 ? x.chapterId === shownCh : Math.abs(i - s.listIndex) <= 25)).map(({ x, i }) => (
+                            <TrackCard
+                              key={`${x.slug}-${i}`}
+                              track={x}
+                              active={i === s.listIndex}
+                              now={i === s.listIndex && s.playing}
+                              label={x.chapterId ? pad2(x.num) : String(i + 1)}
+                              title={titleOf({ ...x, lang })}
+                              pal={pal}
+                              onPlay={() => (i === s.listIndex ? hub.toggle() : void hub.playFrom(s.listId, s.list, i, s.listTitle))}
+                            />
+                          ))}
+                        </ul>
+                      </section>
+                    )
+                    : section(
+                        activeHeading,
+                        rowsOf(
+                          s.list,
+                          (_x, i) => i === s.listIndex,
+                          (i) => (i === s.listIndex ? hub.toggle() : void hub.playFrom(s.listId, s.list, i, s.listTitle)),
+                          undefined,
+                          variant === 'clear' || aura || thumb ? { mode: 'accordion' } : deck && chapters.length > 1 ? { mode: 'single', chapter: shownCh } : undefined,
+                        ),
+                        'active',
+                        s.list.length > 1 ? sumOf(s.list) : null,
+                        deck2 ? chapters.find((c) => c.id === shownCh)?.name.toUpperCase() : undefined,
+                      )}
+                {toggleAll}
+              </>
             )
           )}
 
-          {catalog && catalog.recommended.length > 0 && !hideActive('rec', catalog.recommended) &&
+          {catalog && catalog.recommended.length > 0 && !hideExtras && !hideActive('rec', catalog.recommended) &&
             section(
               t.recommended,
               rowsOf(catalog.recommended, (x) => x.slug === track.slug, (i) => playIn('rec', catalog.recommended, i, t.recommended)),
@@ -970,7 +1104,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
               sumOf(catalog.recommended),
             )}
 
-          {latest.length > 0 && !hideActive('latest', latest) &&
+          {latest.length > 0 && !hideExtras && !hideActive('latest', latest) &&
             section(
               t.latest,
               rowsOf(latest, (x) => x.slug === track.slug, (i) => playIn('latest', latest, i, t.latest)),
@@ -979,7 +1113,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             )}
 
           {catalog?.series.map((g) => {
-            if (hideActive(`series:${g.series.id}`, g.tracks)) return null;
+            if (hideExtras || hideActive(`series:${g.series.id}`, g.tracks)) return null;
             const heading = `${t.series}: ${seriesTitle(g.series) || '…'}`;
             return section(heading, rowsOf(g.tracks, (x) => x.slug === track.slug, (i) => playIn(`series:${g.series.id}`, g.tracks, i, heading)), `series-${g.series.id}`, sumOf(g.tracks));
           })}
@@ -987,13 +1121,13 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
           {/* Marturiile fiecarei rubrici, direct cu Play, grupate pe capitole si numerotate „00, 01...” in fiecare capitol. */}
           {rubrics.map((r) => {
             const list = groups?.[r.id] ?? [];
-            if (list.length === 0 || hideActive(`tests:${r.id}`, list)) return null;
+            if (hideExtras || list.length === 0 || hideActive(`tests:${r.id}`, list)) return null;
             const heading = `${TESTIMONIES[lang]}: ${r.name || '…'}`;
             return section(heading, rowsOf(list, (x) => x.slug === track.slug, (i) => playIn(`tests:${r.id}`, list, i, heading)), `testimonies-${r.id}`, sumOf(list));
           })}
 
           {/* Pana se incarca marturiile (sau daca rubricile n-au niciuna), ramane lista de rubrici, ca pana acum. */}
-          {rubrics.length > 0 &&
+          {!hideExtras && rubrics.length > 0 &&
             (groups === null || rubrics.every((r) => (groups[r.id] ?? []).length === 0)) &&
             section(
               TESTIMONIES[lang],
@@ -1028,24 +1162,10 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             {t.stop}
           </button>
         </div>
-        {canScroll && atTop && (
-          <button
-            type="button"
-            onClick={() => listAnchor.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-            className="mini-hint force-white-text absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/60 px-4 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-md"
-            style={{ minHeight: 0 }}
-            aria-label={t.nowPlaying}
-          >
-            <svg className="mini-hint-arrow h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-            {t.nowPlaying}
-          </button>
-        )}
         </div>
-        {/* „Clar" / „Deck": comenzile stau fixe jos, in raza degetului, oricat ai derula lista. */}
+        {/* „Clar" / „Deck" / „Aura" / „Degetul mare": comenzile stau fixe jos, in raza degetului, oricat ai derula lista. */}
         {pinned && (
-          <div className={`relative z-10 shrink-0 border-t px-4 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2 ${pal.line} bg-inherit`} data-testid="pinned-controls">
+          <div className={`relative z-10 shrink-0 border-t px-4 ${deck2 ? 'pb-[calc(env(safe-area-inset-bottom,0px)+22px)] pt-5' : 'pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2'} ${pal.line} bg-inherit`} data-testid="pinned-controls">
             {variant === 'clear' && <p className={`font-mont mb-1 truncate text-xs font-semibold ${pal.ink}`}>{title}</p>}
             {seekBlock}
             {transport}
