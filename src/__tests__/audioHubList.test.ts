@@ -3,6 +3,7 @@ import { hub, listWindow, getNav, type HubTrack } from '@/lib/audioHub';
 jest.mock('@/lib/uiSettings', () => ({
   getUiSettingsSync: () => ({ offlineAudio: false, miniPlayerSheet: 'modern', miniPlayer: 'bar', resumePos: true, queue: true }),
 }));
+jest.mock('@/lib/listenGate', () => ({ canListen: () => true, blockedListen: jest.fn() }));
 jest.mock('@/lib/mediaArtwork', () => ({ wideArtwork: jest.fn(), ARTWORK_SIZE: '512x512' }));
 jest.mock('@/lib/blogSpeech', () => ({ loadSpeechText: jest.fn(), buildSpeechUrl: jest.fn() }));
 jest.mock('@/lib/audioCatalog', () => ({ fetchCatalog: jest.fn().mockResolvedValue({ all: [], recommended: [], series: [] }) }));
@@ -119,6 +120,19 @@ describe('Hörliste: lista activa, next / previous, fereastra de 3', () => {
     expect(a.currentTime).toBe(0);
     expect(a.paused).toBe(false);
     jest.useRealTimers();
+  });
+
+  it('piesa urmatoare porneste pe loc, fara asteptare de retea: adresa e rezolvata dinainte (merge si cu ecranul blocat)', async () => {
+    await hub.playFrom('c', four, 0);
+    await flush();
+    await flush();
+    const a = FakeAudio.last!;
+    a.finish();
+    a.finish();
+    // Fara niciun `await`: elementul canta deja urmatoarea piesa.
+    expect(a.src).toBe('http://x/a.mp3');
+    expect(a.paused).toBe(false);
+    expect(idx()).toBe(1);
   });
 
   it('intre doua piese din lista sunt 2 secunde de liniste (pe acelasi element), apoi porneste urmatoarea', async () => {

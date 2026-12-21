@@ -29,7 +29,7 @@ export default function QueueButton({ track }: { track: Omit<HubTrack, 'lang'> }
   return (
     <div className="mt-2 flex flex-wrap gap-2" data-tour="listen-buttons">
       {ui.miniPlayer !== 'off' && (
-        <button type="button" onClick={() => void hub.playBlog(full)} className={cls} style={{ minHeight: 0 }}>
+        <button type="button" onClick={() => { hub.requestExpand(); void hub.playBlog(full); }} className={cls} style={{ minHeight: 0 }}>
           ▶ {t.now}
         </button>
       )}

@@ -10,23 +10,61 @@
  */
 
 import { getSupabaseClient } from '@/lib/supabase';
+import { isGuestMode } from '@/hooks/useGuestMode';
+import {
+  GUEST_PAGE_PREFIX,
+  applyGuestRulesToEnabled,
+  parseGuestRules,
+  type GuestRules,
+  type PageSettingRow,
+} from '@/lib/guestAccess';
 
 export type TogglablePage = 'andacht' | 'copii' | 'verset' | 'news' | 'reels';
 
-/** Ce pagini sunt pornite acum. */
+/**
+ * Ce pagini sunt pornite acum.
+ * Pentru un vizitator, paginile pe care adminul i le-a blocat dispar din set
+ * (și apar ca `guest_blocked:<id>`), deci meniul, prima pagină și căutarea le ascund.
+ */
 export async function fetchEnabledPages(): Promise<Set<string>> {
   try {
     const { data, error } = await getSupabaseClient()
       .from('page_settings')
       .select('page_id, enabled');
     if (error || !data) return new Set();
-    return new Set(
-      (data as { page_id: string; enabled: boolean }[])
-        .filter((r) => r.enabled)
-        .map((r) => r.page_id),
-    );
+    const rows = data as PageSettingRow[];
+    const enabled = new Set(rows.filter((r) => r.enabled).map((r) => r.page_id));
+    return isGuestMode() ? applyGuestRulesToEnabled(enabled, parseGuestRules(rows)) : enabled;
   } catch {
     return new Set();
+  }
+}
+
+/** Toate regulile pentru vizitatori, dintr-o singură interogare. `null` = nu am putut citi. */
+export async function fetchGuestRules(): Promise<GuestRules | null> {
+  try {
+    const { data, error } = await getSupabaseClient()
+      .from('page_settings')
+      .select('page_id, enabled');
+    if (error || !data) return null;
+    return parseGuestRules(data as PageSettingRow[]);
+  } catch {
+    return null;
+  }
+}
+
+/** Vizitatorii pot deschide pagina asta? (rând `guest_page:<id>`) */
+export async function setGuestPageAllowed(pageId: string, enabled: boolean): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { error } = await getSupabaseClient()
+      .from('page_settings')
+      .upsert(
+        { page_id: `${GUEST_PAGE_PREFIX}${pageId}`, enabled, updated_at: new Date().toISOString() },
+        { onConflict: 'page_id' },
+      );
+    return error ? { ok: false, error: error.message } : { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'eroare' };
   }
 }
 

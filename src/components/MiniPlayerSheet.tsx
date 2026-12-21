@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Fereastra noua a playerului mic. Mai multe infatisari (admin), toate in culorile RADIKAL (negru / alb, fara accent colorat):
 // copertă, titlu cu defilare, buton spre articol, anterior/urmator (apasat lung = derulare), optiuni de redare,
@@ -241,7 +241,7 @@ function Row({
   const now = active && hubState.playing;
   const done = active && hubState.ended;
   return (
-    <li className={`flex items-center gap-1 rounded-2xl border ${active ? pal.activeRow : pal.idleRow}`} data-now-playing={now ? 'true' : undefined}>
+    <li className={`flex items-center gap-1 rounded-2xl border ${active ? pal.activeRow : pal.idleRow}`} data-now-playing={now ? 'true' : undefined} data-current={active ? 'true' : undefined}>
       {/* Piesa care ruleaza: atingerea o pune pe pauza (si invers), nu o reia de la capat. */}
       <button type="button" onClick={active && !onRemove ? () => hub.toggle() : onPlay} className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left" style={{ minHeight: 0 }} aria-label={`${done ? 'Replay' : now ? 'Pause' : 'Play'}: ${title}`}>
         <span className={`flex shrink-0 items-center justify-center text-center text-sm tabular-nums ${label ? 'w-6' : 'w-5'} ${active ? `font-bold ${pal.ink}` : pal.soft}`}>{now ? <Eq /> : label ?? n}</span>
@@ -368,6 +368,15 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const audioSlugs = useMemo(() => Array.from(new Set(all.map((x) => x.audioSlug ?? x.slug))), [all]);
   const durations = useDurations(audioSlugs, lang);
 
+  // „Clar": cand piesa se schimba, randul ei din lista se aduce la vedere (nu si la prima deschidere, ca sa se vada coperta).
+  const lastSlug = useRef(raw?.slug);
+  useEffect(() => {
+    if (variant !== 'clear' || !raw || lastSlug.current === raw.slug) return;
+    lastSlug.current = raw.slug;
+    const id = window.setTimeout(() => scroller.current?.querySelector('[data-current="true"]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 300);
+    return () => window.clearTimeout(id);
+  }, [variant, raw]);
+
   if (!raw) return null;
   const track = enrich(raw);
   const pal = palette(variant);
@@ -386,7 +395,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
   const trackChapter = track.cover?.chapter ?? '';
   const testimoniesLabel = TESTIMONIES[lang];
   const rubricName = track.cover?.rubric ?? '';
-  const windowHeading = s.listId === 'custom' ? t.queue : trackChapter && s.listTitle ? `${trackChapter} - ${s.listTitle}` : activeHeading;
+  const windowHeading = s.listId === 'custom' ? t.queue : activeHeading;
   /** Fara „Hörliste", lista care ruleaza sta sus; aceeasi lista nu se mai repeta mai jos. */
   const hideActive = (id: string) => !ui.queue && s.listId === id && s.list.length > 0;
   /** O piesa din „sectiunea" ei: sectiunea devine lista activa, iar piesa porneste de la inceput (cea curenta doar se pune pe pauza / reia). */
@@ -540,6 +549,23 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
               <p className={`line-clamp-4 font-cinzel text-lg font-bold leading-snug ${pal.ink}`}>{title || '\u00a0'}</p>
               <div className="mt-2">{openLink()}</div>
             </div>
+          </div>
+        );
+      case 'clear':
+        return (
+          <div className="text-center">
+            <div className="mb-4 flex justify-center">
+              <Cover src={track.imageUrl} size={Math.min(coverSize, 190)} radius={24} info={track.cover} big />
+            </div>
+            <p className={`text-[11px] font-semibold uppercase tracking-[0.2em] ${pal.soft}`}>
+              {t.nowPlaying}
+              {s.list.length > 1 ? ` · ${s.listIndex + 1} / ${s.list.length}` : ''}
+            </p>
+            <h2 className={`mt-1 font-cinzel text-xl font-bold leading-snug ${pal.ink}`} data-testid="clear-title">
+              {title || '\u00a0'}
+            </h2>
+            <p className={`mt-1 text-xs ${pal.soft}`}>{subtitle || cat || 'RADIKAL.'}</p>
+            <div className="mt-2 flex justify-center">{openLink()}</div>
           </div>
         );
       default:
@@ -698,6 +724,31 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
             </div>
           )}
 
+          {variant === 'clear' && s.list.length > 1 && (
+            <div className="mt-4 grid grid-cols-2 gap-2" data-testid="prevnext">
+              {([-1, 1] as const).map((d) => {
+                const i = s.listIndex + d;
+                const x = s.list[i];
+                const label = d < 0 ? t.prev : t.next;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    disabled={!x}
+                    onClick={() => (d < 0 ? void hub.prev() : void hub.next())}
+                    className={`min-w-0 rounded-xl border px-3 py-2 text-left disabled:opacity-35 ${pal.line}`}
+                    style={{ minHeight: 0 }}
+                  >
+                    <span className={`block text-[10px] font-semibold uppercase tracking-[0.16em] ${pal.soft}`}>{d < 0 ? `‹ ${label}` : `${label} ›`}</span>
+                    <span className={`mt-0.5 block truncate text-xs ${pal.ink}`}>
+                      {x ? `${x.chapterId ? String(x.num ?? 0).padStart(2, '0') : i + 1} · ${titleOf({ ...x, lang })}` : '—'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {ui.sleepTimer && (
             <div className="mt-5">
               <p className={`mb-2 font-cinzel text-[11px] font-semibold uppercase tracking-[0.18em] ${pal.soft}`}>{t.sleep}</p>
@@ -740,7 +791,7 @@ export default function ModernSheet({ onClose, variant }: { onClose: () => void;
           )}
 
           <div ref={listAnchor} className="scroll-mt-12" aria-hidden="true" />
-          {ui.queue ? (
+          {ui.queue && variant !== 'clear' ? (
             <>
               {s.list.length > 0 &&
                 section(

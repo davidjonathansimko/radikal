@@ -433,6 +433,37 @@ test('Despre: textul scurt din admin inlocuieste povestea cinematografica', asyn
   await expect(page.getByTestId('about-short')).toHaveCount(0);
 });
 
+test('player mic: „Clar” — titlul intreg si coperta, iar dupa „Play” din Zeugnisse fereastra se deschide singura mare', async ({ page }) => {
+  await setup(page, 'launcher', { miniPlayer: 'bar', miniPlayerSheet: 'clear' });
+  await page.addInitScript((t) => localStorage.setItem('radikalAudioLast', JSON.stringify(t)), lastTrack);
+  await page.goto('/');
+  await page.locator('[data-tour="mini-player"] button').first().click();
+  await expect(page.getByTestId('clear-title')).toContainText('Titlu test');
+});
+
+test('Zeugnisse: „Ganze Rubrik anhören” deschide singur fereastra mare a playerului (si nu, daca optiunea e oprita)', async ({ page }) => {
+  await setup(page, 'launcher', { miniPlayer: 'bar', miniPlayerSheet: 'modern' });
+  await page.goto('/marturii');
+  await page.getByTestId('listen-section').first().click();
+  await expect(page.locator('[role="dialog"]').first()).toBeVisible();
+  await page.unroute('**/rest/v1/site_content*');
+  await setup(page, 'launcher', { miniPlayer: 'bar', miniPlayerSheet: 'modern', autoExpandPlayer: false });
+  await page.goto('/marturii');
+  await page.getByTestId('listen-section').first().click();
+  await expect(page.locator('[data-tour="mini-player"]')).toBeVisible();
+  await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+});
+
+test('vizitator: la „Ganze Rubrik anhören” nu se aude nimic, apare mesajul de autentificare', async ({ page }) => {
+  await setup(page, 'launcher', { miniPlayer: 'bar', miniPlayerSheet: 'modern' });
+  await page.unroute('**/rest/v1/page_settings*');
+  await page.route('**/rest/v1/page_settings*', (r) => r.fulfill({ json: [{ page_id: 'reels', enabled: true }, { page_id: 'guest_access', enabled: true }, { page_id: 'guest_read', enabled: false }] }));
+  await page.goto('/marturii');
+  await page.getByTestId('listen-section').first().click();
+  await expect(page.getByRole('dialog', { name: /Autentifică-te ca să asculți/ })).toBeVisible();
+  await expect(page.locator('[data-tour="mini-player"]')).toHaveCount(0);
+});
+
 test('player mic: dupa inchiderea ferestrei cu ✕, pagina ramane unde era (nu sare sus)', async ({ page }) => {
   await setup(page, 'classic', { miniPlayer: 'bar', miniPlayerSheet: 'modern' });
   await page.addInitScript((t) => localStorage.setItem('radikalAudioLast', JSON.stringify(t)), lastTrack);

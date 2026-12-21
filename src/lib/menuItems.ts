@@ -2,6 +2,7 @@
 
 import { CONTENT_KINDS } from '@/lib/contentKinds';
 import { newsMenuLabel } from '@/hooks/useNewsMenu';
+import { GUEST_BLOCKED_PREFIX, pageIdForPath } from '@/lib/guestAccess';
 
 export interface MenuItem {
   href: string;
@@ -26,5 +27,5 @@ export function buildMenuItems(language: string, enabledPages: Set<string>, news
     { href: '/about', label: pick('Über', 'About', 'Despre', 'О нас') },
     ...(!home || home.contact ? [{ href: '/contact', label: pick('Kontakt', 'Contact', 'Contact', 'Контакт') }] : []),
     ...(newsVisible ? [{ href: '/news', label: newsMenuLabel(language), important: true }] : []),
-  ];
+  ].filter((i) => !enabledPages.has(`${GUEST_BLOCKED_PREFIX}${pageIdForPath(i.href)}`));
 }

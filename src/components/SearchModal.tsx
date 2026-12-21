@@ -840,14 +840,14 @@ const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => {
                         data-testid="search-play"
                         onClick={(e) => {
                           e.stopPropagation();
-                          void hub.playBlog({ ...testimonyTrack({ slug: result.slug || result.id, title: result.title, image_url: result.image_url ?? null }), lang: language });
+                          hub.requestExpand(); void hub.playBlog({ ...testimonyTrack({ slug: result.slug || result.id, title: result.title, image_url: result.image_url ?? null }), lang: language });
                           onClose();
                         }}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
                             e.stopPropagation();
-                            void hub.playBlog({ ...testimonyTrack({ slug: result.slug || result.id, title: result.title, image_url: result.image_url ?? null }), lang: language });
+                            hub.requestExpand(); void hub.playBlog({ ...testimonyTrack({ slug: result.slug || result.id, title: result.title, image_url: result.image_url ?? null }), lang: language });
                             onClose();
                           }
                         }}

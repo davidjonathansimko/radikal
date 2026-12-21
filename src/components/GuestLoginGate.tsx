@@ -40,11 +40,32 @@ const TEXTS: Record<string, { title: string; text: string; login: string; signup
 interface Props {
   backHref: string;
   backLabel: string;
-  /** Adresa de baza a articolelor, ca sa stim daca inapoi duce la lista. */
-  articlePrefix: string;
+  /** Adresa de baza a articolelor, ca sa stim daca inapoi duce la lista. Fara ea, „inapoi" duce exact la `backHref`. */
+  articlePrefix?: string;
+  /** `page` = intreaga pagina e inchisa vizitatorilor (nu doar citirea unui articol). */
+  variant?: 'read' | 'page';
 }
 
-export default function GuestLoginGate({ backHref, backLabel, articlePrefix }: Props) {
+const PAGE_TEXTS: Record<string, { title: string; text: string }> = {
+  de: {
+    title: 'Nur für Mitglieder',
+    text: 'Diese Seite ist Gästen nicht zugänglich. Melde dich an oder erstelle ein kostenloses Konto.',
+  },
+  en: {
+    title: 'Members only',
+    text: 'This page is not available to guests. Sign in or create a free account.',
+  },
+  ro: {
+    title: 'Doar pentru membri',
+    text: 'Această pagină nu este disponibilă vizitatorilor. Autentifică-te sau creează un cont gratuit.',
+  },
+  ru: {
+    title: 'Только для участников',
+    text: 'Эта страница недоступна гостям. Войдите или создайте бесплатный аккаунт.',
+  },
+};
+
+export default function GuestLoginGate({ backHref, backLabel, articlePrefix, variant = 'read' }: Props) {
   const { language } = useLanguage();
   const { trackEvent } = useAnalyticsContext();
   const track = (action: string) => void trackEvent('guest_gate', 'conversion', action);
@@ -53,7 +74,7 @@ export default function GuestLoginGate({ backHref, backLabel, articlePrefix }: P
     track('shown');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const t = TEXTS[language] ?? TEXTS.de;
+  const t = { ...(TEXTS[language] ?? TEXTS.de), ...(variant === 'page' ? PAGE_TEXTS[language] ?? PAGE_TEXTS.de : {}) };
 
   return (
     <div
@@ -86,7 +107,7 @@ export default function GuestLoginGate({ backHref, backLabel, articlePrefix }: P
           </Link>
           <UpLink
             href={backHref}
-            match={listMatcher(backHref, articlePrefix)}
+            match={articlePrefix ? listMatcher(backHref, articlePrefix) : undefined}
             className="mt-2 text-sm text-black/60 underline hover:text-black dark:text-white/60 dark:hover:text-white"
           >
             {backLabel}

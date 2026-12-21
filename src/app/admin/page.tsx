@@ -114,58 +114,90 @@ export default function AdminPage() {
     }
   }, [mainTab, subTab]);
 
-  // La intoarcerea in admin (de pe pagina principala etc.) pagina se aseaza exact unde erai: acelasi loc de derulare.
-  // Continutul si listele se incarca in pasi si isi schimba inaltimea, asa ca pozitia se reaplica (instant, nu animat)
-  // pana atingi ecranul sau pana trec ~5 secunde; cat timp se asaza, nu se salveaza nimic.
+  // La intoarcerea in admin (de pe pagina principala, din logo, cu „inapoi") pagina se aseaza exact unde erai: aceeasi rubrica
+  // (se tine minte separat) si acelasi loc de derulare. Continutul si listele se incarca in pasi si isi schimba inaltimea, asa ca
+  // pozitia se reaplica instant (nu animat) pana ramane stabila ~2 secunde, cel mult 20 de secunde, sau pana derulezi tu.
+  // O simpla atingere nu o intrerupe. Cat se asaza, nu se salveaza nimic; la plecare se salveaza ultima pozitie buna.
   useEffect(() => {
     if (initialLoading || !isAdmin) return;
     const key = `radikalAdminScroll:${mainTab}:${subTab}`;
     let saved = 0;
     try {
       const raw = JSON.parse(localStorage.getItem(key) || 'null') as { y: number; at: number } | null;
-      if (raw && Date.now() - raw.at < 12 * 3600 * 1000) saved = raw.y;
+      if (raw && Date.now() - raw.at < 24 * 3600 * 1000) saved = raw.y;
+    } catch {
+      /* nu conteaza */
+    }
+    const prevRestoration = window.history.scrollRestoration;
+    try {
+      window.history.scrollRestoration = 'manual';
     } catch {
       /* nu conteaza */
     }
     let settling = saved > 0;
+    let lastY = saved;
     let interval = 0;
     let stopTimer = 0;
-    const touchEvents = ['touchstart', 'pointerdown', 'wheel', 'keydown'] as const;
+    const userEvents = ['touchmove', 'wheel', 'keydown'] as const;
     const stopSettling = () => {
       settling = false;
       window.clearInterval(interval);
       window.clearTimeout(stopTimer);
-      touchEvents.forEach((ev) => window.removeEventListener(ev, stopSettling));
+      userEvents.forEach((ev) => window.removeEventListener(ev, stopSettling));
     };
     if (settling) {
+      let lastHeight = -1;
+      let stableSince = 0;
       const place = () => {
-        const reachable = document.documentElement.scrollHeight - window.innerHeight;
+        const height = document.documentElement.scrollHeight;
+        const reachable = height - window.innerHeight;
         const target = Math.min(saved, Math.max(0, reachable));
         if (Math.abs(window.scrollY - target) > 2) window.scrollTo({ top: target, behavior: 'instant' });
+        const onTarget = Math.abs(window.scrollY - saved) <= 2;
+        if (onTarget && height === lastHeight) {
+          if (!stableSince) stableSince = Date.now();
+          if (Date.now() - stableSince > 2000) stopSettling();
+        } else stableSince = 0;
+        lastHeight = height;
       };
       place();
       interval = window.setInterval(place, 120);
-      stopTimer = window.setTimeout(stopSettling, 5000);
-      touchEvents.forEach((ev) => window.addEventListener(ev, stopSettling, { passive: true, once: true }));
+      stopTimer = window.setTimeout(stopSettling, 20000);
+      userEvents.forEach((ev) => window.addEventListener(ev, stopSettling, { passive: true, once: true }));
     }
     let pending = 0;
-    const save = () => {
-      if (settling) return;
+    const write = () => {
       try {
-        localStorage.setItem(key, JSON.stringify({ y: window.scrollY, at: Date.now() }));
+        localStorage.setItem(key, JSON.stringify({ y: lastY, at: Date.now() }));
       } catch {
         /* nu conteaza */
       }
     };
     const onScroll = () => {
+      if (settling) return;
+      lastY = window.scrollY;
       window.clearTimeout(pending);
-      pending = window.setTimeout(save, 120);
+      pending = window.setTimeout(write, 120);
+    };
+    const onHide = () => {
+      if (!settling) write();
     };
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('pagehide', onHide);
+    document.addEventListener('visibilitychange', onHide);
     return () => {
+      // La plecare (alta pagina) se pastreaza ultima pozitie stabila, nu cea din timpul asezarii.
+      if (!settling) write();
       stopSettling();
       window.clearTimeout(pending);
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('pagehide', onHide);
+      document.removeEventListener('visibilitychange', onHide);
+      try {
+        window.history.scrollRestoration = prevRestoration;
+      } catch {
+        /* nu conteaza */
+      }
     };
   }, [initialLoading, isAdmin, mainTab, subTab]);
 

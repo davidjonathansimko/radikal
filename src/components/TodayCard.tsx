@@ -154,7 +154,7 @@ export default function TodayCard({ enabledPages }: Props) {
       {listen && (
         <button
           type="button"
-          onClick={() => void hub.playBlog({ ...listen, lang })}
+          onClick={() => { hub.requestExpand(); void hub.playBlog({ ...listen, lang }); }}
           className={`${rowClass} flex w-full items-center gap-3`}
         >
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black text-white dark:bg-white dark:text-black" aria-hidden="true">

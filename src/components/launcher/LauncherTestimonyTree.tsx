@@ -349,7 +349,10 @@ export default function LauncherTestimonyTree({
   // „Ascultă capitolul / rubrica": piesele se pun in ordine in playerul mic.
   const listen = (node: Node) => {
     const tracks = tracksOf(node);
-    if (tracks.length > 0) void hub.playList(tracks, `tree:${node.id}`, node.name);
+    if (tracks.length > 0) {
+      hub.requestExpand();
+      void hub.playList(tracks, `tree:${node.id}`, node.name);
+    }
   };
   const ctx: TreeCtx = { openIds, toggle, titleOf, listen, lang };
 

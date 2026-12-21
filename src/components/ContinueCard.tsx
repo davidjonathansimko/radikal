@@ -41,7 +41,7 @@ export default function ContinueCard({ className = '' }: { className?: string })
     <div className={className} data-testid="continue-card">
       <button
         type="button"
-        onClick={() => void hub.resumeContinue()}
+        onClick={() => { hub.requestExpand(); void hub.resumeContinue(); }}
         className="flex w-full items-center gap-3 rounded-2xl border border-current/20 px-3 py-2 text-left text-current transition-opacity active:opacity-60"
         style={{ minHeight: 0 }}
         aria-label={`${LABEL[lang]}: ${title}`}

@@ -9,6 +9,7 @@
 import { useSyncExternalStore } from 'react';
 import { getUiSettingsSync } from '@/lib/uiSettings';
 import { markReadHref } from '@/lib/readState';
+import { canListen, blockedListen } from '@/lib/listenGate';
 import { wideArtwork, ARTWORK_SIZE } from '@/lib/mediaArtwork';
 import { loadSpeechText, buildSpeechUrl } from '@/lib/blogSpeech';
 import { fetchCatalog } from '@/lib/audioCatalog';
@@ -93,6 +94,8 @@ export interface HubState {
   mode: HubMode;
   /** Viteza de redare aleasa de cititor (0,85 - 1,25), cand optiunea e pornita din admin. */
   rate: number;
+  /** Creste cand o pagina cere deschiderea mare a playerului (cititorul a apasat Play la o rubrica / un capitol / o marturie / un blog). */
+  expand: number;
 }
 
 const QUEUE_KEY = 'radikalAudioQueue';
@@ -136,6 +139,7 @@ let state: HubState = {
   history: [],
   mode: 'continue',
   rate: 1,
+  expand: 0,
 };
 const listeners = new Set<() => void>();
 let sleepTimer: ReturnType<typeof setTimeout> | undefined;
@@ -422,7 +426,25 @@ function applyMediaSession() {
 }
 
 // ---- Evenimentele elementului audio -----------------------------------------------------------------
+const LOG_KEY = 'radikalAudioLog';
+/** Jurnal scurt (ultimele 120 de evenimente audio), ca sa se poata vedea din admin ce s-a intamplat cu ecranul blocat. */
+export function audioLog(ev: string, el?: HTMLAudioElement | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const list = JSON.parse(localStorage.getItem(LOG_KEY) || '[]') as string[];
+    const vis = document.visibilityState === 'hidden' ? 'ecran-blocat/fundal' : 'vizibil';
+    const info = el ? ` t=${el.currentTime.toFixed(1)}/${Number.isFinite(el.duration) ? el.duration.toFixed(0) : '?'} ${el.paused ? 'pauza' : 'canta'}` : '';
+    list.push(`${new Date().toLocaleTimeString('de-DE')} ${ev} [${vis}] ${state.track?.slug ?? '-'}${info}`);
+    localStorage.setItem(LOG_KEY, JSON.stringify(list.slice(-120)));
+  } catch {
+    /* ignorat */
+  }
+}
+
 function bind(a: HTMLAudioElement) {
+  const logEvents = ['play', 'pause', 'ended', 'waiting', 'stalled', 'error', 'suspend', 'emptied'] as const;
+  const logIt = (e?: Event) => audioLog(e?.type ?? 'event', a);
+  logEvents.forEach((n) => a.addEventListener(n, logIt));
   const sync = () => {
     // In pauza dintre piese (liniste) se afiseaza in continuare piesa terminata, nu clipul de liniste.
     if (gapTarget) return;
@@ -499,7 +521,14 @@ function bind(a: HTMLAudioElement) {
   a.addEventListener('pause', onPause);
   a.addEventListener('durationchange', sync);
   a.addEventListener('ended', onEnded);
+  // La revenirea in aplicatie (ecran deblocat) afisajul se aliniaza cu ce face de fapt elementul audio.
+  const onVisible = () => {
+    if (document.visibilityState === 'visible' && audio === a && !gapTarget) sync();
+  };
+  document.addEventListener('visibilitychange', onVisible);
   (a as Bound).__hubUnbind = () => {
+    logEvents.forEach((n) => a.removeEventListener(n, logIt));
+    document.removeEventListener('visibilitychange', onVisible);
     a.removeEventListener('timeupdate', onTime);
     a.removeEventListener('play', sync);
     a.removeEventListener('pause', onPause);
@@ -534,6 +563,64 @@ function dropAudio(pause = true) {
   audio = null;
 }
 
+// ---- adrese audio rezolvate dinainte + „liniste de pastrare" ------------------------------------------
+const urlCache = new Map<string, string>();
+const urlKey = (t: { audioSlug?: string; slug: string; lang?: string }, lang: string) => `${t.audioSlug ?? t.slug}|${lang}`;
+
+/** Adresa fisierului pregenerat pentru o piesa (din memorie, daca a fost deja cerută). */
+async function fetchAudioUrl(t: HubTrack): Promise<string | null> {
+  const key = urlKey(t, t.lang);
+  const hit = urlCache.get(key);
+  if (hit) return hit;
+  try {
+    const r = await fetch(`/api/blog-audio?slug=${encodeURIComponent(t.audioSlug ?? t.slug)}&language=${t.lang}`);
+    const d = await r.json();
+    if (d?.audioUrl) {
+      const url = await resolveUrl(d.audioUrl as string);
+      urlCache.set(key, url);
+      if (urlCache.size > 40) urlCache.delete(urlCache.keys().next().value as string);
+      return url;
+    }
+  } catch {
+    /* cadem pe constructia din text */
+  }
+  return null;
+}
+
+/** Cat ruleaza o piesa, aflam deja adresa urmatoarei: la sfarsit se poate porni pe loc, fara cereri de retea (ecranul poate fi blocat). */
+function prefetchNext(): void {
+  const nt = nextTarget();
+  const tr = nt?.tracks[nt.index];
+  if (!tr) return;
+  const t: HubTrack = { ...tr, lang: hubLang };
+  if (urlCache.has(urlKey(t, t.lang))) return;
+  void fetchAudioUrl(t);
+}
+
+/** Cat se afla adresa piesei urmatoare, elementul canta liniste in bucla: sesiunea audio a telefonului ramane vie. */
+let keepAliveOn = false;
+function startKeepAlive(): void {
+  const el = sharedEl();
+  keepAliveOn = true;
+  try {
+    el.loop = true;
+    el.src = silenceUrl();
+    void el.play().catch(() => {});
+  } catch {
+    /* ignorat */
+  }
+}
+function stopKeepAlive(): void {
+  if (!keepAliveOn || !shared) return;
+  keepAliveOn = false;
+  try {
+    shared.loop = false;
+    shared.pause();
+  } catch {
+    /* ignorat */
+  }
+}
+
 export const hub = {
   getState: () => state,
   getLang: () => hubLang,
@@ -553,6 +640,7 @@ export const hub = {
     }
     applyMediaSession();
     ensureCatalog();
+    prefetchNext();
   },
 
   /** Pagina a fost parasita, dar audio-ul continua: playerul mic il preia. */
@@ -642,6 +730,11 @@ export const hub = {
     await hub.playBlog({ ...c.track, lang: hubLang }, { startRatio: c.ratio, list: { id: c.listId, tracks: c.list, index: c.listIndex, title: c.listTitle } });
   },
 
+  /** Cere deschiderea mare a playerului (daca optiunea „se deschide mare" e pornita din admin). Se apeleaza din butoanele de Play ale paginilor. */
+  requestExpand() {
+    if (getUiSettingsSync().autoExpandPlayer) emit({ expand: state.expand + 1 });
+  },
+
   /** Viteza de redare (doar daca optiunea e pornita din admin); se tine minte pe telefon. */
   setRate(r: number) {
     const rate = RATES.includes(r) ? r : 1;
@@ -667,6 +760,7 @@ export const hub = {
   /** Inchide playerul mic: se opreste sunetul si dispare, dar ramane o mica „ureche” (R.) care il readuce. Lista ta si locul ramas in capitole se pastreaza. */
   stop() {
     ++playToken;
+    stopKeepAlive();
     dropAudio(true);
     clearGap();
     clearTimeout(sleepTimer);
@@ -723,6 +817,7 @@ export const hub = {
   // ---- Play Blog (modal) ----
   /** Se deschide Play Blog: playerul mic se opreste din redat; notificarea apartine acum modalului. */
   beginExternal() {
+    stopKeepAlive();
     if (audio && !audio.paused) audio.pause();
     // Un blog care inca se incarca nu trebuie sa porneasca singur peste povestea sau modalul deschis.
     if (state.loading) {
@@ -863,11 +958,22 @@ export const hub = {
   ): Promise<boolean> {
     loadQueue();
     if (state.external) return false;
+    // Vizitatorii nu asculta (ca la articole): apare mesajul de autentificare.
+    if (!canListen(track)) {
+      blockedListen(track);
+      return false;
+    }
     const t: HubTrack = { ...track, lang: hubLang };
     const token = ++playToken;
     const previous = state.track && state.track.slug !== t.slug ? state.track : null;
-    dropAudio(true);
+    // Piesa urmatoare are adresa gata (rezolvata cat timp ruleaza cea veche): se porneste pe loc, in acelasi moment cu sfarsitul
+    // celei vechi, fara nicio asteptare. Asa merge si cu ecranul blocat, cand telefonul opreste ce sta in asteptare.
+    const readyUrl = urlCache.get(urlKey(t, t.lang)) ?? null;
+    const hadAudio = Boolean(audio);
+    dropAudio(false);
     clearGap();
+    // Fara adresa gata, elementul nu ramane in pauza cat se afla adresa (telefonul ar inchide sesiunea audio): canta liniste in bucla.
+    if (hadAudio && !readyUrl) startKeepAlive();
     // Doar piesa curenta isi tine locul ramas: cea lasata in urma reincepe de la inceput data viitoare.
     if (previous) clearSavedPosition(previous);
 
@@ -911,18 +1017,13 @@ export const hub = {
 
     // Fara sunet disponibil playerul ramane vizibil, pe pauza, cu mesaj; un nou Play incearca din nou.
     const fail = () => {
+      stopKeepAlive();
       if (token === playToken) emit({ loading: false, buildPct: 0, restored: true, error: true, playing: false });
       return false;
     };
     try {
-      let url: string | null = null;
-      try {
-        const r = await fetch(`/api/blog-audio?slug=${encodeURIComponent(t.audioSlug ?? t.slug)}&language=${t.lang}`);
-        const d = await r.json();
-        if (d?.audioUrl) url = await resolveUrl(d.audioUrl as string);
-      } catch {
-        /* cadem pe constructia din text */
-      }
+      let url: string | null = readyUrl;
+      if (!url) url = await fetchAudioUrl(t);
       if (token !== playToken) return false;
       if (!url && t.table && t.rawSlug) {
         const text = await loadSpeechText(t.rawSlug, t.lang, t.table);
@@ -935,10 +1036,13 @@ export const hub = {
       if (!url) return fail();
 
       const el = sharedEl();
+      keepAliveOn = false;
+      el.loop = false;
       unbind(el);
       el.src = url;
       el.load?.();
       applyRate(el);
+      audioLog(readyUrl ? 'start-pe-loc' : 'start-dupa-cerere', el);
       hub.attach(el, t, 'hub');
       const mode = opts.resume ?? 'auto';
       const ratio =

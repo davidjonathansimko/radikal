@@ -113,6 +113,14 @@ export class LoopMusic {
         this.xf = null;
       }
     } else {
+      // Cu ecranul blocat / aplicatia in fundal nu pornim un al doilea element audio (telefonul il poate refuza sau poate
+      // incurca sesiunea audio a vocii): bucla nativa, cu o mica cusatura; la revenire, trecerea lina reincepe.
+      const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+      cur.loop = hidden;
+      if (hidden) {
+        this.apply();
+        return;
+      }
       const d = cur.duration;
       if (Number.isFinite(d) && d >= MIN_LEN_FOR_CROSSFADE) {
         const overlap = Math.min(3, d / 4);

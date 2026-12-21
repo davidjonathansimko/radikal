@@ -64,7 +64,8 @@ import QueueButton from '@/components/QueueButton';
 import { useUiSettings } from '@/lib/uiSettings';
 import PageTour from '@/components/PageTour';
 import { getArticleTour, TOUR_IDS } from '@/lib/tours';
-import { fetchGuestReadAllowed } from '@/lib/pageSettings';
+import { fetchGuestRules } from '@/lib/pageSettings';
+import { DEFAULT_GUEST_RULES, guestMayRead, pageIdForPath, type ContentPageId } from '@/lib/guestAccess';
 const ShareButtons = dynamic(() => import('@/components/ShareButtons'), { ssr: false });
 // BookmarkButton commented out - replaced by Liked Posts / BookmarkButton auskommentiert - ersetzt durch Liked Posts / BookmarkButton comentat - înlocuit cu Liked Posts
 // const BookmarkButton = dynamic(() => import('@/components/BookmarkButton'), { ssr: false });
@@ -246,16 +247,20 @@ export default function ArticleDetail({ source = BLOG_SOURCE }: { source?: Artic
     basePath: source.basePath,
     kind: source.basePath === '/marturii/m' ? 'testimonies' : 'blogs',
   });
-  // Din admin: vizitatorii au voie sa citeasca? null = inca nu stim.
+  // Din admin: vizitatorul are voie sa citeasca aici? null = inca nu stim.
   const [guestReadAllowed, setGuestReadAllowed] = useState<boolean | null>(null);
   useEffect(() => {
-    if (!isGuest || !source.requiresLogin) return;
+    if (!isGuest) return;
     let alive = true;
-    fetchGuestReadAllowed().then((ok) => alive && setGuestReadAllowed(ok));
+    fetchGuestRules().then((rules) => {
+      if (!alive) return;
+      const pageId = pageIdForPath(source.listPath) as ContentPageId | null;
+      setGuestReadAllowed(guestMayRead(rules ?? DEFAULT_GUEST_RULES, pageId ?? 'blogs'));
+    });
     return () => {
       alive = false;
     };
-  }, [isGuest, source.requiresLogin]);
+  }, [isGuest, source.listPath]);
 
   // ------------------------------------------------------------------
   // Pasul 2208001 — BLOG DINAMIC („Play Blog")
@@ -843,7 +848,7 @@ export default function ArticleDetail({ source = BLOG_SOURCE }: { source?: Artic
   // Daca ai ajuns pana jos, nu mai are rost sa fii intrebat: cardul se sterge.
   useEffect(() => {
     if (!post || !displayTitle) return;
-    if (isGuest && source.requiresLogin && guestReadAllowed !== true) return;
+    if (isGuest && (source.requiresLogin ? guestReadAllowed !== true : guestReadAllowed === false)) return;
     const href = `${source.basePath}/${originalSlugRef.current || post.slug}`;
     // Se salveaza abia dupa ~8 s sau dupa ce ai derulat putin: o trecere rapida (swipe intre bloguri) nu inlocuieste ce citeai.
     let saved = false;
@@ -1282,7 +1287,7 @@ export default function ArticleDetail({ source = BLOG_SOURCE }: { source?: Artic
     return <div className="min-h-screen" />;
   }
 
-  if (isGuest && source.requiresLogin && introModalCompleted && guestReadAllowed === false) {
+  if (isGuest && introModalCompleted && guestReadAllowed === false) {
     return (
       <GuestLoginGate
         backHref={source.listPath}

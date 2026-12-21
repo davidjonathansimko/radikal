@@ -146,6 +146,53 @@ export default function DbStatusAdmin() {
       <button type="button" onClick={() => void run()} className="rounded-lg border border-black/15 px-3 py-1.5 text-xs font-semibold dark:border-white/20" style={{ minHeight: 0 }}>
         Verifică din nou
       </button>
+      <AudioLog />
+    </div>
+  );
+}
+
+/** Ultimele evenimente audio de pe ACEST telefon (pornit / pauza / blocat...): ajuta cand ceva se opreste cu ecranul blocat. */
+function AudioLog() {
+  const [lines, setLines] = useState<string[] | null>(null);
+  const read = () => {
+    try {
+      setLines(JSON.parse(localStorage.getItem('radikalAudioLog') || '[]') as string[]);
+    } catch {
+      setLines([]);
+    }
+  };
+  return (
+    <div className="mt-2 rounded-xl border border-black/10 p-3 dark:border-white/15">
+      <p className="text-sm font-semibold text-black dark:text-white">Jurnal player (pe acest telefon)</p>
+      <p className="mt-1 text-xs text-black/55 dark:text-white/55">Ultimele 120 de evenimente audio: când a pornit o piesă, când s-a oprit, dacă ecranul era blocat. Dacă iar se oprește singur, deschide-l aici și trimite-mi textul.</p>
+      <div className="mt-2 flex flex-wrap gap-2 text-xs">
+        <button type="button" onClick={read} className="rounded-lg border border-black/15 px-3 py-1.5 font-semibold dark:border-white/20" style={{ minHeight: 0 }}>
+          Arată jurnalul
+        </button>
+        {lines && lines.length > 0 && (
+          <>
+            <button type="button" onClick={() => void navigator.clipboard?.writeText(lines.join('\n'))} className="rounded-lg border border-black/15 px-3 py-1.5 font-semibold dark:border-white/20" style={{ minHeight: 0 }}>
+              Copiază
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                localStorage.removeItem('radikalAudioLog');
+                setLines([]);
+              }}
+              className="rounded-lg border border-black/15 px-3 py-1.5 dark:border-white/20"
+              style={{ minHeight: 0 }}
+            >
+              Șterge
+            </button>
+          </>
+        )}
+      </div>
+      {lines && (
+        <pre data-no-translate className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-black/[0.05] p-2 text-[10px] leading-snug dark:bg-white/10">
+          {lines.length ? lines.join('\n') : 'Gol.'}
+        </pre>
+      )}
     </div>
   );
 }

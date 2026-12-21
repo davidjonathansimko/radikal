@@ -18,12 +18,12 @@ export type ThemeFx = 'fade' | 'circle' | 'iris' | 'wipe' | 'wipeR' | 'curtain' 
 export type LangFx = 'shake' | 'fade' | 'blur' | 'rise' | 'none';
 export type MiniPlayerStyle = 'off' | 'bar' | 'pill' | 'card' | 'glass' | 'minimal' | 'line' | 'island' | 'equalizer' | 'outline' | 'tab' | 'ticket' | 'ticketglass' | 'disc';
 /** Fereastra care se deschide la atingerea playerului mic. */
-export type MiniSheetStyle = 'classic' | 'modern' | 'cover' | 'compact' | 'vinyl' | 'poster' | 'quiet' | 'split' | 'glass' | 'paper' | 'frost' | 'mist' | 'pearl' | 'smoke';
+export type MiniSheetStyle = 'classic' | 'clear' | 'modern' | 'cover' | 'compact' | 'vinyl' | 'poster' | 'quiet' | 'split' | 'glass' | 'paper' | 'frost' | 'mist' | 'pearl' | 'smoke';
 /** Efectul cu care se deschide fereastra playerului mic. */
 export type MiniSheetFx = 'none' | 'rise' | 'fade' | 'zoom' | 'blur' | 'spring' | 'curtain';
 
 /** Functii care se pornesc sau se opresc din admin; oprit = exact ca inainte. */
-export type UiToggleKey = 'queue' | 'resumePos' | 'sleepTimer' | 'offlineAudio' | 'hideInlinePlayer' | 'todayStreak' | 'todayListen' | 'searchSuggest' | 'seriesProgress' | 'calmEffects' | 'launcherInstant' | 'continueCard' | 'playbackSpeed' | 'searchPlay' | 'chapterProgress' | 'bookmarks';
+export type UiToggleKey = 'queue' | 'resumePos' | 'sleepTimer' | 'offlineAudio' | 'hideInlinePlayer' | 'todayStreak' | 'todayListen' | 'searchSuggest' | 'seriesProgress' | 'calmEffects' | 'launcherInstant' | 'continueCard' | 'playbackSpeed' | 'searchPlay' | 'chapterProgress' | 'bookmarks' | 'screenGuard' | 'screenWatermark' | 'autoExpandPlayer';
 
 /** Pagina „Despre": povestea cinematografica de pana acum (`story`) sau un text scurt, linistit, scris de tine in admin (`short`). */
 export type AboutMode = 'story' | 'short';
@@ -187,6 +187,9 @@ export const UI_DEFAULTS: UiSettings = {
   searchPlay: false,
   chapterProgress: false,
   bookmarks: false,
+  screenGuard: true,
+  screenWatermark: false,
+  autoExpandPlayer: true,
 };
 
 export const APP_LAYOUTS: { id: AppLayout; title: string; text: string }[] = [
@@ -329,6 +332,7 @@ export const MINI_SHEET_FX: { id: MiniSheetFx; title: string; text: string }[] =
 
 export const MINI_SHEETS: { id: MiniSheetStyle; title: string; text: string }[] = [
   { id: 'classic', title: 'Clasic (cel vechi)', text: 'Fereastra de până acum: copertă mică, bară de progres, −15 / +30, temporizator și lista.' },
+  { id: 'clear', title: 'Clar (nou, ușor de înțeles)', text: 'Gândit să se explice singur: coperta, apoi „Acum rulează” cu numărul și titlul întreg, bara de progres, comenzile cu titlul piesei anterioare și al celei următoare scris dedesubt, și toată lista rubricii / capitolului (cu piesa curentă evidențiată și derulată la vedere) chiar sub comenzi. Fără „Hörliste” cu 3 rânduri.' },
   { id: 'modern', title: 'Modern', text: 'Copertă mare la mijloc, titlu care se mișcă dacă e lung, buton spre articol, înainte/înapoi (ține apăsat = derulare), opțiuni de redare, lista cu imagini și categorii, apoi recomandate, ultimele și serii.' },
   { id: 'cover', title: 'Modern, fundal din copertă', text: 'La fel ca Modern, dar cu coperta încețoșată pe tot fundalul și text alb.' },
   { id: 'compact', title: 'Modern compact', text: 'Fără copertă mare: un rând cu imaginea, titlul și butoanele, apoi aceleași liste. Ocupă puțin loc.' },
@@ -360,6 +364,9 @@ export const UI_TOGGLES: { key: UiToggleKey; group: string; title: string; text:
   { key: 'seriesProgress', group: 'Serii', title: 'Progres în serii + pagină pentru fiecare serie', text: 'Câte bloguri din serie ai citit („3 din 7”), cu bară de progres, și o pagină a seriei cu buton „Continuă”.' },
   { key: 'chapterProgress', group: 'Zeugnisse', title: 'Progres pe capitole', text: 'În cuprinsul Zeugnisse: o bifă discretă la mărturiile ascultate sau citite și „4 din 12” la fiecare capitol. Se ține minte doar pe telefonul cititorului.' },
   { key: 'bookmarks', group: 'Cititor', title: 'Marcaje și note: „Meine Stellen”', text: 'În articole și mărturii, lângă „Als Bild teilen” apare un semn de carte: cititorul salvează propoziția aleasă, apoi îi adaugă o notă privată. Lista apare doar în meniul „Mehr”, nu pe pagina principală. Totul rămâne pe telefonul lui, fără cont. Merge și cu „Text protejat”.' },
+  { key: 'autoExpandPlayer', group: 'Ascultare', title: 'Playerul se deschide mare când pornești ceva', text: 'Când cititorul apasă Play la o rubrică, un capitol, o mărturie sau un blog, fereastra mare a playerului se deschide singură (se închide cu ✕ și rămâne bara mică). Oprit = pornește doar bara mică.' },
+  { key: 'screenGuard', group: 'Protecție', title: 'Protecție împotriva capturilor de ecran (doar pentru cititori, nu pentru admin)', text: 'Oprește tipărirea, ascunde pagina când apare PrintScreen sau când aplicația trece în fundal și blochează salvarea imaginilor. IMPORTANT: un site / o aplicație instalată din browser NU poate bloca complet captura de ecran făcută cu butoanele telefonului; asta se poate doar într-o aplicație Android nativă. Adminul nu e afectat.' },
+  { key: 'screenWatermark', group: 'Protecție', title: 'Filigran discret pe ecran (descurajează captura)', text: 'Un text foarte fin „RADIKAL.” repetat peste pagină, pentru cititori (nu pentru admin). Dacă cineva face totuși o captură, se vede de unde vine.' },
 
   { key: 'calmEffects', group: 'Efecte', title: 'Efecte liniștite (fără glitch)', text: 'Oprește tremurul de la schimbarea temei/limbii: tema se schimbă întotdeauna lin, iar limba fie lin, fie pe loc.' },
 ];
@@ -528,6 +535,9 @@ function normalize(v: Partial<UiSettings> | null | undefined): UiSettings {
     searchPlay: o.searchPlay === true,
     chapterProgress: o.chapterProgress === true,
     bookmarks: o.bookmarks === true,
+    screenGuard: o.screenGuard !== false,
+    screenWatermark: o.screenWatermark === true,
+    autoExpandPlayer: o.autoExpandPlayer !== false,
   };
 }
 

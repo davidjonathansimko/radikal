@@ -34,6 +34,8 @@ const TestimonyMusic = dynamic(() => import('@/components/TestimonyMusic'));
 const BookmarkSelection = dynamic(() => import('@/components/BookmarkSelection'));
 const ErrorReporter = dynamic(() => import('@/components/ErrorReporter'));
 const AudioHubSync = dynamic(() => import('@/components/AudioHubSync'));
+const ScreenGuard = dynamic(() => import('@/components/ScreenGuard'));
+const GuestGates = dynamic(() => import('@/components/GuestGates'));
 
 // BackgroundAnimation commented out for restoration later / BackgroundAnimation auskommentiert für spätere Wiederherstellung / BackgroundAnimation comentat pentru restaurare ulterioară
 // import BackgroundAnimation from '@/components/BackgroundAnimation';
@@ -293,7 +295,9 @@ export default function RootLayout({
                   <TestimonyMusic />
                   <BookmarkSelection />
                   <AudioHubSync />
+                  <GuestGates />
                   <ErrorReporter />
+                  <ScreenGuard />
                   
                   {/* Organization Schema for SEO / Organisations-Schema für SEO / Schema Organizație pentru SEO */}
                   <OrganizationSchema />

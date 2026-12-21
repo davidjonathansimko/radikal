@@ -190,6 +190,20 @@ export default function MiniPlayer() {
   // Cat timp se deschide ceva care are sunetul lui (povestea „Entdecke radikal", Play Blog), playerul mic se ascunde.
   const visible = mounted && ui.miniPlayer !== 'off' && Boolean(s.track) && !s.external;
 
+  // Cititorul a apasat Play la o rubrica / un capitol / o marturie / un blog: fereastra mare se deschide singura (se inchide cu ✕).
+  const seenExpand = useRef(s.expand);
+  useEffect(() => {
+    if (s.expand === seenExpand.current) return;
+    seenExpand.current = s.expand;
+    if (ui.miniPlayer !== 'off' && ui.autoExpandPlayer) setOpen(true);
+  }, [s.expand, ui.miniPlayer, ui.autoExpandPlayer]);
+  // Daca nu s-a putut porni nimic, fereastra ceruta nu ramane deschisa degeaba.
+  useEffect(() => {
+    if (!open || s.track) return;
+    const id = window.setTimeout(() => setOpen(false), 4000);
+    return () => window.clearTimeout(id);
+  }, [open, s.track]);
+
   // Sageata „inapoi sus” si alte elemente fixe se ridica deasupra playerului (variabila --mini-raw).
   useEffect(() => {
     const root = document.documentElement;

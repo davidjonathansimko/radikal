@@ -80,8 +80,8 @@ export function Cover({ src, size, round = false, radius, info, big = false }: {
   const poster = show && big && info?.mode === 'poster';
   return (
     <span
-      className={`relative block shrink-0 overflow-hidden ${!src && show ? 'bg-neutral-900' : 'bg-black/20'} ${round ? 'rounded-full' : radius ? '' : 'rounded-md'}`}
-      style={{ width: size, height: size, borderRadius: round ? undefined : radius }}
+      className={`relative block shrink-0 overflow-hidden ${round ? 'rounded-full' : radius ? '' : 'rounded-md'}`}
+      style={{ width: size, height: size, borderRadius: round ? undefined : radius, background: !src && show ? '#171717' : 'rgba(0,0,0,0.2)' }}
     >
       {src ? <Image src={src} alt="" fill sizes={`${size}px`} className="object-cover" /> : !show ? <span className="flex h-full w-full items-center justify-center font-cinzel text-xs font-bold text-white/80">R.</span> : null}
       {poster && info && !src && (
@@ -102,7 +102,7 @@ export function Cover({ src, size, round = false, radius, info, big = false }: {
         </span>
       )}
       {show && info && !poster && (
-        <span className={`force-white-text absolute inset-0 flex flex-col items-center justify-center text-center font-cinzel ${src ? 'bg-black/40' : ''}`} style={{ textShadow: '0 1px 8px rgba(0,0,0,0.6)' }}>
+        <span className="force-white-text absolute inset-0 flex flex-col items-center justify-center text-center font-cinzel" style={{ textShadow: '0 1px 8px rgba(0,0,0,0.6)', background: src ? 'rgba(0,0,0,0.38)' : undefined }}>
           {numeral ? (
             <>
               <span className="font-light leading-none" style={{ fontSize: Math.max(24, size * 0.4) }}>

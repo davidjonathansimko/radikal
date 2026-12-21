@@ -180,14 +180,20 @@ export default function HomePage() {
   const [enabledPages, setEnabledPages] = useState<Set<string>>(new Set());
   useEffect(() => {
     let alive = true;
-    fetchEnabledPages().then((s) => {
-      if (alive) setEnabledPages(s);
-    });
+    const load = () => {
+      fetchEnabledPages().then((s) => {
+        if (alive) setEnabledPages(s);
+      });
+    };
+    load();
+    // Cine alege „Continuă ca vizitator" pe această pagină vede doar rubricile deschise vizitatorilor.
+    window.addEventListener('radikal-guest-mode-change', load);
     return () => {
       alive = false;
+      window.removeEventListener('radikal-guest-mode-change', load);
     };
   }, []);
-  
+
   // Get theme context for scroll button styling
   const { theme } = useTheme();
   

@@ -444,7 +444,7 @@ export default function Navigation() {
     return () => {
       alive = false;
     };
-  }, [isMobileMenuOpen]);
+  }, [isMobileMenuOpen, isGuest]);
 
   // Group blog months by year for hierarchical display / Blog-Monate nach Jahr gruppieren / Grupează lunile cu bloguri pe ani
   const blogYears = React.useMemo(() => {
@@ -1000,7 +1000,7 @@ export default function Navigation() {
           <div className="desktop-links flex min-w-0 flex-1 items-center justify-center gap-x-0.5 [&_a]:px-2 [&_a]:text-[13px] xl:[&_a]:px-3 xl:[&_a]:text-sm">
             {/* Blogs dropdown with months submenu / Blog-Dropdown mit Monats-Untermenü / Dropdown bloguri cu submeniu luni */}
             <div 
-              className="relative blogs-dropdown"
+              className={`relative blogs-dropdown${enabledPages.has('guest_blocked:blogs') ? ' hidden' : ''}`}
               onMouseEnter={() => setShowBlogsDropdown(true)}
               onMouseLeave={() => setShowBlogsDropdown(false)}
             >
@@ -1121,7 +1121,7 @@ export default function Navigation() {
 
             {/* Zeugnisse cu rafturi — pasul 2708017 */}
             <div
-              className="relative"
+              className={enabledPages.has('guest_blocked:marturii') ? 'relative hidden' : 'relative'}
               onMouseEnter={() => setShowZeugnisseDropdown(true)}
               onMouseLeave={() => setShowZeugnisseDropdown(false)}
             >

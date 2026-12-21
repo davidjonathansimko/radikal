@@ -42,7 +42,8 @@ import {
   type PageLanguage,
 } from '@/lib/pageContent';
 import { originalTextsFor, isPageEditable, ensurePageDefaultsLoaded } from '@/lib/pageDefaults';
-import { fetchEnabledPages, setPageEnabled, fetchGuestAllowed, setGuestAllowed, fetchGuestReadAllowed, setGuestReadAllowed, type TogglablePage } from '@/lib/pageSettings';
+import { fetchEnabledPages, setPageEnabled, type TogglablePage } from '@/lib/pageSettings';
+import GuestAccessAdmin from '@/components/admin/GuestAccessAdmin';
 import { fetchFeatureFlags, setFeatureFlag, FEATURE_DEFAULTS, type FeatureKey } from '@/lib/featureFlags';
 
 type FeatureGroup = 'article' | 'home' | 'kids' | 'lists' | 'nav';
@@ -184,31 +185,9 @@ export default function PageContentAdmin() {
   const [enabledPages, setEnabledPages] = useState<Set<string>>(new Set());
   const [togglingPage, setTogglingPage] = useState(false);
 
-  // Pasul 2210001 — „Continuă ca vizitator” pe ecranul de intrare.
-  const [guestOn, setGuestOn] = useState<boolean | null>(null);
-  const [togglingGuest, setTogglingGuest] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    fetchGuestAllowed().then((ok) => alive && setGuestOn(ok));
-    return () => {
-      alive = false;
-    };
-  }, []);
-  const toggleGuest = async () => {
-    const next = !guestOn;
-    setTogglingGuest(true);
-    setError('');
-    const res = await setGuestAllowed(next);
-    if (res.ok) {
-      setGuestOn(next);
-      setNote(next ? 'Vizitatorii pot intra fără cont.' : 'Doar cei cu cont pot intra.');
-    } else {
-      setError(`Nu am putut schimba: ${res.error}`);
-    }
-    setTogglingGuest(false);
-  };
+  // Pasul 2210001 — acces vizitatori: un singur grup (GuestAccessAdmin); aici tinem doar rezumatul din antet.
+  const [guestSummary, setGuestSummary] = useState('');
 
-  // Pasul 2210007 — pot vizitatorii sa citeasca articole? Oprit = ecran de logare.
   const [features, setFeatures] = useState<Record<FeatureKey, boolean>>(FEATURE_DEFAULTS);
   useEffect(() => {
     let alive = true;
@@ -227,34 +206,6 @@ export default function PageContentAdmin() {
     } else {
       setError(`Nu am putut schimba: ${res.error}`);
     }
-  };
-
-  // Pasul 2210007 — pot vizitatorii sa citeasca articole? Oprit = ecran de logare.
-  const [guestRead, setGuestRead] = useState<boolean | null>(null);
-  const [togglingRead, setTogglingRead] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    fetchGuestReadAllowed().then((ok) => alive && setGuestRead(ok));
-    return () => {
-      alive = false;
-    };
-  }, []);
-  const toggleGuestRead = async () => {
-    const next = !guestRead;
-    setTogglingRead(true);
-    setError('');
-    const res = await setGuestReadAllowed(next);
-    if (res.ok) {
-      setGuestRead(next);
-      setNote(
-        next
-          ? 'Vizitatorii pot citi bloguri, mărturii și textele pentru copii.'
-          : 'Vizitatorii văd listele, dar pentru a citi trebuie să se autentifice.',
-      );
-    } else {
-      setError(`Nu am putut schimba: ${res.error}`);
-    }
-    setTogglingRead(false);
   };
 
   useEffect(() => {
@@ -455,63 +406,8 @@ export default function PageContentAdmin() {
 
   return (
     <div className="space-y-5">
-      <AdminGroup title="Acces vizitatori" summary={`Butonul vizitator: ${guestOn === false ? 'oprit' : 'activ'} · Citire: ${guestRead ? 'permisă' : 'cere cont'}`}>
-      {/* --- Acces vizitatori (pasul 2210001) --- */}
-      <div className="rounded-xl border border-black/10 p-4 dark:border-white/10">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-black dark:text-white">
-              {guestOn === false ? 'Doar cu cont' : 'Butonul „Continuă ca vizitator” este activ'}
-            </p>
-            <p className="mt-1 text-xs text-black/55 dark:text-white/55">
-              {guestOn === false
-                ? 'Ecranul de intrare oferă doar autentificare și înregistrare.'
-                : 'Vizitatorii pot răsfoi, dar pentru a citi bloguri, mărturii sau pagina pentru copii trebuie să se autentifice.'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => void toggleGuest()}
-            disabled={togglingGuest || guestOn === null}
-            className={`btn-solid shrink-0 rounded-lg px-4 py-2 text-sm font-semibold transition-opacity hover:opacity-80 disabled:opacity-50 ${
-              guestOn === false
-                ? 'bg-black text-white dark:bg-white dark:text-black'
-                : 'border border-black/15 text-black dark:border-white/15 dark:text-white'
-            }`}
-          >
-            {togglingGuest ? 'Se schimbă…' : guestOn === false ? 'Permite vizitatori' : 'Oprește vizitatorii'}
-          </button>
-        </div>
-      </div>
-
-      {/* --- Citirea pentru vizitatori (pasul 2210007) --- */}
-      <div className="rounded-xl border border-black/10 p-4 dark:border-white/10">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-black dark:text-white">
-              {guestRead ? 'Vizitatorii pot citi totul' : 'Vizitatorii nu pot citi: li se cere contul'}
-            </p>
-            <p className="mt-1 text-xs text-black/55 dark:text-white/55">
-              {guestRead
-                ? 'Bloguri, mărturii și pagina pentru copii se deschid și fără cont, ca înainte.'
-                : 'Vizitatorii văd listele de carduri, dar la deschiderea unui articol apare ecranul care cere autentificarea.'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => void toggleGuestRead()}
-            disabled={togglingRead || guestRead === null}
-            className={`btn-solid shrink-0 rounded-lg px-4 py-2 text-sm font-semibold transition-opacity hover:opacity-80 disabled:opacity-50 ${
-              guestRead
-                ? 'border border-black/15 text-black dark:border-white/15 dark:text-white'
-                : 'bg-black text-white dark:bg-white dark:text-black'
-            }`}
-          >
-            {togglingRead ? 'Se schimbă…' : guestRead ? 'Cere cont pentru citit' : 'Lasă vizitatorii să citească'}
-          </button>
-        </div>
-      </div>
-
+      <AdminGroup title="Acces vizitatori" summary={guestSummary}>
+        <GuestAccessAdmin onSummary={setGuestSummary} onNote={setNote} onError={setError} />
       </AdminGroup>
 
       <AdminGroup
