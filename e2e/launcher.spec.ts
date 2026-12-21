@@ -452,7 +452,7 @@ test('player mic: „Deck” — antet fix sus si comenzi fixe jos', async ({ pa
   await expect(page.getByTestId('pinned-controls').getByRole('button', { name: 'Play/Pause' })).toBeVisible();
 });
 
-for (const [v, id, pinned] of [['deck2', 'deck-title', true], ['aura', 'aura-title', true], ['thumb', 'thumb-title', true], ['clear00', 'clear-title', false]] as const) {
+for (const [v, id, pinned] of [['deck2', 'deck-title', true], ['aura', 'aura-title', true], ['aura2', 'aura-title', true], ['thumb', 'thumb-title', true], ['clear00', 'clear-title', false]] as const) {
   test(`player mic: varianta „${v}” se deschide cu titlul piesei${pinned ? ' si comenzi fixe jos' : ', fara comenzi fixe'}`, async ({ page }) => {
     await setup(page, 'launcher', { miniPlayer: 'bar', miniPlayerSheet: v });
     await page.addInitScript((t) => localStorage.setItem('radikalAudioLast', JSON.stringify(t)), lastTrack);

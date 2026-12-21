@@ -171,10 +171,10 @@ function applyRate(el: HTMLAudioElement): void {
   }
 }
 
-/** WAV de liniste (8 kHz, mono, 8 biti) de `seconds` secunde. */
-function silenceBytes(seconds: number): Uint8Array {
-  const rate = 8000;
-  const n = rate * seconds;
+/** WAV de liniste, mono, de `seconds` secunde (implicit 8 kHz / 8 biti, pentru pauza scurta dintre piese). */
+function silenceBytes(seconds: number, rate = 8000, bits: 8 | 16 = 8): Uint8Array {
+  const bytesPer = bits / 8;
+  const n = rate * seconds * bytesPer;
   const bytes = new Uint8Array(44 + n);
   const dv = new DataView(bytes.buffer);
   const w = (o: number, s: string) => {
@@ -187,12 +187,13 @@ function silenceBytes(seconds: number): Uint8Array {
   dv.setUint16(20, 1, true);
   dv.setUint16(22, 1, true);
   dv.setUint32(24, rate, true);
-  dv.setUint32(28, rate, true);
-  dv.setUint16(32, 1, true);
-  dv.setUint16(34, 8, true);
+  dv.setUint32(28, rate * bytesPer, true);
+  dv.setUint16(32, bytesPer, true);
+  dv.setUint16(34, bits, true);
   w(36, 'data');
   dv.setUint32(40, n, true);
-  bytes.fill(128, 44);
+  // 8 biti fara semn: liniste = 128; 16 biti cu semn: liniste = 0.
+  if (bits === 8) bytes.fill(128, 44);
   return bytes;
 }
 
@@ -211,11 +212,13 @@ function silenceUrl(): string {
 // Pe Android, cand elementul vocii se termina / isi schimba sursa cu ecranul blocat, sesiunea audio a paginii ramane o clipa
 // fara niciun sunet activ; telefonul o trece in fundal si pornirea piesei urmatoare ramane fara sunet (ruleaza, dar mut).
 // O a doua pista, de liniste in bucla, tine sesiunea vie cat timp ruleaza lista, deci voce -> voce nu mai trece printr-un gol.
+// Ruleaza DOAR cu ecranul blocat / aplicatia in fundal, iar linistea e la 48 kHz / 16 biti: o pista lenta (8 kHz) alaturi de voce
+// poate face ca tot sunetul sa iasa ingust, „ca la telefon".
 let anchor: HTMLAudioElement | null = null;
 let anchorStop: ReturnType<typeof setTimeout> | undefined;
 function anchorSrc(): string {
   try {
-    if (typeof URL.createObjectURL === 'function') return URL.createObjectURL(new Blob([silenceBytes(20) as BlobPart], { type: 'audio/wav' }));
+    if (typeof URL.createObjectURL === 'function') return URL.createObjectURL(new Blob([silenceBytes(8, 48000, 16) as BlobPart], { type: 'audio/wav' }));
   } catch {
     /* ignorat */
   }
@@ -223,7 +226,8 @@ function anchorSrc(): string {
 }
 function anchorFollow(): void {
   if (typeof document === 'undefined') return;
-  const want = Boolean(state.track) && !state.external && !state.ended && !state.error && (state.playing || state.loading || state.gap);
+  const hidden = document.visibilityState === 'hidden';
+  const want = hidden && Boolean(state.track) && !state.external && !state.ended && !state.error && (state.playing || state.loading || state.gap);
   if (want) {
     clearTimeout(anchorStop);
     anchorStop = undefined;
@@ -239,15 +243,18 @@ function anchorFollow(): void {
       /* ignorat */
     }
   } else if (anchor && !anchor.paused && !anchorStop) {
-    // Intre doua piese starea trece o clipa prin „oprit": ancora se opreste doar daca ramane asa.
-    anchorStop = setTimeout(() => {
-      anchorStop = undefined;
-      try {
-        anchor?.pause();
-      } catch {
-        /* ignorat */
-      }
-    }, 2500);
+    // Intre doua piese starea trece o clipa prin „oprit": ancora se opreste doar daca ramane asa (la revenirea pe ecran, pe loc).
+    anchorStop = setTimeout(
+      () => {
+        anchorStop = undefined;
+        try {
+          anchor?.pause();
+        } catch {
+          /* ignorat */
+        }
+      },
+      hidden ? 2500 : 0,
+    );
   }
 }
 
@@ -453,7 +460,8 @@ function applyMediaSession() {
   const image = state.display?.image || t.imageUrl;
   const set = (art: { src: string; sizes: string; type: string }[]) => {
     try {
-      navigator.mediaSession.metadata = new MediaMetadata({ title, artist: 'RADIKAL.', album, artwork: art });
+      // „RADIKAL." in fata titlului: pe ecranul de blocare, linia scurta („Dieses Smartphone") arata doar titlul, deci se vede din ce aplicatie e.
+      navigator.mediaSession.metadata = new MediaMetadata({ title: `RADIKAL. · ${title}`, artist: album, album: 'RADIKAL.', artwork: art });
     } catch {
       /* ignorat */
     }
@@ -549,6 +557,25 @@ function bind(a: HTMLAudioElement) {
   // Cu ecranul blocat piesa urmatoare porneste inainte ca cea curenta sa se termine (ultimele ~0,3 s sunt liniste): elementul nu trece
   // prin „pauza / ended", deci sesiunea audio a telefonului nu ramane nicio clipa goala.
   let handedOff = false;
+  // Pauza scurta (2 s) intre piese: sursa devine linistea de 2 s, apoi porneste urmatoarea (`onEnded` o continua).
+  const startGap = (target: ListTarget) => {
+    gapTarget = target;
+    emit({ gap: true });
+    try {
+      a.defaultPlaybackRate = 1;
+      a.playbackRate = 1;
+    } catch {
+      /* ignorat */
+    }
+    a.src = silenceUrl();
+    void a.play().catch(() => {
+      // Fara sunet de liniste (redare blocata), trecem direct la urmatoarea.
+      const t = gapTarget;
+      gapTarget = null;
+      emit({ gap: false });
+      if (t) void hub.playFrom(t.id, t.tracks, t.index, t.title);
+    });
+  };
   const onTime = () => {
     if (gapTarget) return;
     emit({ position: a.currentTime || 0, duration: Number.isFinite(a.duration) ? a.duration : 0 });
@@ -564,6 +591,12 @@ function bind(a: HTMLAudioElement) {
     handedOff = true;
     savePosition(true);
     writeListPos(target.id, next.slug, 0);
+    // Optional (admin): si cu ecranul blocat piesele au aceeasi pauza de 2 s ca pe ecran deschis.
+    if (getUiSettingsSync().lockedGap) {
+      audioLog('pauza-ecran-blocat', a);
+      startGap(target);
+      return;
+    }
     audioLog('predare-inainte-de-sfarsit', a);
     void hub.playFrom(target.id, target.tracks, target.index, target.title);
   };
@@ -602,27 +635,12 @@ function bind(a: HTMLAudioElement) {
       writeListPos(target.id, target.tracks[target.index].slug, 0);
       // Cu ecranul blocat nu mai schimbam sursa de doua ori (mp3 -> liniste -> mp3): telefonul taia sunetul dupa 2-3 cuvinte.
       // Trecem direct la urmatoarea piesa, in acelasi gest sincron, fara pauza de liniste.
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden' && !ui.lockedGap) {
         audioLog('fara-pauza-ecran-blocat', a);
         void hub.playFrom(target.id, target.tracks, target.index, target.title);
         return;
       }
-      gapTarget = target;
-      emit({ gap: true });
-      try {
-        a.defaultPlaybackRate = 1;
-        a.playbackRate = 1;
-      } catch {
-        /* ignorat */
-      }
-      a.src = silenceUrl();
-      void a.play().catch(() => {
-        // Fara sunet de liniste (redare blocata), trecem direct la urmatoarea.
-        const t = gapTarget;
-        gapTarget = null;
-        emit({ gap: false });
-        if (t) void hub.playFrom(t.id, t.tracks, t.index, t.title);
-      });
+      startGap(target);
       return;
     }
     // Lista s-a terminat: playerul ramane pe ultima piesa, cu „Replay"; data viitoare lista porneste de la inceput.
@@ -639,6 +657,7 @@ function bind(a: HTMLAudioElement) {
   // La revenirea in aplicatie (ecran deblocat) afisajul se aliniaza cu ce face de fapt elementul audio.
   const onVisible = () => {
     audioLog(`vizibilitate-${document.visibilityState}`, a);
+    anchorFollow();
     if (document.visibilityState === 'visible' && audio === a && !gapTarget) sync();
   };
   document.addEventListener('visibilitychange', onVisible);

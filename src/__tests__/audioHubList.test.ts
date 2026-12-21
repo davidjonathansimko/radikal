@@ -1,7 +1,7 @@
 import { hub, listWindow, getNav, type HubTrack } from '@/lib/audioHub';
 
 jest.mock('@/lib/uiSettings', () => ({
-  getUiSettingsSync: () => ({ offlineAudio: false, miniPlayerSheet: 'modern', miniPlayer: 'bar', resumePos: true, queue: true }),
+  getUiSettingsSync: () => ({ offlineAudio: false, miniPlayerSheet: 'modern', miniPlayer: 'bar', resumePos: true, queue: true, lockedGap: (globalThis as { __lockedGap?: boolean }).__lockedGap === true }),
 }));
 jest.mock('@/lib/listenGate', () => ({ canListen: () => true, blockedListen: jest.fn() }));
 jest.mock('@/lib/mediaArtwork', () => ({ wideArtwork: jest.fn(), ARTWORK_SIZE: '512x512' }));
@@ -178,14 +178,14 @@ describe('Hörliste: lista activa, next / previous, fereastra de 3', () => {
   });
 
   it('cu ecranul blocat piesa urmatoare porneste cu ~0,3 s inainte de final, fara „ended”; o a doua pista de liniste tine sesiunea vie', async () => {
-    await hub.playFrom('c', four, 0);
-    await flush();
-    await flush();
-    const a = FakeAudio.last!;
-    const anchors = mediaPlay.mock.instances as HTMLAudioElement[];
-    expect(anchors.some((e) => e.loop)).toBe(true);
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
     try {
+      await hub.playFrom('c', four, 0);
+      await flush();
+      await flush();
+      const a = FakeAudio.last!;
+      const anchors = mediaPlay.mock.instances as HTMLAudioElement[];
+      expect(anchors.some((e) => e.loop)).toBe(true);
       a.currentTime = 90;
       a.tick();
       expect(idx()).toBe(0);
@@ -196,6 +196,30 @@ describe('Hörliste: lista activa, next / previous, fereastra de 3', () => {
       expect(a.paused).toBe(false);
       expect(a.src).toBe('http://x/a.mp3');
     } finally {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    }
+  });
+
+  it('cu optiunea „pauza si cu ecranul blocat” (admin), piesele au cele 2 secunde de liniste si cu ecranul blocat', async () => {
+    (globalThis as { __lockedGap?: boolean }).__lockedGap = true;
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    try {
+      await hub.playFrom('c', four, 0);
+      await flush();
+      await flush();
+      const a = FakeAudio.last!;
+      a.currentTime = 99.8;
+      a.tick();
+      expect(hub.getState().gap).toBe(true);
+      expect(idx()).toBe(0);
+      expect(a.src).toContain('data:audio/wav');
+      a.finish();
+      await flush();
+      await flush();
+      expect(idx()).toBe(1);
+      expect(hub.getState().gap).toBe(false);
+    } finally {
+      (globalThis as { __lockedGap?: boolean }).__lockedGap = false;
       Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
     }
   });
