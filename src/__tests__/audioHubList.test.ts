@@ -226,6 +226,20 @@ describe('Hörliste: lista activa, next / previous, fereastra de 3', () => {
     }
   });
 
+  it('X pe player curata si notificarea telefonului (nu mai ramane „pe Play” cu minutele care curg)', async () => {
+    const ms = { playbackState: 'playing', metadata: {} as unknown, setPositionState: jest.fn(), setActionHandler: jest.fn() };
+    Object.defineProperty(navigator, 'mediaSession', { configurable: true, value: ms });
+    try {
+      await hub.playFrom('c', four, 0);
+      hub.stop();
+      expect(ms.playbackState).toBe('none');
+      expect(ms.metadata).toBeNull();
+      expect(ms.setPositionState).toHaveBeenCalledWith();
+    } finally {
+      delete (navigator as unknown as { mediaSession?: unknown }).mediaSession;
+    }
+  });
+
   it('X pe player lasa „urechea” R.; atingerea o readuce pe pauza, in aceeasi lista si piesa', async () => {
     await hub.playFrom('c', four, 1);
     hub.stop();

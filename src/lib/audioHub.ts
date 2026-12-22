@@ -14,6 +14,7 @@ import { wideArtwork, ARTWORK_SIZE } from '@/lib/mediaArtwork';
 import { loadSpeechText, buildSpeechUrl } from '@/lib/blogSpeech';
 import { fetchCatalog } from '@/lib/audioCatalog';
 import { applyVoiceFx, voiceFxEngaged, voiceFxFor, voiceFxState, warmVoiceFx } from '@/lib/voiceFx';
+import { LoopMusic } from '@/lib/loopMusic';
 
 export type HubLang = 'de' | 'en' | 'ru' | 'ro';
 /** Ce se intampla cand se termina o piesa: `continue` = urmatoarea din lista (daca mai e), `repeat` = aceeasi piesa. (`stop` ramane doar pentru valorile vechi.) */
@@ -457,7 +458,7 @@ function applyMediaSession() {
   // Titlul in limba cititorului; pana e gata, ramane cel de pana acum (nu apare o clipa titlul brut, in alta limba).
   const localized = state.display?.title || t.titles?.[hubLang as HubLang] || (hubLang === 'ro' ? t.title : '');
   const title = localized || t.title;
-  const hold = !localized && Boolean(navigator.mediaSession.metadata);
+  const hold = !localized && Boolean(navigator.mediaSession?.metadata);
   const album = state.display?.category || 'Radikale Bibellehre';
   const image = state.display?.image || t.imageUrl;
   const set = (art: { src: string; sizes: string; type: string }[]) => {
@@ -541,7 +542,7 @@ function audioDiag(el: HTMLAudioElement, token: number): void {
       } catch {
         /* ignorat */
       }
-      audioLog(`diag+${ms / 1000}s vol=${el.volume} mut=${el.muted} ready=${el.readyState} net=${el.networkState} ancora=${anchor && !anchor.paused ? 'canta' : 'oprita'} ms=${ms2} fx=${voiceFxState(el)}`, el);
+      audioLog(`diag+${ms / 1000}s vol=${el.volume} mut=${el.muted} ready=${el.readyState} net=${el.networkState} ancora=${anchor && !anchor.paused ? 'canta' : 'oprita'} ms=${ms2} fx=${voiceFxState(el)} muz=${LoopMusic.debug()}`, el);
     }, ms),
   );
 }
@@ -921,8 +922,13 @@ export const hub = {
       /* ignorat */
     }
     emit({ track: null, origin: null, playing: false, position: 0, duration: 0, background: false, restored: false, loading: false, buildPct: 0, sleep: null, error: false, history: [], list: [], listIndex: -1, listId: 'single', listTitle: '', listBack: false, ended: false, gap: false, closed });
+    // Fara asta, notificarea / ecranul de blocare ar ramane „pe Play" si ar continua sa numere minutele unei piese oprite.
     try {
-      navigator.mediaSession.metadata = null;
+      const ms = navigator.mediaSession;
+      ms.playbackState = 'none';
+      ms.metadata = null;
+      ms.setPositionState?.();
+      (['play', 'pause', 'stop', 'seekbackward', 'seekforward', 'seekto', 'nexttrack', 'previoustrack'] as const).forEach((a) => ms.setActionHandler(a, null));
     } catch {
       /* ignorat */
     }

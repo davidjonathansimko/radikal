@@ -18,12 +18,12 @@ export type ThemeFx = 'fade' | 'circle' | 'iris' | 'wipe' | 'wipeR' | 'curtain' 
 export type LangFx = 'shake' | 'fade' | 'blur' | 'rise' | 'none';
 export type MiniPlayerStyle = 'off' | 'bar' | 'pill' | 'card' | 'glass' | 'minimal' | 'line' | 'island' | 'equalizer' | 'outline' | 'tab' | 'ticket' | 'ticketglass' | 'disc';
 /** Fereastra care se deschide la atingerea playerului mic. */
-export type MiniSheetStyle = 'classic' | 'clear00' | 'clear' | 'deck' | 'deck2' | 'aura' | 'aura2' | 'auradeck' | 'thumb' | 'modern' | 'cover' | 'compact' | 'vinyl' | 'poster' | 'quiet' | 'split' | 'glass' | 'paper' | 'frost' | 'mist' | 'pearl' | 'smoke';
+export type MiniSheetStyle = 'classic' | 'clear00' | 'clear' | 'deck' | 'deck2' | 'aura' | 'aura2' | 'aura3' | 'auradeck' | 'auradeck2' | 'thumb' | 'modern' | 'cover' | 'compact' | 'vinyl' | 'poster' | 'quiet' | 'split' | 'glass' | 'paper' | 'frost' | 'mist' | 'pearl' | 'smoke';
 /** Efectul cu care se deschide fereastra playerului mic. */
 export type MiniSheetFx = 'none' | 'rise' | 'fade' | 'zoom' | 'blur' | 'spring' | 'curtain';
 
 /** Functii care se pornesc sau se opresc din admin; oprit = exact ca inainte. */
-export type UiToggleKey = 'queue' | 'resumePos' | 'sleepTimer' | 'offlineAudio' | 'hideInlinePlayer' | 'todayStreak' | 'todayListen' | 'searchSuggest' | 'seriesProgress' | 'calmEffects' | 'launcherInstant' | 'continueCard' | 'playbackSpeed' | 'searchPlay' | 'chapterProgress' | 'bookmarks' | 'screenGuard' | 'screenWatermark' | 'autoExpandPlayer' | 'keepScreenOn' | 'lockedGap';
+export type UiToggleKey = 'queue' | 'resumePos' | 'sleepTimer' | 'offlineAudio' | 'hideInlinePlayer' | 'todayStreak' | 'todayListen' | 'searchSuggest' | 'seriesProgress' | 'calmEffects' | 'launcherInstant' | 'continueCard' | 'playbackSpeed' | 'searchPlay' | 'chapterProgress' | 'bookmarks' | 'screenGuard' | 'screenWatermark' | 'autoExpandPlayer' | 'keepScreenOn' | 'lockedGap' | 'swipeHaptics';
 
 /** Pagina „Despre": povestea cinematografica de pana acum (`story`) sau un text scurt, linistit, scris de tine in admin (`short`). */
 export type AboutMode = 'story' | 'short';
@@ -229,6 +229,7 @@ export const UI_DEFAULTS: UiSettings = {
   autoExpandPlayer: true,
   keepScreenOn: true,
   lockedGap: false,
+  swipeHaptics: true,
 };
 
 export const APP_LAYOUTS: { id: AppLayout; title: string; text: string }[] = [
@@ -377,7 +378,9 @@ export const MINI_SHEETS: { id: MiniSheetStyle; title: string; text: string }[] 
   { id: 'deck2', title: 'Deck 2 (Deck, mai aerisit)', text: 'Ca Deck, dar sub titlul listei scrie discret și capitolul („KAPITEL 1”), iar comenzile stau puțin mai jos, cu bara de progres mai departe de zona unde derulezi lista, ca să nu o atingi din greșeală.' },
   { id: 'aura', title: 'Aura (nou)', text: 'Coperta mare pe fundal luminos din aceeași imagine, titlul mare, iar în loc de listă lungă: un șir orizontal de cărți (piesele capitolului) pe care le tragi cu degetul. Comenzile mari, fixe jos. Se simte ca un player de muzică modern, fără derulat fără sfârșit.' },
   { id: 'aura2', title: 'Aura 02 (Aura, totul pe un singur ecran)', text: 'Același design ca Aura, dar gândit să încapă pe un singur ecran: coperta mare se potrivește înălțimii telefonului, butonul spre mărturia scrisă stă în colțul din stânga sus, iar șirul de piese și „Ganze Liste” (cu o săgeată care se mișcă, ca să se vadă că se poate deschide) se văd fără derulat. Fără „Beenden” (ai ✕ și „înapoi”). Se adaptează și la tema luminoasă.' },
+  { id: 'aura3', title: 'Aura 03 (se încadrează singură, perfect)', text: 'Ca Aura 02, dar cu fereastra pe aproape tot ecranul și coperta care se mărește sau se micșorează singură, exact cât să încapă totul: copertă, capitole, șirul de piese (cea din mijloc puțin mai mare), „Ganze Liste” — niciodată ascuns sub bara de progres. Bara de progres e mai jos, departe de „Ganze Liste”. La glisarea pieselor telefonul vibrează fin. Adaptat la tema luminoasă și la cea întunecată.' },
   { id: 'auradeck', title: 'Aura DECK MIX (cea mai specială)', text: 'Aura + Deck 2 într-una: fundal luminos din coperta piesei, antet aerisit fix sus, capitolele ca pastile, titlul listei cu „KAPITEL …” dedesubt, un șir de cărți mari în care piesa curentă crește și celelalte se retrag, iar jos o bară de comenzi de sticlă, cu butonul Play înconjurat de un inel care arată cât s-a ascultat din piesă. Fără „Beenden”; „Ganze Liste” cu săgeată animată. Se adaptează la tema luminoasă.' },
+  { id: 'auradeck2', title: 'Aura Deck Mix 02 (se încadrează singură)', text: 'Aura Deck Mix așa cum îl știi, dar cărțile din șir se măresc sau se micșorează singure, cât să încapă totul pe ecran, inclusiv „Ganze Liste” (cu săgeata care se mișcă), fără să fie ascuns sub bara de comenzi. La glisare stânga-dreapta telefonul vibrează fin la fiecare piesă. Adaptat la tema luminoasă și la cea întunecată.' },
   { id: 'thumb', title: 'Degetul mare (nou)', text: 'Gândit pentru o singură mână: totul important e jos, la îndemâna degetului mare. Vezi doar piesa curentă și „Urmează” (următoarele 3); „Toată lista” se deschide doar dacă o ceri. Zero derulat inutil, zero frică de a atinge ceva greșit.' },
   { id: 'modern', title: 'Modern', text: 'Copertă mare la mijloc, titlu care se mișcă dacă e lung, buton spre articol, înainte/înapoi (ține apăsat = derulare), opțiuni de redare, lista cu imagini și categorii, apoi recomandate, ultimele și serii.' },
   { id: 'cover', title: 'Modern, fundal din copertă', text: 'La fel ca Modern, dar cu coperta încețoșată pe tot fundalul și text alb.' },
@@ -411,6 +414,7 @@ export const UI_TOGGLES: { key: UiToggleKey; group: string; title: string; text:
   { key: 'chapterProgress', group: 'Zeugnisse', title: 'Progres pe capitole', text: 'În cuprinsul Zeugnisse: o bifă discretă la mărturiile ascultate sau citite și „4 din 12” la fiecare capitol. Se ține minte doar pe telefonul cititorului.' },
   { key: 'bookmarks', group: 'Cititor', title: 'Marcaje și note: „Meine Stellen”', text: 'În articole și mărturii, lângă „Als Bild teilen” apare un semn de carte: cititorul salvează propoziția aleasă, apoi îi adaugă o notă privată. Lista apare doar în meniul „Mehr”, nu pe pagina principală. Totul rămâne pe telefonul lui, fără cont. Merge și cu „Text protejat”.' },
   { key: 'autoExpandPlayer', group: 'Ascultare', title: 'Playerul se deschide mare când pornești ceva', text: 'Când cititorul apasă Play la o rubrică, un capitol, o mărturie sau un blog, fereastra mare a playerului se deschide singură (se închide cu ✕ și rămâne bara mică). Oprit = pornește doar bara mică.' },
+  { key: 'swipeHaptics', group: 'Ascultare', title: 'Vibrație fină la glisarea pieselor (Aura 03, Aura Deck Mix)', text: 'Când cititorul trage șirul de piese stânga-dreapta, telefonul vibrează scurt la fiecare piesă care trece prin mijloc, ca un „clic” fizic. Merge doar pe telefoanele Android; pe iPhone browserul nu permite vibrația.' },
   { key: 'lockedGap', group: 'Ascultare', title: 'Pauză de 2 secunde între piese și cu ecranul blocat (experimental)', text: 'Cu ecranul deschis, între două piese din listă sunt 2 secunde de liniște. Cu ecranul blocat, piesele merg una după alta fără pauză, pentru că pe unele telefoane o pauză acolo făcea următoarea piesă să rămână mută. Bifat = pauza e și cu ecranul blocat. Dacă pierzi sunetul după ce o pornești, debifează.' },
   { key: 'keepScreenOn', group: 'Ascultare', title: 'Ecranul nu se stinge cât ascultă (ca la YouTube)', text: 'Cât timp rulează ceva și aplicația e deschisă pe ecran, telefonul nu mai stinge singur ecranul. La pauză se stinge normal; cu butonul de pornire poate fi blocat oricând, iar sunetul continuă.' },
   { key: 'screenGuard', group: 'Protecție', title: 'Protecție împotriva capturilor de ecran (doar pentru cititori, nu pentru admin)', text: 'Oprește tipărirea, ascunde pagina când apare PrintScreen sau când aplicația trece în fundal și blochează salvarea imaginilor. IMPORTANT: un site / o aplicație instalată din browser NU poate bloca complet captura de ecran făcută cu butoanele telefonului; asta se poate doar într-o aplicație Android nativă. Adminul nu e afectat.' },
@@ -589,6 +593,7 @@ function normalize(v: Partial<UiSettings> | null | undefined): UiSettings {
     autoExpandPlayer: o.autoExpandPlayer !== false,
     keepScreenOn: o.keepScreenOn !== false,
     lockedGap: o.lockedGap === true,
+    swipeHaptics: o.swipeHaptics !== false,
   };
 }
 

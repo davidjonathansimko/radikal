@@ -51,6 +51,17 @@ describe('muzica de fundal la Zeugnisse', () => {
     expect(instances[0].volume).toBeCloseTo(0.2);
   });
 
+  it('volumul ales se schimba pe loc, cat canta melodia', () => {
+    const { rerender } = render(<TestimonyMusic />);
+    expect(instances[0].volume).toBeCloseTo(0.2);
+    settings = { testMusic: { ...music, volume: 70 } };
+    rerender(<TestimonyMusic />);
+    expect(instances[0].volume).toBeCloseTo(0.7);
+    settings = { testMusic: { ...music, volume: 5 } };
+    rerender(<TestimonyMusic />);
+    expect(instances[0].volume).toBeCloseTo(0.05);
+  });
+
   it('se opreste pe loc cand vocea se opreste (pauza, X, sfarsit)', () => {
     const { rerender } = render(<TestimonyMusic />);
     hubState = { ...hubState, playing: false };

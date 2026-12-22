@@ -1,31 +1,105 @@
 // Melodie de fundal care curge fara tresariri: cand se apropie sfarsitul, urmatoarea trecere incepe deja si se amesteca lin cu ea
 // (nu se opreste si reporneste brusc). La melodii foarte scurte sau cu durata necunoscuta se foloseste bucla obisnuita a browserului.
+//
+// Volumul: pe unele telefoane `element.volume` e ignorat de browser (muzica se aude la acelasi nivel oricat ai seta). De aceea volumul
+// trece printr-un GainNode (Web Audio), care merge peste tot. Daca sursa nu poate fi citita asa (CORS) sau Web Audio lipseste,
+// se foloseste `element.volume`, ca inainte.
 
 const TICK_MS = 50;
 const MIN_LEN_FOR_CROSSFADE = 8;
 
+type Gained = HTMLAudioElement & { __gain?: GainNode };
+
+let sharedCtx: AudioContext | null = null;
+function audioCtx(): AudioContext | null {
+  if (sharedCtx) return sharedCtx;
+  if (typeof window === 'undefined') return null;
+  const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) return null;
+  try {
+    sharedCtx = new Ctor();
+    // La revenirea in aplicatie contextul (pus pe pauza de telefon) se reporneste.
+    document.addEventListener('visibilitychange', () => {
+      if (sharedCtx?.state === 'suspended') void sharedCtx.resume().catch(() => {});
+    });
+  } catch {
+    sharedCtx = null;
+  }
+  return sharedCtx;
+}
+
+let lastEngine: LoopMusic | null = null;
+
 export class LoopMusic {
-  private a: HTMLAudioElement | null = null;
-  private b: HTMLAudioElement | null = null;
-  private cur: HTMLAudioElement | null = null;
+  private a: Gained | null = null;
+  private b: Gained | null = null;
+  private cur: Gained | null = null;
   private url = '';
   private vol = 0.15;
   private master = 1;
   private masterTarget = 1;
   private masterRate = 1;
   private timer = 0;
-  private xf: { from: HTMLAudioElement; to: HTMLAudioElement; t0: number; dur: number } | null = null;
+  private useGain = true;
+  private xf: { from: Gained; to: Gained; t0: number; dur: number } | null = null;
+
+  constructor() {
+    lastEngine = this;
+  }
+
+  /** Pentru jurnalul playerului: cum se regleaza volumul si cat e acum. */
+  static debug(): string {
+    const e = lastEngine;
+    if (!e || !e.cur) return 'fara';
+    const g = e.cur.__gain;
+    return `${g ? 'gain' : 'elem'} v=${(g ? g.gain.value : e.cur.volume).toFixed(2)} ctx=${sharedCtx?.state ?? '-'}`;
+  }
 
   get running(): boolean {
     return Boolean(this.cur && !this.cur.paused);
   }
 
-  private make(): HTMLAudioElement {
-    const el = new Audio(this.url);
+  private setVol(el: Gained, v: number): void {
+    const g = el.__gain;
+    if (g) g.gain.value = v;
+    else el.volume = v;
+  }
+
+  private make(): Gained {
+    const el = new Audio() as Gained;
+    const ctx = this.useGain ? audioCtx() : null;
+    if (ctx) el.crossOrigin = 'anonymous';
+    el.src = this.url;
     el.preload = 'auto';
     el.loop = false;
-    el.volume = 0;
+    if (ctx) {
+      try {
+        const g = ctx.createGain();
+        g.gain.value = 0;
+        ctx.createMediaElementSource(el).connect(g);
+        g.connect(ctx.destination);
+        el.__gain = g;
+        el.volume = 1;
+        // Sursa fara CORS nu poate trece prin Web Audio: revenim la `element.volume`.
+        el.addEventListener?.('error', () => this.fallback());
+      } catch {
+        el.volume = 0;
+      }
+    } else {
+      el.volume = 0;
+    }
     return el;
+  }
+
+  private fallback(): void {
+    if (!this.useGain) return;
+    this.useGain = false;
+    const was = this.running;
+    const url = this.url;
+    this.dispose();
+    this.url = '';
+    this.setSource(url);
+    if (was) this.start(0.3);
   }
 
   /** Alege melodia; daca e alta decat cea de pana acum, se reia de la inceput. */
@@ -59,6 +133,7 @@ export class LoopMusic {
       this.masterTarget = 1;
     }
     this.apply();
+    if (sharedCtx?.state === 'suspended') void sharedCtx.resume().catch(() => {});
     if (el.paused) void el.play().catch(() => {});
     this.ensureTimer();
   }
@@ -70,12 +145,19 @@ export class LoopMusic {
     this.xf = null;
     this.a?.pause();
     this.b?.pause();
-    if (this.a) this.a.volume = 0;
-    if (this.b) this.b.volume = 0;
+    if (this.a) this.setVol(this.a, 0);
+    if (this.b) this.setVol(this.b, 0);
   }
 
   dispose(): void {
     this.stop();
+    for (const el of [this.a, this.b]) {
+      try {
+        el?.__gain?.disconnect();
+      } catch {
+        /* ignorat */
+      }
+    }
     this.a = null;
     this.b = null;
     this.cur = null;
@@ -91,10 +173,10 @@ export class LoopMusic {
     const base = this.vol * this.master;
     if (this.xf) {
       const p = Math.min(1, (Date.now() - this.xf.t0) / this.xf.dur);
-      this.xf.from.volume = base * (1 - p);
-      this.xf.to.volume = base * p;
+      this.setVol(this.xf.from, base * (1 - p));
+      this.setVol(this.xf.to, base * p);
     } else {
-      this.cur.volume = base;
+      this.setVol(this.cur, base);
     }
   }
 
@@ -108,7 +190,7 @@ export class LoopMusic {
       if (Date.now() - this.xf.t0 >= this.xf.dur) {
         this.xf.from.pause();
         this.xf.from.currentTime = 0;
-        this.xf.from.volume = 0;
+        this.setVol(this.xf.from, 0);
         this.cur = this.xf.to;
         this.xf = null;
       }
@@ -128,7 +210,7 @@ export class LoopMusic {
           const next = cur === this.a ? this.b : this.a;
           if (next) {
             next.currentTime = 0;
-            next.volume = 0;
+            this.setVol(next, 0);
             void next.play().catch(() => {});
             this.xf = { from: cur, to: next, t0: Date.now(), dur: Math.max(300, (d - cur.currentTime) * 1000) };
           }

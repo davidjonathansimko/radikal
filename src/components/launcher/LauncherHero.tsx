@@ -201,10 +201,15 @@ export default function LauncherHero({ verse, reference, enabledPages, instant, 
       if (!raf) raf = requestAnimationFrame(apply);
     };
     const onResize = () => {
+      // Pe telefon bara browserului se ascunde / apare la derulare si schimba doar inaltimea: re-masurarea de atunci muta titlul inapoi
+      // si inainte („tremur" milimetric). Contează doar schimbarea latimii (rotire, redimensionare).
+      if (window.innerWidth === lastW) return;
+      lastW = window.innerWidth;
       measure();
       apply();
     };
 
+    let lastW = window.innerWidth;
     measure();
     apply();
     if (restoring.current) fly.style.opacity = '0';
@@ -212,7 +217,10 @@ export default function LauncherHero({ verse, reference, enabledPages, instant, 
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize);
     // Fonturile si animatia de intrare pot muta titlul dupa prima masurare.
-    const t = window.setTimeout(onResize, 900);
+    const t = window.setTimeout(() => {
+      lastW = -1;
+      onResize();
+    }, 900);
     return () => {
       window.clearTimeout(t);
       if (raf) cancelAnimationFrame(raf);

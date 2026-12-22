@@ -16,9 +16,11 @@ type Props = Omit<React.ComponentProps<typeof Link>, 'href'> & {
   href: string;
   /** Alta potrivire decat adresa exacta (ex. „lista unui articol"). */
   match?: (path: string) => boolean;
+  /** Pornind de pe o pagina care incepe cu acest prefix (ex. „/admin"), daca tinta nu e in istoric se inlocuieste intrarea, nu se adauga una: „inapoi" nu te mai duce in pagina parasita. */
+  replaceFrom?: string;
 };
 
-export default function UpLink({ href, match, onClick, ...rest }: Props) {
+export default function UpLink({ href, match, replaceFrom, onClick, ...rest }: Props) {
   const router = useRouter();
 
   return (
@@ -39,6 +41,9 @@ export default function UpLink({ href, match, onClick, ...rest }: Props) {
           window.setTimeout(() => {
             if (window.location.pathname + window.location.search === before) router.push(href);
           }, 700);
+        } else if (replaceFrom && window.location.pathname.startsWith(replaceFrom)) {
+          e.preventDefault();
+          router.replace(href);
         }
       }}
     />

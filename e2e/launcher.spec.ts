@@ -452,7 +452,7 @@ test('player mic: „Deck” — antet fix sus si comenzi fixe jos', async ({ pa
   await expect(page.getByTestId('pinned-controls').getByRole('button', { name: 'Play/Pause' })).toBeVisible();
 });
 
-for (const [v, id, pinned] of [['deck2', 'deck-title', true], ['aura', 'aura-title', true], ['aura2', 'aura-title', true], ['auradeck', 'aura-title', true], ['thumb', 'thumb-title', true], ['clear00', 'clear-title', false]] as const) {
+for (const [v, id, pinned] of [['deck2', 'deck-title', true], ['aura', 'aura-title', true], ['aura2', 'aura-title', true], ['auradeck', 'aura-title', true], ['aura3', 'aura-title', true], ['auradeck2', 'aura-title', true], ['thumb', 'thumb-title', true], ['clear00', 'clear-title', false]] as const) {
   test(`player mic: varianta „${v}” se deschide cu titlul piesei${pinned ? ' si comenzi fixe jos' : ', fara comenzi fixe'}`, async ({ page }) => {
     await setup(page, 'launcher', { miniPlayer: 'bar', miniPlayerSheet: v });
     await page.addInitScript((t) => localStorage.setItem('radikalAudioLast', JSON.stringify(t)), lastTrack);
@@ -491,6 +491,9 @@ test('player mic: dupa inchiderea ferestrei cu ✕, pagina ramane unde era (nu s
   await page.addInitScript((t) => localStorage.setItem('radikalAudioLast', JSON.stringify(t)), lastTrack);
   await page.goto('/blogs');
   await expect(page.locator('[data-tour="mini-player"]')).toBeVisible();
+  // Pagina isi incarca listele dupa hidratare si isi reface continutul: asteptam sa se linisteasca, altfel elementul adaugat dispare.
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(800);
   await page.evaluate(() => {
     const d = document.createElement('div');
     d.style.height = '4000px';
