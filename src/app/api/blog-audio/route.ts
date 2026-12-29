@@ -53,7 +53,7 @@ function internalHeaders(request: NextRequest): Record<string, string> {
   return headers;
 }
 const MAX_CHUNK_CHARS = 1500; // sub limita de 2000 a rutei /api/tts
-const TTS_PARALLEL = 5;
+const TTS_PARALLEL = 3;
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const serviceKey =
@@ -341,6 +341,7 @@ export async function POST(request: NextRequest) {
           contentType,
           // Fisierul se descarca si se asculta in casti: cea mai buna calitate de la Google.
           hifi: true,
+          fresh: body?.force === true,
         }),
       });
 
@@ -362,6 +363,13 @@ export async function POST(request: NextRequest) {
       const data = await res.json();
       if (!data?.audioContent) {
         return NextResponse.json({ error: 'Google nu a returnat audio.' }, { status: 502 });
+      }
+      // Fara pauze reale (Google a fost aglomerat): nu salvam un audio care ar ignora pauzele si virgulele tale. Incearca din nou peste un minut.
+      if (data.degraded) {
+        return NextResponse.json(
+          { error: `Google a fost aglomerat la bucata ${parts.length + 1} din ${chunks.length}: vocea ar fi ignorat pauzele și virgulele. Nu s-a salvat nimic; încearcă din nou peste un minut.` },
+          { status: 503 },
+        );
       }
       parts.push(Buffer.from(data.audioContent, 'base64'));
     }

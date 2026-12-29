@@ -74,6 +74,8 @@ export default function BlogAudioGenerator({
   const [selected, setSelected] = useState<string[]>([language]);
   const [openLang, setOpenLang] = useState<string>(language);
   const [busy, setBusy] = useState(false);
+  /** Regenerare chiar daca textul e neschimbat (ocoleste si memoria de voce): pentru audio facut gresit. */
+  const [force, setForce] = useState(false);
   const [progress, setProgress] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -239,6 +241,7 @@ export default function BlogAudioGenerator({
               language: code,
               sourceLanguage: own ? code : language,
               dynamic,
+              force,
             }),
           });
           const data = await res.json();
@@ -256,7 +259,7 @@ export default function BlogAudioGenerator({
       setBusy(false);
       setProgress('');
     }
-  }, [slug, title, text, language, charCount, totalChars, totalRequests, selected, scripts, getToken, refresh, dynamic]);
+  }, [slug, title, text, language, charCount, totalChars, totalRequests, selected, scripts, getToken, refresh, dynamic, force]);
 
   // --- Stergere ------------------------------------------------------
   const remove = useCallback(
@@ -450,6 +453,13 @@ export default function BlogAudioGenerator({
         </button>
       </div>
 
+      <label className="mb-2 flex cursor-pointer items-start gap-2 text-xs text-white/70">
+        <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} disabled={busy} className="mt-0.5" />
+        <span>
+          Regenerează chiar dacă textul e neschimbat
+          <span className="block text-[11px] text-white/45">Folosește-o dacă audio-ul deja generat ignoră pauzele sau virgulele. Consumă caractere de la Google, ca o generare nouă.</span>
+        </span>
+      </label>
       <button
         type="button"
         onClick={generate}

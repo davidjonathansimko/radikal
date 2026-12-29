@@ -253,7 +253,7 @@ async function synthesizeWithPauses(text: string, language: string, speakingRate
   const clips = new Array(units.length) as ReturnType<typeof trimClip>[];
   let next = 0;
   await Promise.all(
-    Array.from({ length: Math.min(6, units.length) }, async () => {
+    Array.from({ length: Math.min(3, units.length) }, async () => {
       for (;;) {
         const i = next++;
         if (i >= units.length) return;
@@ -277,8 +277,9 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { text, language = 'de', speakingRate = 0.9, blogSlug = null, blogTitle = null, hifi = false, contentType = null } = body;
+    const { text, language = 'de', speakingRate = 0.9, blogSlug = null, blogTitle = null, hifi = false, contentType = null, fresh = false } = body;
     const voiceGender = 'male'; // Always use male voice
+    let degraded = false;
 
     if (!text || typeof text !== 'string') {
       return NextResponse.json({ error: 'Text is required' }, { status: 400 });
@@ -294,7 +295,8 @@ export async function POST(request: NextRequest) {
     const cacheKey = generateCacheKey(truncatedText, language, voiceGender, speakingRate, voiceConfig.name || '', hifi);
     
     // Layer 1: In-memory cache (fastest — same server instance)
-    const memoryCached = getFromMemoryCache(cacheKey);
+    // `fresh` (regenerare ceruta de admin): se ocoleste memoria, ca sa nu se refoloseasca un audio facut gresit.
+    const memoryCached = fresh ? null : getFromMemoryCache(cacheKey);
     if (memoryCached) {
       console.log('[TTS Cache] ✅ HIT (memory) — saved Google API call');
       return NextResponse.json({
@@ -307,7 +309,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Layer 2: Supabase DB cache (persists across deploys & server restarts)
-    const dbCached = await getFromSupabaseCache(cacheKey);
+    const dbCached = fresh ? null : await getFromSupabaseCache(cacheKey);
     if (dbCached) {
       console.log('[TTS Cache] ✅ HIT (supabase) — saved Google API call');
       // Also populate memory cache for next request
@@ -376,14 +378,18 @@ export async function POST(request: NextRequest) {
     };
 
     // Pasul 011126: intai incercam varianta cu pauze reale; daca esueaza, cadem pe cererea simpla de mai jos.
-    try {
-      const piped = await synthesizeWithPauses(truncatedText, language, Math.max(0.5, speakingRate * SIMPLE_PLAY_PACE), apiKey);
-      setMemoryCache(cacheKey, piped, blogSlug);
-      saveToSupabaseCache(cacheKey, piped, language, voiceGender, blogSlug, blogTitle, contentType).catch(() => {});
-      return NextResponse.json({ audioContent: piped, voiceName: voiceConfig.name, languageCode: voiceConfig.languageCode, cached: false });
-    } catch (e) {
-      console.warn('[TTS] pauses pipeline failed, using single request:', e instanceof Error ? e.message : e);
+    // O singura cerere simpla NU respecta pauzele tale si sare peste virgule, deci inainte de a ajunge acolo mai incercam o data.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const piped = await synthesizeWithPauses(truncatedText, language, Math.max(0.5, speakingRate * SIMPLE_PLAY_PACE), apiKey);
+        setMemoryCache(cacheKey, piped, blogSlug);
+        saveToSupabaseCache(cacheKey, piped, language, voiceGender, blogSlug, blogTitle, contentType).catch(() => {});
+        return NextResponse.json({ audioContent: piped, voiceName: voiceConfig.name, languageCode: voiceConfig.languageCode, cached: false });
+      } catch (e) {
+        console.warn(`[TTS] pauses pipeline failed (attempt ${attempt + 1}):`, e instanceof Error ? e.message : e);
+      }
     }
+    degraded = true;
 
     let response = await synthesize(voiceConfig, hifi);
 
@@ -449,14 +455,14 @@ export async function POST(request: NextRequest) {
 
     const data = await response.json();
     const audioContent = data.audioContent;
-    
-    // ===== SAVE TO CACHE: Store audio for future requests =====
-    // Layer 1: Memory cache
-    setMemoryCache(cacheKey, audioContent, blogSlug);
-    // Layer 2: Supabase DB (async — don't wait for it to return response faster)
-    saveToSupabaseCache(cacheKey, audioContent, language, voiceGender, blogSlug, blogTitle, contentType).catch(() => {});
 
-    console.log('[TTS Cache] 💾 SAVED to cache — next request will be instant');
+    // Varianta simpla (fara pauze reale) NU se pastreaza in memorie: altfel ar fi refolosita la nesfarsit, chiar dupa ce textul e corectat.
+    if (!degraded) {
+      // ===== SAVE TO CACHE: Store audio for future requests =====
+      setMemoryCache(cacheKey, audioContent, blogSlug);
+      saveToSupabaseCache(cacheKey, audioContent, language, voiceGender, blogSlug, blogTitle, contentType).catch(() => {});
+      console.log('[TTS Cache] 💾 SAVED to cache — next request will be instant');
+    }
 
     // Return the base64 audio content
     // Google returns: { audioContent: "base64-encoded-mp3-data" }
@@ -465,6 +471,7 @@ export async function POST(request: NextRequest) {
       voiceName: voiceConfig.name,
       languageCode: voiceConfig.languageCode,
       cached: false,
+      degraded,
     });
 
   } catch (error) {

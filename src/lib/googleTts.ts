@@ -55,12 +55,12 @@ async function call(voice: Voice, text: string, speakingRate: number, apiKey: st
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** WAV (LINEAR16, 24 kHz) pentru un text scurt. Reincearca la cota depasita sau eroare de retea. */
+/** WAV (LINEAR16, 24 kHz) pentru un text scurt. Reincearca la cota depasita (cu asteptare lunga) sau eroare de retea. */
 export async function synthesizeWav(text: string, language: string, speakingRate: number, apiKey: string): Promise<Buffer> {
   const profile = PROFILES[language] ?? PROFILES.de;
   let voice = profile.main;
   let lastError = '';
-  for (let attempt = 0; attempt < 5; attempt++) {
+  for (let attempt = 0; attempt < 6; attempt++) {
     try {
       const res = await call(voice, text, speakingRate, apiKey);
       if (res.ok) {
@@ -77,7 +77,8 @@ export async function synthesizeWav(text: string, language: string, speakingRate
     } catch (e) {
       lastError = e instanceof Error ? e.message : 'retea';
     }
-    await sleep(800 * (attempt + 1) ** 2);
+    // Cota pe minut: asteptam din ce in ce mai mult (1,5 / 3 / 6 / 12 / 20 s), nu renuntam repede.
+    await sleep(Math.min(20000, 1500 * 2 ** attempt));
   }
   throw new Error(lastError || 'sinteza a esuat');
 }
