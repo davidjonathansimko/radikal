@@ -48,14 +48,12 @@ describe('pauze', () => {
     expect(long.units[0].pauseMs).toBeGreaterThan(120);
   });
 
-  it('virgula dupa o propozitie mai lunga si „:” dupa un titlu scurt au pauze reale (nu ramân pe seama vocii)', () => {
+  it('virgulele dintr-o propozitie obisnuita NU o sparg (altfel suna sacadat); „:” dupa un titlu scurt are pauza reala', () => {
     const title = splitUnits('„Ob sie jetzt auf mich hören oder nicht“: wenn die Botschaft nicht ankommt... [pauză 0,3s]');
     expect(title.units.length).toBe(2);
-    expect(title.units[0].pauseMs).toBeGreaterThanOrEqual(420);
-    const s = splitUnits('Diese Botschaft war ein strenges Urteil des Herrn über diese Familie, da sie nicht auf dem geistlichen Niveau geblieben war, das Gott vorgesehen hatte.');
-    expect(s.units.length).toBe(3);
-    expect(unitSpeechInput(s.units[0]).endsWith(',')).toBe(true);
-    expect(s.units[0].pauseMs).toBeGreaterThanOrEqual(280);
+    expect(title.units[0].pauseMs).toBeGreaterThanOrEqual(380);
+    const incidental = splitUnits('Zunächst einmal spiegelt dieser Ausdruck das, übrigens berechtigte, Staunen eines jeden Menschen wider, der der Herrlichkeit Gottes begegnet.');
+    expect(incidental.units.length).toBe(1);
     expect(splitUnits('Er dachte, dass nichts geschehen sei.').units.length).toBe(1);
   });
 

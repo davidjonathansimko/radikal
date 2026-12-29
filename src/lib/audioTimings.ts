@@ -42,8 +42,8 @@ const COMMA = /[,\u2014\u2013]["\u00BB\u201D')\]]*$/;
 const DASH_TOKEN = /^[-\u2010-\u2015\u2212]+$/;
 
 // Pauzele dintre propozitii (ms). Un paragraf nou (rand gol) are cea mai lunga pauza.
-// Virgula si „:" / „;" au pauze reale, bine auzite (nu ramanem doar pe ce face vocea singura, care uneori le sare).
-const PAUSE = { paragraph: 950, ellipsis: 560, exclaim: 520, end: 480, semi: 420, comma: 280, none: 120 };
+// Virgula si „:" / „;" au pauze reale la capatul fragmentelor taiate; intre virgulele din interiorul unui fragment pauza o face vocea.
+const PAUSE = { paragraph: 950, ellipsis: 560, exclaim: 520, end: 480, semi: 380, comma: 200, none: 120 };
 
 function pauseFor(lastWord: string, paragraphEnd: boolean): number {
   if (paragraphEnd) return PAUSE.paragraph;
@@ -56,10 +56,10 @@ function pauseFor(lastWord: string, paragraphEnd: boolean): number {
 }
 
 const MIN_WORDS = 3;
-// La virgula se taie de la 7 cuvinte (inainte 16): vocea Chirp sare adesea peste virgule, iar o pauza reala (~280 ms) o face sigura.
-// Fragmentul se trimite cu virgula la capat, deci intonatia ramane „continua". Doua puncte / punct si virgula taie mai devreme (3 cuvinte),
-// ca un titlu urmat de „:" sa nu se citeasca legat de ce urmeaza.
-const CLAUSE_WORDS = 7;
+// Virgula NU taie fragmentul decat la propozitii lungi (16 cuvinte): o taietura la fiecare virgula (7 cuvinte) suna sacadat, mai ales la
+// incidentale („das, übrigens berechtigte, Staunen"). Intre virgule vocea Chirp face singura pauza naturala, in interiorul aceleiasi cereri.
+// Doua puncte / punct si virgula taie mai devreme (3 cuvinte), ca un titlu urmat de „:" sa nu se citeasca legat de ce urmeaza.
+const CLAUSE_WORDS = 16;
 const SEMI_WORDS = 3;
 const DASH_WORDS = 8;
 const MAX_WORDS = 34;
