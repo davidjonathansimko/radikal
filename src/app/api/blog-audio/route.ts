@@ -24,6 +24,8 @@ import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import { splitUnits, unitSpeechInput, pcmFromWav, trimClip, assemble, encodeMp3, type AudioTimings, type Clip } from '@/lib/audioTimings';
 import { synthesizeWav } from '@/lib/googleTts';
+import { allowedVoice } from '@/lib/ttsVoices';
+import { persistTtsUsage, readTtsUsage } from '@/lib/ttsUsage';
 import { speechText, pauseMarkRegex } from '@/lib/speechText';
 
 // Generarea cere zeci de cereri scurte catre Google + codare MP3.
@@ -48,6 +50,9 @@ function internalHeaders(request: NextRequest): Record<string, string> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   const cookie = request.headers.get('cookie');
   if (cookie) headers.cookie = cookie;
+  // Dovada ca cererea porneste de la admin (pentru marturii, /api/tts genereaza doar la cererea adminului).
+  const auth = request.headers.get('authorization');
+  if (auth) headers.authorization = auth;
   const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
   if (bypass) headers['x-vercel-protection-bypass'] = bypass;
   return headers;
@@ -112,6 +117,15 @@ function hashText(text: string, language: string) {
 // Public: il foloseste modalul „Play Blog".
 // ---------------------------------------------------------------------
 export async function GET(request: NextRequest) {
+  // Consumul lunar de caractere pe tip de voce (doar admin): ?usage=1
+  if (request.nextUrl.searchParams.get('usage')) {
+    const adb = admin();
+    const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
+    if (!adb || !token) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    const { data: u } = await adb.auth.getUser(token);
+    if ((u?.user?.app_metadata as { role?: string } | undefined)?.role !== 'admin') return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    return NextResponse.json({ usage: await readTtsUsage(adb) });
+  }
   const slug = request.nextUrl.searchParams.get('slug');
   const language = request.nextUrl.searchParams.get('language') || 'de';
 
@@ -195,6 +209,8 @@ export async function POST(request: NextRequest) {
   const contentType: string = body?.contentType === 'marturie' ? 'marturie' : 'blog';
   const rawText: string = (body?.text || '').trim();
   const speakingRate: number = typeof body?.speakingRate === 'number' ? body.speakingRate : 1.0;
+  // Vocea aleasa din admin pentru acest audio (doar nume permise, de barbat); gol = cea implicita.
+  const voiceName = allowedVoice(language, body?.voice);
 
   if (!slug || !rawText) {
     return NextResponse.json({ error: 'Lipsesc `slug` sau `text`.' }, { status: 400 });
@@ -242,7 +258,8 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const textHash = hashText(text, language);
+  // Cu o voce aleasa, hash-ul difera: la fel de text, alta voce => se regenereaza (fara voce aleasa hash-ul ramane ca inainte).
+  const textHash = hashText(voiceName ? `${text}|voice:${voiceName}` : text, language);
   // Continut DINAMIC => audio cu momentele exacte ale cuvintelor. Static => fisier simplu, ca inainte.
   const dynamicMode = body?.dynamic === true;
   // ---- 3) Daca textul este NESCHIMBAT, nu regeneram nimic -----------
@@ -300,7 +317,7 @@ export async function POST(request: NextRequest) {
           const i = next++;
           if (i >= units.length) return;
           try {
-            const wav = await synthesizeWav(speechText(unitSpeechInput(units[i]), language), language, speakingRate, apiKey);
+            const wav = await synthesizeWav(speechText(unitSpeechInput(units[i]), language), language, speakingRate, apiKey, voiceName);
             clips[i] = trimClip(pcmFromWav(wav));
           } catch (e) {
             failure = `Generarea vocii a eșuat la fragmentul ${i + 1} din ${units.length}: ${e instanceof Error ? e.message : 'eroare'}`;
@@ -308,7 +325,10 @@ export async function POST(request: NextRequest) {
         }
       }),
     );
-    if (failure) return NextResponse.json({ error: failure }, { status: 502 });
+    if (failure) {
+      await persistTtsUsage(db);
+      return NextResponse.json({ error: failure }, { status: 502 });
+    }
 
     const built = assemble(units, clips);
     merged = encodeMp3(built.pcm);
@@ -342,6 +362,7 @@ export async function POST(request: NextRequest) {
           // Fisierul se descarca si se asculta in casti: cea mai buna calitate de la Google.
           hifi: true,
           fresh: body?.force === true,
+          voiceName,
         }),
       });
 
@@ -379,6 +400,7 @@ export async function POST(request: NextRequest) {
   }
 
   // ---- 5) Urcam in Storage (mp3 + momentele cuvintelor) --------------
+  await persistTtsUsage(db);
   const path = `${slug}/${language}.mp3`;
   const { error: uploadError } = await db.storage.from(BUCKET).upload(path, merged, {
     contentType: 'audio/mpeg',

@@ -240,6 +240,23 @@ describe('Hörliste: lista activa, next / previous, fereastra de 3', () => {
     }
   });
 
+  it('o marturie fara audio pregenerat NU se genereaza live: playerul arata „lipseste” si nu porneste nimic', async () => {
+    const { loadSpeechText } = jest.requireMock('@/lib/blogSpeech') as { loadSpeechText: jest.Mock };
+    const f = global.fetch as jest.Mock;
+    f.mockImplementation((url: string) => Promise.resolve({ json: () => Promise.resolve(String(url).includes('client-error') ? {} : { audioUrl: null }) }));
+    try {
+      const m = { slug: 'm-fara', audioSlug: 'm-fara', rawSlug: 'fara', table: 'testimonies', lang: 'de', title: 'Fara audio', href: '/marturii/m/fara' } as HubTrack;
+      await hub.playBlog(m);
+      await flush();
+      expect(hub.getState().error).toBe(true);
+      expect(hub.getState().missing).toBe(true);
+      expect(loadSpeechText).not.toHaveBeenCalled();
+      expect(f.mock.calls.some((c) => String(c[0]).includes('/api/client-error'))).toBe(true);
+    } finally {
+      f.mockImplementation(() => Promise.resolve({ json: () => Promise.resolve({ audioUrl: 'http://x/a.mp3' }) }));
+    }
+  });
+
   it('X pe player lasa „urechea” R.; atingerea o readuce pe pauza, in aceeasi lista si piesa', async () => {
     await hub.playFrom('c', four, 1);
     hub.stop();

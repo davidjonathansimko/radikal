@@ -23,6 +23,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase';
 import { buildAudioFileName } from '@/lib/audioFilename';
 import VoiceScriptEditor, { type VoiceScriptHandle } from '@/components/admin/VoiceScriptEditor';
+import { VOICE_OPTIONS, VOICE_TIER_INFO, tierOfName, usagePct, type TtsUsage, type VoiceLang, type VoiceTier } from '@/lib/ttsVoices';
 
 interface BlogAudioGeneratorProps {
   slug: string;
@@ -76,6 +77,9 @@ export default function BlogAudioGenerator({
   const [busy, setBusy] = useState(false);
   /** Regenerare chiar daca textul e neschimbat (ocoleste si memoria de voce): pentru audio facut gresit. */
   const [force, setForce] = useState(false);
+  /** Vocea aleasa pentru fiecare limba (gol = implicita). Se aplica doar la generarea de acum. */
+  const [voices, setVoices] = useState<Record<string, string>>({});
+  const [usage, setUsage] = useState<TtsUsage | null>(null);
   const [progress, setProgress] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -182,6 +186,24 @@ export default function BlogAudioGenerator({
     );
   };
 
+  // --- Consumul lunar de caractere (avertisment la cota gratuita) ----
+  const loadUsage = useCallback(async () => {
+    try {
+      const token = await getToken();
+      const res = await fetch('/api/blog-audio?usage=1', { headers: { Authorization: `Bearer ${token}` } });
+      const d = await res.json();
+      if (res.ok && d?.usage) setUsage(d.usage as TtsUsage);
+    } catch {
+      /* nu conteaza */
+    }
+  }, [getToken]);
+  useEffect(() => {
+    void loadUsage();
+  }, [loadUsage]);
+
+  /** Tipul vocii (si cota lui) pentru o limba, dupa alegerea ta. */
+  const tierFor = (code: string): VoiceTier => tierOfName(voices[code] ?? '');
+
   // --- Generare ------------------------------------------------------
   const generate = useCallback(async () => {
     setError('');
@@ -200,12 +222,24 @@ export default function BlogAudioGenerator({
       return;
     }
 
-    const names = selected.map((c) => `${LANGS.find((l) => l.code === c)?.name ?? c}${scripts[c]?.trim() ? ' (textul tău)' : ''}`).join(', ');
+    const names = selected.map((c) => `${LANGS.find((l) => l.code === c)?.name ?? c}${scripts[c]?.trim() ? ' (textul tău)' : ''}${voices[c] ? ` · ${voices[c]}` : ''}`).join(', ');
+    // Cota gratuita e separata pe tip de voce: avertizam daca aceasta generare o depaseste (si cat ar costa).
+    const need: Record<VoiceTier, number> = { chirp: 0, studio: 0, neural: 0 };
+    selected.forEach((c) => {
+      need[tierOfName(voices[c] ?? '')] += charsFor(c);
+    });
+    const warnings = (Object.keys(need) as VoiceTier[])
+      .filter((t) => need[t] > 0 && usage && usage[t] + need[t] > VOICE_TIER_INFO[t].freePerMonth)
+      .map((t) => {
+        const over = Math.max(0, usage![t] + need[t] - VOICE_TIER_INFO[t].freePerMonth);
+        return `⚠ ${VOICE_TIER_INFO[t].title}: ${usage![t].toLocaleString('ro-RO')} + ${need[t].toLocaleString('ro-RO')} depășește cota gratuită de ${VOICE_TIER_INFO[t].freePerMonth.toLocaleString('ro-RO')} pe lună. Aprox. ${((over / 1e6) * VOICE_TIER_INFO[t].usdPerMillion).toFixed(2)} USD de plătit.`;
+      });
     const ok = window.confirm(
       `Se va genera vocea pentru „${title || slug}".\n\n` +
         `Limbi: ${names}\n` +
         `Caractere: ${totalChars.toLocaleString('ro-RO')}\n` +
         `Cereri către Google: ${totalRequests}\n\n` +
+        (warnings.length ? `${warnings.join('\n')}\n\n` : '') +
         `Se face O SINGURĂ DATĂ. După aceea, toți cititorii ascultă fișierul ` +
         `salvat, fără niciun cost suplimentar.\n\nContinui?`,
     );
@@ -242,6 +276,7 @@ export default function BlogAudioGenerator({
               sourceLanguage: own ? code : language,
               dynamic,
               force,
+              voice: voices[code] || undefined,
             }),
           });
           const data = await res.json();
@@ -255,11 +290,12 @@ export default function BlogAudioGenerator({
       if (done.length) setMessage(`Gata: ${done.join(', ')}.`);
       if (failed.length) setError(failed.join(' · '));
       await refresh();
+      void loadUsage();
     } finally {
       setBusy(false);
       setProgress('');
     }
-  }, [slug, title, text, language, charCount, totalChars, totalRequests, selected, scripts, getToken, refresh, dynamic, force]);
+  }, [slug, title, text, language, charCount, totalChars, totalRequests, selected, scripts, getToken, refresh, dynamic, force, voices, usage, loadUsage]);
 
   // --- Stergere ------------------------------------------------------
   const remove = useCallback(
@@ -383,6 +419,55 @@ export default function BlogAudioGenerator({
           );
         })}
       </div>
+
+      {/* --- Vocea pentru acest audio (doar germană / engleză, doar voci de bărbat) --- */}
+      {(['de', 'en'] as VoiceLang[]).some((c) => selected.includes(c)) && (
+        <div className="mb-3 space-y-2 rounded border border-white/15 bg-white/5 p-2">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-white/50">Vocea pentru acest audio</p>
+          {(['de', 'en'] as VoiceLang[])
+            .filter((c) => selected.includes(c))
+            .map((c) => (
+              <label key={c} className="flex flex-wrap items-center gap-2 text-xs text-white/70">
+                <span className="w-16 shrink-0">{LANGS.find((l) => l.code === c)?.name}</span>
+                <select
+                  value={voices[c] ?? ''}
+                  onChange={(e) => setVoices((v) => ({ ...v, [c]: e.target.value }))}
+                  disabled={busy}
+                  className="min-w-0 flex-1 rounded border border-white/20 bg-black p-1.5 text-xs text-white"
+                >
+                  {VOICE_OPTIONS[c].map((o) => (
+                    <option key={o.name || 'default'} value={o.name}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-[10px] text-white/40">{VOICE_TIER_INFO[tierFor(c)].title}</span>
+              </label>
+            ))}
+          <p className="text-[11px] text-white/45">Studio: după 1 milion de caractere pe lună costă 160 USD / milion (de 5 ori mai mult ca Chirp 3 HD). Alegerea se aplică doar la generarea de acum; fișierele deja generate rămân cum sunt.</p>
+        </div>
+      )}
+
+      {/* --- Cota lunară gratuită, pe tip de voce --- */}
+      {usage && (
+        <div className="mb-3 space-y-1 rounded border border-white/15 bg-white/5 p-2" data-testid="tts-usage">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-white/50">Caractere trimise la Google luna aceasta ({usage.month})</p>
+          {(Object.keys(VOICE_TIER_INFO) as VoiceTier[]).map((t) => {
+            const pct = usagePct(usage, t);
+            const level = pct >= 100 ? 'text-red-300' : pct >= 80 ? 'text-amber-300' : 'text-white/70';
+            return (
+              <div key={t} className={`text-[11px] ${level}`}>
+                {VOICE_TIER_INFO[t].title}: {usage[t].toLocaleString('ro-RO')} / {VOICE_TIER_INFO[t].freePerMonth.toLocaleString('ro-RO')} ({Math.min(999, Math.round(pct))}%)
+                {pct >= 100 ? ' — cota gratuită e depășită, se plătește' : pct >= 80 ? ' — te apropii de limita gratuită' : ''}
+                <div className="mt-0.5 h-1 overflow-hidden rounded bg-white/10">
+                  <div className={`h-full ${pct >= 100 ? 'bg-red-400' : pct >= 80 ? 'bg-amber-300' : 'bg-white/50'}`} style={{ width: `${Math.min(100, pct)}%` }} />
+                </div>
+              </div>
+            );
+          })}
+          <p className="text-[10px] text-white/40">Contorul e o aproximare (numără textul trimis de aplicație și începe de la prima generare după această actualizare); verifică în Google Cloud pentru valoarea exactă.</p>
+        </div>
+      )}
 
       {customAudioLangs.length > 0 && (
         <p className="mb-3 text-[11px] text-white/50">

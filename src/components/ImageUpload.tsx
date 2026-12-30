@@ -160,7 +160,7 @@ export default function ImageUpload({ onImageUploaded, currentImageUrl, classNam
           dragOver
             ? 'border-blue-400 bg-blue-400/10'
             : 'border-white/30 hover:border-white/50'
-        } ${preview ? 'aspect-video' : 'min-h-[240px] sm:min-h-0 sm:aspect-[2/1]'}`}
+        } ${preview ? 'aspect-video' : ''}`}
         onDrop={handleDrop}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
@@ -209,19 +209,16 @@ export default function ImageUpload({ onImageUploaded, currentImageUrl, classNam
         ) : (
           // Upload prompt
           <div
-            className="flex h-full w-full cursor-pointer flex-col items-center justify-center px-4 py-6 sm:p-8"
+            className="flex w-full cursor-pointer flex-col items-center justify-center px-4 py-3"
             onClick={() => fileInputRef.current?.click()}
           >
-            <FaImage className="mb-3 text-3xl text-white/40 sm:text-4xl" />
+            <FaImage className="mb-1 text-xl text-white/40" />
             <div className="w-full text-center">
-              <p className="text-white/80 font-medium mb-2">
+              <p className="mb-1 text-sm font-medium text-white/80">
                 Bild hochladen (Schnell)
               </p>
-              <p className="mb-2 text-xs text-white/60 sm:text-sm">
-                Klicken Sie hier oder ziehen Sie ein Bild hierher
-              </p>
-              <p className="mb-3 text-[11px] text-white/40 sm:text-xs">
-                Unterstützte Formate: JPG, PNG, GIF (max. 5MB)
+              <p className="mb-2 text-[11px] text-white/50">
+                Klicken oder Bild hierher ziehen · JPG, PNG, GIF (max. 5MB)
               </p>
               <div className="flex flex-wrap justify-center gap-2">
                 <button

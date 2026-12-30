@@ -1,5 +1,8 @@
 // Voce Google (PCM) pentru generarea audio-ului pregenerat. Aceleasi voci ca in /api/tts.
 
+import { countTtsChars } from '@/lib/ttsUsage';
+import { tierOfName } from '@/lib/ttsVoices';
+
 interface Voice {
   languageCode: string;
   name: string;
@@ -28,9 +31,18 @@ const PROFILES: Record<string, { main: Voice; fallback: Voice }> = {
 
 const escapeXml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/** O voce aleasa din admin (nume Google): limba se citeste din nume („de-DE-Studio-B"). */
+function customVoice(name: string): Voice {
+  const languageCode = name.split('-').slice(0, 2).join('-');
+  const studio = /Studio/i.test(name);
+  const chirp = /Chirp3/i.test(name);
+  return { languageCode, name, ssmlGender: 'MALE', ssml: !studio && !chirp };
+}
+
 async function call(voice: Voice, text: string, speakingRate: number, apiKey: string): Promise<Response> {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 25000);
+  const studio = /Studio/i.test(voice.name);
   try {
     return await fetch(`https://texttospeech.googleapis.com/v1/text:synthesize?key=${apiKey}`, {
       method: 'POST',
@@ -44,7 +56,8 @@ async function call(voice: Voice, text: string, speakingRate: number, apiKey: st
           sampleRateHertz: 24000,
           speakingRate: Math.max(0.25, Math.min(4, speakingRate)),
           ...(voice.ssml && { pitch: 0.0 }),
-          effectsProfileId: ['headphone-class-device'],
+          // Vocile Studio nu accepta profil de dispozitiv.
+          ...(!studio && { effectsProfileId: ['headphone-class-device'] }),
         },
       }),
     });
@@ -55,17 +68,20 @@ async function call(voice: Voice, text: string, speakingRate: number, apiKey: st
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** WAV (LINEAR16, 24 kHz) pentru un text scurt. Reincearca la cota depasita (cu asteptare lunga) sau eroare de retea. */
-export async function synthesizeWav(text: string, language: string, speakingRate: number, apiKey: string): Promise<Buffer> {
+/** WAV (LINEAR16, 24 kHz) pentru un text scurt. `voiceName` = vocea aleasa din admin (altfel cea implicita). Reincearca la cota depasita (cu asteptare lunga) sau eroare de retea. */
+export async function synthesizeWav(text: string, language: string, speakingRate: number, apiKey: string, voiceName = ''): Promise<Buffer> {
   const profile = PROFILES[language] ?? PROFILES.de;
-  let voice = profile.main;
+  let voice = voiceName ? customVoice(voiceName) : profile.main;
   let lastError = '';
   for (let attempt = 0; attempt < 6; attempt++) {
     try {
       const res = await call(voice, text, speakingRate, apiKey);
       if (res.ok) {
         const data = (await res.json()) as { audioContent?: string };
-        if (data.audioContent) return Buffer.from(data.audioContent, 'base64');
+        if (data.audioContent) {
+          countTtsChars(tierOfName(voice.name), text.length);
+          return Buffer.from(data.audioContent, 'base64');
+        }
         lastError = 'raspuns gol';
       } else if ((res.status === 400 || res.status === 404) && voice !== profile.fallback) {
         voice = profile.fallback;

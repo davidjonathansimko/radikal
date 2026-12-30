@@ -337,7 +337,12 @@ export default function MarturiiAdmin() {
     });
     setManual(next);
 
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // La editare in lista formularul apare sub mărturia apăsată: derulăm acolo (nu sus). Fără listă, formularul e sus.
+    window.setTimeout(() => {
+      const slot = document.querySelector<HTMLElement>('[data-editor-slot="marturii"]');
+      if (slot) (slot.previousElementSibling ?? slot).scrollIntoView({ behavior: 'smooth', block: 'start' });
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 150);
     // `manual` intenționat în afara listei: îl rescriem complet aici.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -481,7 +486,7 @@ export default function MarturiiAdmin() {
         </div>
 
         {/* Aici se deschide sertarul de editare pentru această mărturie */}
-        {takeSlot && <div ref={setEditorSlot} className="mt-4" />}
+        {takeSlot && <div ref={setEditorSlot} data-editor-slot="marturii" className="mt-4" />}
       </li>
     );
   };

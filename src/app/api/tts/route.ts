@@ -11,6 +11,8 @@ import { synthesizeWav } from '@/lib/googleTts';
 import { splitUnits, unitSpeechInput, trimClip, pcmFromWav, joinClips, encodeMp3 } from '@/lib/audioTimings';
 import { speechText, stripPauseMarkers } from '@/lib/speechText';
 import { getAdminClient, getUserFromRequest } from '@/lib/serverSupabase';
+import { allowedVoice } from '@/lib/ttsVoices';
+import { persistTtsUsage } from '@/lib/ttsUsage';
 
 // Propozitiile se rostesc pe rand, cu pauze reale intre ele (ca in Play Blog); poate dura cateva secunde per bucata.
 export const maxDuration = 120;
@@ -247,7 +249,7 @@ function buildSSML(text: string): string {
 }
 
 // Fiecare propozitie se transforma separat in voce si se lipeste cu pauze reale (punct, virgula, paragraf).
-async function synthesizeWithPauses(text: string, language: string, speakingRate: number, apiKey: string): Promise<string> {
+async function synthesizeWithPauses(text: string, language: string, speakingRate: number, apiKey: string, voiceName = ''): Promise<string> {
   const { units } = splitUnits(speechText(text, language), 7);
   if (units.length === 0) throw new Error('empty');
   const clips = new Array(units.length) as ReturnType<typeof trimClip>[];
@@ -257,7 +259,7 @@ async function synthesizeWithPauses(text: string, language: string, speakingRate
       for (;;) {
         const i = next++;
         if (i >= units.length) return;
-        const wav = await synthesizeWav(unitSpeechInput(units[i]), language, speakingRate, apiKey);
+        const wav = await synthesizeWav(unitSpeechInput(units[i]), language, speakingRate, apiKey, voiceName);
         clips[i] = trimClip(pcmFromWav(wav));
       }
     }),
@@ -278,6 +280,8 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { text, language = 'de', speakingRate = 0.9, blogSlug = null, blogTitle = null, hifi = false, contentType = null, fresh = false } = body;
+    // Vocea aleasa din admin (doar nume permise); cititorii nu pot cere alta voce decat cea implicita.
+    const voiceName = allowedVoice(language, body.voiceName);
     const voiceGender = 'male'; // Always use male voice
     let degraded = false;
 
@@ -292,7 +296,7 @@ export async function POST(request: NextRequest) {
     const voiceConfig = resolveVoice(language);
 
     // ===== CACHE LOOKUP: Check if we already have this audio cached =====
-    const cacheKey = generateCacheKey(truncatedText, language, voiceGender, speakingRate, voiceConfig.name || '', hifi);
+    const cacheKey = generateCacheKey(truncatedText, language, voiceGender, speakingRate, voiceName || voiceConfig.name || '', hifi);
     
     // Layer 1: In-memory cache (fastest — same server instance)
     // `fresh` (regenerare ceruta de admin): se ocoleste memoria, ca sa nu se refoloseasca un audio facut gresit.
@@ -324,6 +328,14 @@ export async function POST(request: NextRequest) {
     }
 
     // ===== CACHE MISS: Call Google Cloud TTS API =====
+    // Marturiile se genereaza doar de admin (din „Generează audio"): un cititor nu declanseaza generare live, ar iesi un fisier gresit si ar costa.
+    if (contentType === 'marturie') {
+      const adminDb = getAdminClient();
+      const caller = adminDb ? await getUserFromRequest(adminDb, request) : null;
+      if (!caller?.isAdmin) {
+        return NextResponse.json({ error: 'audio_missing', message: 'Audio-ul acestei mărturii nu a fost încă generat.' }, { status: 409 });
+      }
+    }
     console.log('[TTS Cache] ❌ MISS — calling Google Cloud TTS API');
 
     // Google Cloud TTS API request
@@ -381,7 +393,8 @@ export async function POST(request: NextRequest) {
     // O singura cerere simpla NU respecta pauzele tale si sare peste virgule, deci inainte de a ajunge acolo mai incercam o data.
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const piped = await synthesizeWithPauses(truncatedText, language, Math.max(0.5, speakingRate * SIMPLE_PLAY_PACE), apiKey);
+        const piped = await synthesizeWithPauses(truncatedText, language, Math.max(0.5, speakingRate * SIMPLE_PLAY_PACE), apiKey, voiceName);
+        await persistTtsUsage(getAdminClient());
         setMemoryCache(cacheKey, piped, blogSlug);
         saveToSupabaseCache(cacheKey, piped, language, voiceGender, blogSlug, blogTitle, contentType).catch(() => {});
         return NextResponse.json({ audioContent: piped, voiceName: voiceConfig.name, languageCode: voiceConfig.languageCode, cached: false });

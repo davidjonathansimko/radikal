@@ -91,6 +91,8 @@ export interface HubState {
   external: boolean;
   /** Audio-ul nu a putut fi pornit (nu exista fisier si nici text din care sa se construiasca). */
   error: boolean;
+  /** Eroarea e „marturia nu are inca voce in limba aleasa" (nu o defectiune). */
+  missing: boolean;
   /** Blogurile ascultate inainte de cel curent (pentru „anteriorul"). */
   history: HubTrack[];
   mode: HubMode;
@@ -138,6 +140,7 @@ let state: HubState = {
   display: null,
   external: false,
   error: false,
+  missing: false,
   history: [],
   mode: 'continue',
   rate: 1,
@@ -766,6 +769,23 @@ function stopKeepAlive(): void {
   }
 }
 
+/** Adminul afla (in „Erori din aplicatie", cu contor) ca o marturie nu are inca voce in limba ceruta. O data pe sesiune pentru fiecare. */
+function reportMissingAudio(t: HubTrack): void {
+  if (typeof window === 'undefined') return;
+  const key = `radikalMissingAudio:${t.audioSlug ?? t.slug}|${t.lang}`;
+  try {
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
+  } catch {
+    /* ignorat */
+  }
+  void fetch('/api/client-error', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: `Audio lipsă (${t.lang}): ${t.title || t.slug}`, url: t.href, lang: t.lang }),
+  }).catch(() => {});
+}
+
 export const hub = {
   getState: () => state,
   getLang: () => hubLang,
@@ -777,7 +797,7 @@ export const hub = {
     audio = el;
     unbind(el);
     bind(el);
-    emit({ track, origin, background: origin === 'hub', restored: false, loading: false, buildPct: 0, error: false, ended: false, closed: null });
+    emit({ track, origin, background: origin === 'hub', restored: false, loading: false, buildPct: 0, error: false, missing: false, ended: false, closed: null });
     // Ascultarea simpla din articol: o lista cu un singur element (daca nu face parte din lista activa).
     if (origin === 'page' && !state.list.some((x) => x.slug === track.slug)) {
       emit({ list: [track], listIndex: 0, listId: 'single', listBack: false });
@@ -921,7 +941,7 @@ export const hub = {
     } catch {
       /* ignorat */
     }
-    emit({ track: null, origin: null, playing: false, position: 0, duration: 0, background: false, restored: false, loading: false, buildPct: 0, sleep: null, error: false, history: [], list: [], listIndex: -1, listId: 'single', listTitle: '', listBack: false, ended: false, gap: false, closed });
+    emit({ track: null, origin: null, playing: false, position: 0, duration: 0, background: false, restored: false, loading: false, buildPct: 0, sleep: null, error: false, missing: false, history: [], list: [], listIndex: -1, listId: 'single', listTitle: '', listBack: false, ended: false, gap: false, closed });
     // Fara asta, notificarea / ecranul de blocare ar ramane „pe Play" si ar continua sa numere minutele unei piese oprite.
     try {
       const ms = navigator.mediaSession;
@@ -950,6 +970,7 @@ export const hub = {
       ended: false,
       gap: false,
       error: false,
+      missing: false,
       list: c.list,
       listIndex: c.listIndex,
       listId: c.listId,
@@ -1155,6 +1176,7 @@ export const hub = {
       duration: 0,
       display: null,
       error: false,
+      missing: false,
       ended: false,
       gap: false,
       list: ctx.tracks,
@@ -1168,16 +1190,18 @@ export const hub = {
     ensureCatalog();
 
     // Fara sunet disponibil playerul ramane vizibil, pe pauza, cu mesaj; un nou Play incearca din nou.
-    const fail = () => {
+    const fail = (missing = false) => {
       stopKeepAlive();
-      if (token === playToken) emit({ loading: false, buildPct: 0, restored: true, error: true, playing: false });
+      if (token === playToken) emit({ loading: false, buildPct: 0, restored: true, error: true, missing, playing: false });
       return false;
     };
+    // Marturiile au voce DOAR pregenerata de admin: daca lipseste, nu se genereaza nimic (ar iesi un fisier gresit si ar costa), iar cititorul primeste un mesaj.
+    const isTestimony = t.table === 'testimonies' || t.slug.startsWith('m-');
     try {
       let url: string | null = readyUrl;
       if (!url) url = await fetchAudioUrl(t);
       if (token !== playToken) return false;
-      if (!url && t.table && t.rawSlug) {
+      if (!url && !isTestimony && t.table && t.rawSlug) {
         const text = await loadSpeechText(t.rawSlug, t.lang, t.table);
         if (token !== playToken) return false;
         if (text) {
@@ -1185,6 +1209,10 @@ export const hub = {
         }
       }
       if (token !== playToken) return false;
+      if (!url && isTestimony) {
+        reportMissingAudio(t);
+        return fail(true);
+      }
       if (!url) return fail();
 
       const el = sharedEl();
