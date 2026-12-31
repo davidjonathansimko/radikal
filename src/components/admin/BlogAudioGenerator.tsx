@@ -280,7 +280,7 @@ export default function BlogAudioGenerator({
             }),
           });
           const data = await res.json();
-          if (res.ok) done.push(data.reused ? `${name} (neschimbat)` : name);
+          if (res.ok) done.push(data.reused ? `${name} (neschimbat)` : typeof data.units === 'number' && data.units > 0 ? `${name} (${data.units} fragmente cu pauze reale)` : name);
           else failed.push(`${name}: ${[data?.error, data?.detail].filter(Boolean).join(' — ') || 'eroare'}`);
         } catch {
           failed.push(`${name}: rețea`);

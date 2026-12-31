@@ -284,8 +284,15 @@ export default function MarturiiAdmin() {
         say('ok', editingId ? 'Mărturie actualizată.' : 'Mărturie creată.');
         void triggerPush();
         void cleanupReplaced(originalImage.current, imageUrl.trim() || null);
+        const keepId = editingId;
         resetForm();
         await load();
+        // Dupa salvare ramai langa mărturia editată, nu sari sus la inceputul paginii.
+        if (keepId) {
+          requestAnimationFrame(() => {
+            document.querySelector(`[data-marturie-id="${keepId}"]`)?.scrollIntoView({ block: 'center' });
+          });
+        }
       } finally {
         setSaving(false);
       }
@@ -444,7 +451,7 @@ export default function MarturiiAdmin() {
     const takeSlot = editingId === it.id && !slotTaken;
     if (takeSlot) slotTaken = true;
     return (
-      <li key={`${pos?.secId ?? 'x'}-${it.id}`} className="rounded-xl border border-black/10 p-4 dark:border-white/10" data-testid="admin-testimony">
+      <li key={`${pos?.secId ?? 'x'}-${it.id}`} className="rounded-xl border border-black/10 p-4 dark:border-white/10" data-testid="admin-testimony" data-marturie-id={it.id}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 gap-3">
             {pos && (
@@ -823,7 +830,7 @@ export default function MarturiiAdmin() {
         onReset={filter.reset}
       />
 
-      {loading ? (
+      {loading && items.length === 0 ? (
         <p className="text-sm text-black/50 dark:text-white/50">Se încarcă…</p>
       ) : (grouped ? items.length : filter.visible.length) === 0 ? (
         <p className="rounded-xl border border-black/10 p-6 text-center text-sm text-black/50 dark:border-white/10 dark:text-white/50">

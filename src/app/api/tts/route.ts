@@ -54,7 +54,7 @@ function setMemoryCache(key: string, audioContent: string, slug?: string | null)
 // (WaveNet -> Neural2) automatically invalidates old cached audio.
 function generateCacheKey(text: string, language: string, voiceGender: string, speakingRate: number, voiceName = '', hifi = false): string {
   // `q2`: audio nou (64 kbps, fara corectia de difuzor) — vechiul cache de 32 kbps suna ascutit si nu se mai foloseste.
-  const input = `${text}|${language}|${voiceGender}|${speakingRate}|${voiceName}|q3`;
+  const input = `${text}|${language}|${voiceGender}|${speakingRate}|${voiceName}|q4`;
   return crypto.createHash('sha256').update(input).digest('hex');
 }
 
@@ -249,7 +249,7 @@ function buildSSML(text: string): string {
 }
 
 // Fiecare propozitie se transforma separat in voce si se lipeste cu pauze reale (punct, virgula, paragraf).
-async function synthesizeWithPauses(text: string, language: string, speakingRate: number, apiKey: string, voiceName = ''): Promise<string> {
+async function synthesizeWithPauses(text: string, language: string, speakingRate: number, apiKey: string, voiceName = ''): Promise<{ audio: string; units: number }> {
   const { units } = splitUnits(speechText(text, language), 7);
   if (units.length === 0) throw new Error('empty');
   const clips = new Array(units.length) as ReturnType<typeof trimClip>[];
@@ -264,7 +264,7 @@ async function synthesizeWithPauses(text: string, language: string, speakingRate
       }
     }),
   );
-  return encodeMp3(joinClips(clips, units.map((u) => u.pauseMs))).toString('base64');
+  return { audio: encodeMp3(joinClips(clips, units.map((u) => u.pauseMs))).toString('base64'), units: units.length };
 }
 
 export async function POST(request: NextRequest) {
@@ -393,11 +393,11 @@ export async function POST(request: NextRequest) {
     // O singura cerere simpla NU respecta pauzele tale si sare peste virgule, deci inainte de a ajunge acolo mai incercam o data.
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const piped = await synthesizeWithPauses(truncatedText, language, Math.max(0.5, speakingRate * SIMPLE_PLAY_PACE), apiKey, voiceName);
+        const { audio: piped, units: pieces } = await synthesizeWithPauses(truncatedText, language, Math.max(0.5, speakingRate * SIMPLE_PLAY_PACE), apiKey, voiceName);
         await persistTtsUsage(getAdminClient());
         setMemoryCache(cacheKey, piped, blogSlug);
         saveToSupabaseCache(cacheKey, piped, language, voiceGender, blogSlug, blogTitle, contentType).catch(() => {});
-        return NextResponse.json({ audioContent: piped, voiceName: voiceConfig.name, languageCode: voiceConfig.languageCode, cached: false });
+        return NextResponse.json({ audioContent: piped, voiceName: voiceConfig.name, languageCode: voiceConfig.languageCode, cached: false, units: pieces });
       } catch (e) {
         console.warn(`[TTS] pauses pipeline failed (attempt ${attempt + 1}):`, e instanceof Error ? e.message : e);
       }

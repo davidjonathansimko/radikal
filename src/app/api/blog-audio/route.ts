@@ -296,6 +296,7 @@ export async function POST(request: NextRequest) {
   let merged: Buffer;
   let timings: AudioTimings | null = null;
   let pieces = 0;
+  let realUnits = 0;
 
   if (dynamicMode) {
     // Propozitii scurte, transformate pe rand in voce: stim exact cand incepe fiecare cuvant.
@@ -333,6 +334,7 @@ export async function POST(request: NextRequest) {
     const built = assemble(units, clips);
     merged = encodeMp3(built.pcm);
     pieces = units.length;
+    realUnits = units.length;
     timings = {
       v: 1,
       duration: built.pcm.length / 24000,
@@ -361,7 +363,8 @@ export async function POST(request: NextRequest) {
           contentType,
           // Fisierul se descarca si se asculta in casti: cea mai buna calitate de la Google.
           hifi: true,
-          fresh: body?.force === true,
+          // Generarea ceruta de admin ocoleste ORICE cache (memorie sau baza de date): un fragment vechi, facut fara pauze reale, nu se mai refoloseste.
+          fresh: true,
           voiceName,
         }),
       });
@@ -392,6 +395,8 @@ export async function POST(request: NextRequest) {
           { status: 503 },
         );
       }
+      // Fragmente cu pauze reale: cate propozitii s-au rostit separat (0 = audio facut dintr-o singura cerere, ar ignora pauzele).
+      if (typeof data.units === 'number') realUnits += data.units;
       parts.push(Buffer.from(data.audioContent, 'base64'));
     }
 
@@ -482,6 +487,7 @@ export async function POST(request: NextRequest) {
     audioUrl,
     charCount,
     chunks: pieces,
+    units: realUnits,
     reused: false,
   });
 }
