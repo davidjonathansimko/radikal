@@ -22,11 +22,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
-import { splitUnits, unitSpeechInput, pcmFromWav, trimClip, assemble, encodeMp3, type AudioTimings, type Clip } from '@/lib/audioTimings';
-import { synthesizeWav } from '@/lib/googleTts';
+import { splitUnits, assemble, joinClips, encodeMp3, type AudioTimings, type Clip } from '@/lib/audioTimings';
+import { synthesizeUnits } from '@/lib/ttsUnits';
 import { allowedVoice } from '@/lib/ttsVoices';
 import { persistTtsUsage, readTtsUsage } from '@/lib/ttsUsage';
-import { speechText, pauseMarkRegex } from '@/lib/speechText';
+import { speechText } from '@/lib/speechText';
 
 // Generarea cere zeci de cereri scurte catre Google + codare MP3.
 export const maxDuration = 300;
@@ -57,8 +57,9 @@ function internalHeaders(request: NextRequest): Record<string, string> {
   if (bypass) headers['x-vercel-protection-bypass'] = bypass;
   return headers;
 }
-const MAX_CHUNK_CHARS = 1500; // sub limita de 2000 a rutei /api/tts
 const TTS_PARALLEL = 3;
+// Sistemul clasic rostea ceva mai lent decat cel dinamic (ca la ascultarea simpla din site).
+const STATIC_PACE = 0.92;
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const serviceKey =
@@ -69,42 +70,6 @@ function admin() {
   return createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-}
-
-/** Taie textul in bucati, DOAR la capat de propozitie. Paragrafele (randurile goale) si marcajele de pauza se pastreaza. */
-function splitIntoChunks(text: string, max = MAX_CHUNK_CHARS): string[] {
-  const clean = text
-    .replace(/[ \t\f\r]+/g, ' ')
-    .replace(/ ?\n ?/g, '\n')
-    .replace(/(?<!\n)\n(?!\n)/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-  if (!clean) return [];
-  if (clean.length <= max) return [clean];
-
-  const sentences = clean.match(/[^.!?…]+[.!?…]*\s*/g) ?? [clean];
-  const out: string[] = [];
-  let current = '';
-  for (const s of sentences) {
-    if ((current + s).length > max && current) {
-      out.push(current.trim());
-      current = s;
-    } else {
-      current += s;
-    }
-  }
-  if (current.trim()) out.push(current.trim());
-
-  // O pauza ceruta chiar la granita dintre doua bucati ramane la capatul celei dinainte (altfel s-ar pierde).
-  const lead = new RegExp(`^(?:${pauseMarkRegex().source}\\s*)+`, 'i');
-  for (let i = 1; i < out.length; i++) {
-    const m = lead.exec(out[i]);
-    if (m) {
-      out[i - 1] = `${out[i - 1]} ${m[0].trim()}`;
-      out[i] = out[i].slice(m[0].length).trim();
-    }
-  }
-  return out.filter(Boolean);
 }
 
 function hashText(text: string, language: string) {
@@ -309,28 +274,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Textul este gol.' }, { status: 400 });
     }
 
-    const clips: Clip[] = new Array(units.length);
-    let next = 0;
-    let failure = '';
-    await Promise.all(
-      Array.from({ length: Math.min(TTS_PARALLEL, units.length) }, async () => {
-        while (!failure) {
-          const i = next++;
-          if (i >= units.length) return;
-          try {
-            const wav = await synthesizeWav(speechText(unitSpeechInput(units[i]), language), language, speakingRate, apiKey, voiceName);
-            clips[i] = trimClip(pcmFromWav(wav));
-          } catch (e) {
-            failure = `Generarea vocii a eșuat la fragmentul ${i + 1} din ${units.length}: ${e instanceof Error ? e.message : 'eroare'}`;
-          }
-        }
-      }),
-    );
-    if (failure) {
+    let clips: Clip[];
+    try {
+      clips = await synthesizeUnits(units, { language, rate: speakingRate, apiKey, voiceName, prepare: (t) => speechText(t, language), parallel: TTS_PARALLEL });
+    } catch (e) {
       await persistTtsUsage(db);
-      return NextResponse.json({ error: failure }, { status: 502 });
+      return NextResponse.json({ error: e instanceof Error ? e.message : 'Generarea vocii a eșuat.' }, { status: 502 });
     }
-
     const built = assemble(units, clips);
     merged = encodeMp3(built.pcm);
     pieces = units.length;
@@ -342,66 +292,26 @@ export async function POST(request: NextRequest) {
       times: built.timings.map((t) => Math.round(t * 1000) / 1000),
     };
   } else {
-    // Sistemul clasic: bucati mari prin /api/tts (cu cache), lipite intr-un singur MP3.
-    const chunks = splitIntoChunks(text);
-    if (!chunks.length) {
+    // Sistemul clasic (fara momentele cuvintelor): aceeasi conducta ca la dinamic — fiecare propozitie / clauza separat, cu pauze reale intre ele.
+    // Tot textul intr-un singur sir de fragmente: nu mai exista granite de „bucati" unde s-ar pierde pauza de la capat.
+    const apiKey = process.env.GOOGLE_CLOUD_TTS_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json({ error: 'GOOGLE_CLOUD_TTS_API_KEY lipsește.' }, { status: 503 });
+    }
+    const { units } = splitUnits(speechText(text, language));
+    if (!units.length) {
       return NextResponse.json({ error: 'Textul este gol.' }, { status: 400 });
     }
-    pieces = chunks.length;
-    const parts: Buffer[] = [];
-
-    for (const chunk of chunks) {
-      const res = await fetch(`${origin}/api/tts`, {
-        method: 'POST',
-        headers: internalHeaders(request),
-        body: JSON.stringify({
-          text: chunk,
-          language,
-          speakingRate,
-          blogSlug: slug,
-          blogTitle: title,
-          contentType,
-          // Fisierul se descarca si se asculta in casti: cea mai buna calitate de la Google.
-          hifi: true,
-          // Generarea ceruta de admin ocoleste ORICE cache (memorie sau baza de date): un fragment vechi, facut fara pauze reale, nu se mai refoloseste.
-          fresh: true,
-          voiceName,
-        }),
-      });
-
-      if (!res.ok) {
-        const detail = await res.text().catch(() => '');
-        const blockedByVercel = detail.includes('vercel_auth_enabled') || detail.includes('sso-api');
-        return NextResponse.json(
-          {
-            error: blockedByVercel
-              ? 'Adresa de probă este protejată de Vercel, iar site-ul nu se poate chema pe sine. ' +
-                'Încearcă pe adresa adevărată (radikal.blog) sau oprește „Deployment Protection" în Vercel.'
-              : `Generarea vocii a eșuat la bucata ${parts.length + 1} din ${chunks.length}.`,
-            detail: blockedByVercel ? undefined : detail.slice(0, 300),
-          },
-          { status: 502 },
-        );
-      }
-
-      const data = await res.json();
-      if (!data?.audioContent) {
-        return NextResponse.json({ error: 'Google nu a returnat audio.' }, { status: 502 });
-      }
-      // Fara pauze reale (Google a fost aglomerat): nu salvam un audio care ar ignora pauzele si virgulele tale. Incearca din nou peste un minut.
-      if (data.degraded) {
-        return NextResponse.json(
-          { error: `Google a fost aglomerat la bucata ${parts.length + 1} din ${chunks.length}: vocea ar fi ignorat pauzele și virgulele. Nu s-a salvat nimic; încearcă din nou peste un minut.` },
-          { status: 503 },
-        );
-      }
-      // Fragmente cu pauze reale: cate propozitii s-au rostit separat (0 = audio facut dintr-o singura cerere, ar ignora pauzele).
-      if (typeof data.units === 'number') realUnits += data.units;
-      parts.push(Buffer.from(data.audioContent, 'base64'));
+    let clips: Clip[];
+    try {
+      clips = await synthesizeUnits(units, { language, rate: Math.max(0.5, speakingRate * STATIC_PACE), apiKey, voiceName, parallel: TTS_PARALLEL });
+    } catch (e) {
+      await persistTtsUsage(db);
+      return NextResponse.json({ error: e instanceof Error ? e.message : 'Generarea vocii a eșuat.' }, { status: 502 });
     }
-
-    // Cadrele MP3 se pot lipi direct una dupa alta — rezulta un singur fisier.
-    merged = Buffer.concat(parts);
+    merged = encodeMp3(joinClips(clips, units.map((u) => u.pauseMs)));
+    pieces = units.length;
+    realUnits = units.length;
   }
 
   // ---- 5) Urcam in Storage (mp3 + momentele cuvintelor) --------------

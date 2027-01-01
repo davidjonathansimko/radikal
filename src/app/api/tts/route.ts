@@ -7,8 +7,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
-import { synthesizeWav } from '@/lib/googleTts';
-import { splitUnits, unitSpeechInput, trimClip, pcmFromWav, joinClips, encodeMp3 } from '@/lib/audioTimings';
+import { splitUnits, joinClips, encodeMp3, SAMPLE_RATE } from '@/lib/audioTimings';
+import { synthesizeUnits } from '@/lib/ttsUnits';
 import { speechText, stripPauseMarkers } from '@/lib/speechText';
 import { getAdminClient, getUserFromRequest } from '@/lib/serverSupabase';
 import { allowedVoice } from '@/lib/ttsVoices';
@@ -54,7 +54,7 @@ function setMemoryCache(key: string, audioContent: string, slug?: string | null)
 // (WaveNet -> Neural2) automatically invalidates old cached audio.
 function generateCacheKey(text: string, language: string, voiceGender: string, speakingRate: number, voiceName = '', hifi = false): string {
   // `q2`: audio nou (64 kbps, fara corectia de difuzor) — vechiul cache de 32 kbps suna ascutit si nu se mai foloseste.
-  const input = `${text}|${language}|${voiceGender}|${speakingRate}|${voiceName}|q4`;
+  const input = `${text}|${language}|${voiceGender}|${speakingRate}|${voiceName}|q5`;
   return crypto.createHash('sha256').update(input).digest('hex');
 }
 
@@ -250,21 +250,15 @@ function buildSSML(text: string): string {
 
 // Fiecare propozitie se transforma separat in voce si se lipeste cu pauze reale (punct, virgula, paragraf).
 async function synthesizeWithPauses(text: string, language: string, speakingRate: number, apiKey: string, voiceName = ''): Promise<{ audio: string; units: number }> {
-  const { units } = splitUnits(speechText(text, language), 7);
+  const { units } = splitUnits(speechText(text, language));
   if (units.length === 0) throw new Error('empty');
-  const clips = new Array(units.length) as ReturnType<typeof trimClip>[];
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(3, units.length) }, async () => {
-      for (;;) {
-        const i = next++;
-        if (i >= units.length) return;
-        const wav = await synthesizeWav(unitSpeechInput(units[i]), language, speakingRate, apiKey, voiceName);
-        clips[i] = trimClip(pcmFromWav(wav));
-      }
-    }),
-  );
-  return { audio: encodeMp3(joinClips(clips, units.map((u) => u.pauseMs))).toString('base64'), units: units.length };
+  const clips = await synthesizeUnits(units, { language, rate: speakingRate, apiKey, voiceName });
+  const body = joinClips(clips, units.map((u) => u.pauseMs));
+  // Player-ul porneste bucata urmatoare imediat dupa aceasta: pauza de la capat (punct / paragraf) trebuie sa faca parte din audio.
+  const tail = Math.round((Math.min(700, units[units.length - 1].pauseMs) / 1000) * SAMPLE_RATE);
+  const pcm = new Int16Array(body.length + tail);
+  pcm.set(body);
+  return { audio: encodeMp3(pcm).toString('base64'), units: units.length };
 }
 
 export async function POST(request: NextRequest) {

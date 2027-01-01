@@ -7,6 +7,7 @@
 
 import { Mp3Encoder } from '@breezystack/lamejs';
 import { pauseMarkRegex, pauseMsFromMatch } from '@/lib/speechText';
+import { timeStretch } from '@/lib/timeStretch';
 
 export const SAMPLE_RATE = 24000;
 // Fisierul MP3 fara antet LAME porneste cu ~1105 de esantioane de „liniste” la redare.
@@ -35,20 +36,43 @@ export interface AudioTimings {
 // ---------------------------------------------------------------------
 // 1) Taierea textului
 // ---------------------------------------------------------------------
-const END = /[.!?\u2026]["\u00BB\u201D')\]]*$/;
-const SEMI = /[:;]["\u00BB\u201D')\]]*$/;
-const COMMA = /[,\u2014\u2013]["\u00BB\u201D')\]]*$/;
+// Semnele care pot veni dupa punctuatie: ghilimele de inchidere (si cele germane “ ’ « ›), paranteze.
+const Q = String.raw`"\u00BB\u00AB\u201C\u201D\u2018\u2019\u203A\u2039')\]`;
+const END = new RegExp(String.raw`[.!?\u2026][${Q}]*$`);
+const SEMI = new RegExp(String.raw`[:;][${Q}]*$`);
+const COMMA = new RegExp(String.raw`[,\u2014\u2013][${Q}]*$`);
+const PLAIN_COMMA = new RegExp(String.raw`,[${Q}]*$`);
+const TRAILING_QUOTES = new RegExp(String.raw`[${Q}]+$`);
 // O liniuta singura intre cuvinte („este - acela") e o mica pauza, nu un cuvant.
 const DASH_TOKEN = /^[-\u2010-\u2015\u2212]+$/;
 
-// Pauzele dintre propozitii (ms). Un paragraf nou (rand gol) are cea mai lunga pauza.
-// Virgula si „:" / „;" au pauze reale la capatul fragmentelor taiate; intre virgulele din interiorul unui fragment pauza o face vocea.
-const PAUSE = { paragraph: 950, ellipsis: 560, exclaim: 520, end: 480, semi: 380, comma: 200, none: 120 };
+// Abrevieri dupa care punctul NU inchide propozitia („Dr. Müller", „vgl. Joh. 3,16", „z. B. die Heilung", „am 3. Juni").
+const ABBREVIATION = /^(?:dr|prof|nr|mr|mrs|ms|st|hl|vgl|ca|bzw|sog|evtl|ggf|inkl|bzgl)\.$/i;
+const MONTH = /^(?:januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember)/i;
+const SINGLE_LETTER = /^[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF\u0102\u0103\u0218\u0219\u021A\u021B\u0410-\u044F]\.$/;
+const LOWER_OR_DIGIT = /^[a-z\u00DF-\u00F6\u00F8-\u00FF\u0103\u0219\u021B\u0430-\u044F\d]/;
+
+/** Punctul (!, ?, …) de la capatul cuvantului inchide propozitia? `next` = cuvantul urmator (daca exista). */
+function isSentenceEnd(tok: string, next?: string): boolean {
+  if (!END.test(tok)) return false;
+  const core = tok.replace(TRAILING_QUOTES, '');
+  if (!core.endsWith('.') || core.endsWith('...')) return true;
+  if (core !== tok) return true; // „…vorbi.“ — punctul inchide si citatul
+  if (next === undefined || next.startsWith(MARK)) return true;
+  if (SINGLE_LETTER.test(core) || ABBREVIATION.test(core)) return false;
+  if (LOWER_OR_DIGIT.test(next)) return false;
+  if (/^\d{1,3}\.$/.test(core) && MONTH.test(next)) return false;
+  return true;
+}
+
+// Pauzele dintre propozitii (ms), care se adauga dupa cele ~50-100 ms de stingere lasate la capatul fragmentului. Un paragraf nou (rand gol) are cea mai lunga pauza.
+// Fiecare virgula, „:" si „;" taie fragmentul, deci au pauze reale si exacte (nu depind de cum se nimereste vocea).
+const PAUSE = { paragraph: 1150, ellipsis: 850, exclaim: 760, end: 700, semi: 460, comma: 320, none: 120 };
 
 function pauseFor(lastWord: string, paragraphEnd: boolean): number {
   if (paragraphEnd) return PAUSE.paragraph;
-  if (/\u2026["\u00BB\u201D')\]]*$/.test(lastWord)) return PAUSE.ellipsis;
-  if (/[!?]["\u00BB\u201D')\]]*$/.test(lastWord)) return PAUSE.exclaim;
+  if (new RegExp(String.raw`(?:\u2026|\.\.\.)[${Q}]*$`).test(lastWord)) return PAUSE.ellipsis;
+  if (new RegExp(String.raw`[!?][${Q}]*$`).test(lastWord)) return PAUSE.exclaim;
   if (END.test(lastWord)) return PAUSE.end;
   if (SEMI.test(lastWord)) return PAUSE.semi;
   if (COMMA.test(lastWord) || DASH_TOKEN.test(lastWord)) return PAUSE.comma;
@@ -56,11 +80,10 @@ function pauseFor(lastWord: string, paragraphEnd: boolean): number {
 }
 
 const MIN_WORDS = 3;
-// Virgula NU taie fragmentul decat la propozitii lungi (16 cuvinte): o taietura la fiecare virgula (7 cuvinte) suna sacadat, mai ales la
-// incidentale („das, übrigens berechtigte, Staunen"). Intre virgule vocea Chirp face singura pauza naturala, in interiorul aceleiasi cereri.
-// Doua puncte / punct si virgula taie mai devreme (3 cuvinte), ca un titlu urmat de „:" sa nu se citeasca legat de ce urmeaza.
-const CLAUSE_WORDS = 16;
-const SEMI_WORDS = 3;
+// Virgula, „:" si „;" taie MEREU fragmentul (daca mai urmeaza cel putin un cuvant in propozitie): o virgula rostita in aceeasi cerere cu restul
+// propozitiei o face vocea cand are chef (uneori 350 ms, uneori deloc). Taiata, pauza e reala, iar ritmul fragmentelor se egalizeaza dupa (levelTempo).
+const CLAUSE_WORDS = 1;
+const SEMI_WORDS = 1;
 const DASH_WORDS = 8;
 const MAX_WORDS = 34;
 
@@ -94,11 +117,21 @@ export function splitUnits(text: string, _minWords = MIN_WORDS): { units: Unit[]
       });
       cur = [];
     };
+    // Cate cuvinte mai urmeaza pana la sfarsitul propozitiei (sau pana la o pauza pusa de tine).
+    const wordsLeftInSentence = (from: number): number => {
+      let n = 0;
+      for (let j = from; j < tokens.length; j++) {
+        if (tokens[j].startsWith(MARK)) break;
+        n++;
+        if (isSentenceEnd(tokens[j], tokens[j + 1])) break;
+      }
+      return n;
+    };
     tokens.forEach((tok, i) => {
       const isLast = i === tokens.length - 1;
       if (tok.startsWith(MARK)) {
         // Pauza ceruta se adauga dupa propozitia de dinainte.
-        const hadOpen = cur.length > 0 && !END.test(cur[cur.length - 1]);
+        const hadOpen = cur.length > 0 && !isSentenceEnd(cur[cur.length - 1], tok);
         flush(false);
         const last = units[units.length - 1];
         if (last) {
@@ -109,8 +142,11 @@ export function splitUnits(text: string, _minWords = MIN_WORDS): { units: Unit[]
       }
       all.push(tok);
       cur.push(tok);
-      const clause = (COMMA.test(tok) && cur.length >= CLAUSE_WORDS) || (SEMI.test(tok) && cur.length >= SEMI_WORDS) || (DASH_TOKEN.test(tok) && cur.length >= DASH_WORDS);
-      const boundary = END.test(tok) || clause;
+      const clause =
+        (PLAIN_COMMA.test(tok) && cur.length >= CLAUSE_WORDS && wordsLeftInSentence(i + 1) >= 1) ||
+        (SEMI.test(tok) && cur.length >= SEMI_WORDS && wordsLeftInSentence(i + 1) >= 1) ||
+        (DASH_TOKEN.test(tok) && cur.length >= DASH_WORDS);
+      const boundary = isSentenceEnd(tok, tokens[i + 1]) || clause;
       if (isLast) flush(true);
       else if (boundary || cur.length >= MAX_WORDS) flush(false);
     });
@@ -192,6 +228,43 @@ export function trimClip(pcm: Int16Array): Clip {
   for (let i = 0; i < fadeIn; i++) out[i] = Math.round(out[i] * (i / fadeIn));
   for (let i = 0; i < fadeOut; i++) out[out.length - 1 - i] = Math.round(out[out.length - 1 - i] * (i / fadeOut));
   return { pcm: out, env: env.slice(a, b + 1) };
+}
+
+export function clipFromPcm(pcm: Int16Array): Clip {
+  return { pcm, env: frameRms(pcm) };
+}
+
+/** Silabe (aproximativ: grupuri de vocale; un numar ~2) — doar pentru a compara ritmul fragmentelor intre ele. */
+export function syllablesOf(words: string[]): number {
+  let n = 0;
+  for (const w of words) {
+    if (DASH_TOKEN.test(w)) continue;
+    n += (w.match(/[aeiouy\u0103\u00E2\u00EE\u00E4\u00F6\u00FC\u00E9\u00E8\u00EA\u00E0\u0430\u0435\u0451\u0438\u043E\u0443\u044B\u044D\u044E\u044F]+/gi) || []).length;
+    n += (w.match(/\d+/g) || []).length * 2;
+  }
+  return n;
+}
+
+// Vocea citeste fragmentele scurte mult mai repede decat pe cele lungi (pana la +25%), iar sfarsitul unei propozitii „se grabeste".
+// Dupa sinteza, fiecare fragment se aduce (fara schimbarea inaltimii vocii) la ritmul median al textului.
+const TEMPO_DEAD_ZONE = 0.05;
+const TEMPO_MIN_FACTOR = 0.85;
+const TEMPO_MAX_FACTOR = 1.3;
+
+export function levelTempo(units: Unit[], clips: Clip[]): Clip[] {
+  const rates = units.map((u, i) => {
+    const syl = syllablesOf(u.words);
+    return { syl, rate: syl / Math.max(clips[i].pcm.length / SAMPLE_RATE, 0.05) };
+  });
+  const solid = rates.filter((r) => r.syl >= 6).map((r) => r.rate).sort((a, b) => a - b);
+  if (solid.length < 3) return clips;
+  const target = solid[Math.floor(solid.length / 2)];
+  return clips.map((clip, i) => {
+    if (rates[i].syl < 4) return clip;
+    const factor = Math.min(TEMPO_MAX_FACTOR, Math.max(TEMPO_MIN_FACTOR, rates[i].rate / target));
+    if (Math.abs(factor - 1) < TEMPO_DEAD_ZONE) return clip;
+    return clipFromPcm(timeStretch(clip.pcm, factor));
+  });
 }
 
 // ---------------------------------------------------------------------

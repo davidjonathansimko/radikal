@@ -40,21 +40,49 @@ describe('pauze', () => {
     expect(units[0].pauseMs).toBeGreaterThan(inside);
   });
 
-  it('bucatile sunt lungi: la virgula nu se taie propozitiile scurte, iar liniuta scurta nu o sparge (vocea face singura pauza)', () => {
+  it('liniuta scurta nu sparge fragmentul; fiecare virgula il taie, cu pauza reala', () => {
     expect(splitUnits('Acesta este - acela fiind altul').units.length).toBe(1);
-    expect(splitUnits('Primul lucru, al doilea lucru, al treilea lucru.').units.length).toBe(1);
+    const list = splitUnits('Primul lucru, al doilea lucru, al treilea lucru.').units;
+    expect(list.map((u) => u.text)).toEqual(['Primul lucru,', 'al doilea lucru,', 'al treilea lucru.']);
+    expect(list[0].pauseMs).toBeGreaterThanOrEqual(320);
+    expect(list[2].pauseMs).toBeGreaterThan(list[0].pauseMs);
     const long = splitUnits('Acesta este un text destul de lung, scris ca sa se vada - acela fiind altul si inca ceva dupa el.');
     expect(long.units.length).toBe(2);
     expect(long.units[0].pauseMs).toBeGreaterThan(120);
   });
 
-  it('virgulele dintr-o propozitie obisnuita NU o sparg (altfel suna sacadat); „:” dupa un titlu scurt are pauza reala', () => {
+  it('virgula, „:” si „;” taie mereu, cu pauza reala; numerele de verset („1,2”) nu sunt virgula de propozitie', () => {
     const title = splitUnits('„Ob sie jetzt auf mich hören oder nicht“: wenn die Botschaft nicht ankommt... [pauză 0,3s]');
     expect(title.units.length).toBe(2);
-    expect(title.units[0].pauseMs).toBeGreaterThanOrEqual(380);
+    expect(title.units[0].pauseMs).toBeGreaterThanOrEqual(460);
     const incidental = splitUnits('Zunächst einmal spiegelt dieser Ausdruck das, übrigens berechtigte, Staunen eines jeden Menschen wider, der der Herrlichkeit Gottes begegnet.');
-    expect(incidental.units.length).toBe(1);
-    expect(splitUnits('Er dachte, dass nichts geschehen sei.').units.length).toBe(1);
+    expect(incidental.units.length).toBe(4);
+    expect(incidental.units.slice(0, 3).every((u) => u.text.endsWith(','))).toBe(true);
+    expect(splitUnits('Er dachte, dass nichts geschehen sei.').units.length).toBe(2);
+    expect(splitUnits('Das war gut, ja.').units.length).toBe(2);
+    // „1,2” (capitol si verset) nu e virgula de propozitie
+    expect(splitUnits('Judas 1,2 steht dort.').units.length).toBe(1);
+  });
+
+  it('ghilimelele germane de inchidere nu strica sfarsitul propozitiei (fara virgula adaugata, cu pauza de punct)', () => {
+    const a = splitUnits('Er sagte: „Bereitet euch auf die Beerdigung vor!“ [pauză 0,2s] Es gab jedoch etwas anderes.').units;
+    const quoted = a.find((u) => u.text.endsWith('vor!“'));
+    expect(quoted).toBeDefined();
+    expect(quoted?.openEnd).toBeFalsy();
+    expect(unitSpeechInput(quoted!)).toBe('„Bereitet euch auf die Beerdigung vor!“');
+    expect(quoted!.pauseMs).toBeGreaterThanOrEqual(760 + 200);
+    const b = splitUnits('„Nein! Der Mensch hat noch so und so lange zu leben.“ [pauză 0,2s] Er erhielt Zahlen.').units;
+    const last = b.find((u) => u.text.endsWith('leben.“'));
+    expect(last?.openEnd).toBeFalsy();
+    expect(last!.pauseMs).toBeGreaterThanOrEqual(700 + 200);
+  });
+
+  it('abrevierile si numerele ordinale nu inchid propozitia', () => {
+    expect(splitUnits('Das ist z. B. die Heilung von Kranken.').units.length).toBe(1);
+    expect(splitUnits('Dr. Müller kam am 3. Juni nach Hause.').units.length).toBe(1);
+    expect(splitUnits('Siehe Joh. 3,16 und bzw. Röm. 8,1 dazu.').units.length).toBe(1);
+    expect(splitUnits('Er kam. Dann ging er.').units.length).toBe(2);
+    expect(splitUnits('Er kam nach Hause usw. und ging wieder.').units.length).toBe(1);
   });
 
   it('o pauza pusa in mijlocul propozitiei: bucata se citeste cu virgula la capat, ca sa nu sune a sfarsit', () => {
