@@ -12,6 +12,7 @@ import {
   pausesIn,
   pcmFromWav,
   splitClauses,
+  splitOriginal,
   splitUnits,
   trimClip,
   unitSpeechInput,
@@ -31,16 +32,20 @@ export interface SynthOptions {
   prepare?: (text: string) => string;
   /** Cereri in paralel catre Google (cota pe minut). */
   parallel?: number;
-  /** `sentence` (implicit): propozitia intreaga intr-o cerere, cu pauze cerute la virgule. `clauses`: taiata la fiecare virgula, cu liniste exacta intre clauze. */
+  /**
+   * `sentence` (implicit): propozitia intreaga intr-o cerere, cu pauze cerute la virgule. `clauses`: taiata la fiecare virgula, cu liniste exacta intre clauze.
+   * `original`: textul la Google aproape neatins (doar pauzele `[pauză]` scrise de tine), fara pauze adaugate si fara egalizare de ritm.
+   */
   commas?: CommaMode;
 }
 
-export type CommaMode = 'sentence' | 'clauses';
+export type CommaMode = 'sentence' | 'clauses' | 'original';
 
-const wantsMarkup = (language: string, voiceName: string, commas: CommaMode | undefined) => commas !== 'clauses' && supportsPauseMarkup(language, voiceName);
+const wantsMarkup = (language: string, voiceName: string, commas: CommaMode | undefined) => (commas ?? 'sentence') === 'sentence' && supportsPauseMarkup(language, voiceName);
 
-/** Fragmentele de sintetizat: propozitii intregi pentru Chirp (in modul implicit), clauze (taiate la virgula) altfel. */
+/** Fragmentele de sintetizat: propozitii intregi pentru Chirp (in modul implicit), clauze (taiate la virgula) altfel; in modul original, doar pauzele tale. */
 export function splitForVoice(text: string, language: string, voiceName = '', commas?: CommaMode) {
+  if (commas === 'original') return splitOriginal(text);
   return splitUnits(text, { clauses: !wantsMarkup(language, voiceName, commas) });
 }
 
@@ -108,5 +113,6 @@ export async function synthesizeUnits(units: Unit[], opts: SynthOptions): Promis
     }),
   );
   if (failure) throw new Error(failure);
-  return levelTempo(units, raw);
+  // Modul original: fara egalizare de ritm si fara limitarea pauzelor — sunetul ramane asa cum il da Google.
+  return opts.commas === 'original' ? raw : levelTempo(units, raw);
 }

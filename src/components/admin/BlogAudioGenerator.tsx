@@ -77,7 +77,7 @@ export default function BlogAudioGenerator({
   const [busy, setBusy] = useState(false);
   /** Regenerare chiar daca textul e neschimbat (ocoleste si memoria de voce): pentru audio facut gresit. */
   const [force, setForce] = useState(false);
-  const [commas, setCommas] = useState<'sentence' | 'clauses'>('sentence');
+  const [commas, setCommas] = useState<'sentence' | 'clauses' | 'original'>('sentence');
   /** Vocea aleasa pentru fiecare limba (gol = implicita). Se aplica doar la generarea de acum. */
   const [voices, setVoices] = useState<Record<string, string>>({});
   const [usage, setUsage] = useState<TtsUsage | null>(null);
@@ -543,17 +543,20 @@ export default function BlogAudioGenerator({
       <label className="mb-2 flex items-start gap-2 text-xs text-white/70">
         <select
           value={commas}
-          onChange={(e) => setCommas(e.target.value === 'clauses' ? 'clauses' : 'sentence')}
+          onChange={(e) => setCommas(e.target.value === 'clauses' ? 'clauses' : e.target.value === 'original' ? 'original' : 'sentence')}
           disabled={busy}
           className="mt-0.5 rounded border border-white/20 bg-transparent px-2 py-1 text-xs text-white"
-          aria-label="Cum se rostesc virgulele"
+          aria-label="Cum se rostește textul"
         >
-          <option value="sentence" className="text-black">Propoziția întreagă (natural)</option>
-          <option value="clauses" className="text-black">Tăiat la fiecare virgulă (pauze exacte)</option>
+          <option value="sentence" className="text-black">Reglat: propoziția întreagă (natural)</option>
+          <option value="clauses" className="text-black">Reglat: tăiat la fiecare virgulă (pauze exacte)</option>
+          <option value="original" className="text-black">Original Google (fără reglaje)</option>
         </select>
         <span>
-          Virgulele
-          <span className="block text-[11px] text-white/45">Implicit, propoziția se rostește întreagă, cu pauză cerută vocii la fiecare virgulă (intonație continuă). Dacă pe ureche sună mai bine tăiat, alege a doua variantă. Se aplică la următoarea generare.</span>
+          Modul de rostire
+          <span className="block text-[11px] text-white/45">
+            „Reglat” = pauze la virgulă / punct și ritm egalizat. „Original Google” = textul pentru voce ajunge la Google aproape neatins, exact cum îl rostește vocea singură; doar pauzele scrise de tine ([pauză]) rămân. Genereaz-o pe aceeași mărturie în ambele moduri ca să compari pe ureche. Se aplică la următoarea generare (schimbarea modului regenerează singură).
+          </span>
         </span>
       </label>
       <label className="mb-2 flex cursor-pointer items-start gap-2 text-xs text-white/70">

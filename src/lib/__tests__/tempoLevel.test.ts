@@ -1,4 +1,4 @@
-import { levelTempo, syllablesOf, trimClip, clipFromPcm, splitUnits, pausesIn, capPauses, countCommaPauses, withCommaPauses, splitClauses, type Unit } from '@/lib/audioTimings';
+import { levelTempo, syllablesOf, trimClip, clipFromPcm, splitUnits, splitOriginal, pausesIn, capPauses, countCommaPauses, withCommaPauses, splitClauses, type Unit } from '@/lib/audioTimings';
 import { timeStretch } from '@/lib/timeStretch';
 
 const RATE = 24000;
@@ -139,6 +139,24 @@ describe('pauze in interiorul unei propozitii', () => {
     expect(splitUnits(text).units.length).toBeGreaterThan(3);
     const two = splitUnits('Erster Satz, mit Komma. Zweiter Satz.', { clauses: false }).units;
     expect(two.map((u) => u.text)).toEqual(['Erster Satz, mit Komma.', 'Zweiter Satz.']);
+  });
+
+  it('modul original: se taie doar la pauzele scrise de tine; virgulele si punctele raman in text', () => {
+    const text = 'Erster Satz, mit Komma. Zweiter Satz. [pauză 0,5s] Dritter Satz!\n\nNeuer Absatz hier.';
+    const { units, words } = splitOriginal(text);
+    expect(units).toHaveLength(2);
+    expect(units[0].text).toBe('Erster Satz, mit Komma. Zweiter Satz.');
+    expect(units[0].pauseMs).toBe(500);
+    expect(units[1].text).toBe('Dritter Satz!\n\nNeuer Absatz hier.');
+    expect(words).toHaveLength(11);
+    expect(units[1].first).toBe(6);
+  });
+
+  it('modul original: un text foarte lung se taie doar la sfarsit de propozitie', () => {
+    const sentence = 'Das ist ein ziemlich langer Satz mit vielen Wörtern darin. ';
+    const { units } = splitOriginal(sentence.repeat(40), 500);
+    expect(units.length).toBeGreaterThan(2);
+    expect(units.every((u) => u.text.endsWith('.'))).toBe(true);
   });
 });
 

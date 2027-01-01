@@ -112,6 +112,54 @@ export interface SplitOptions {
   clauses?: boolean;
 }
 
+/**
+ * Modul „original Google”: textul ajunge la voce aproape neatins. Se taie DOAR la pauzele scrise de tine (`[pauză]`) si, daca textul
+ * depaseste limita Google, la un sfarsit de propozitie. Nicio pauza adaugata la virgula / punct, niciun reglaj de ritm.
+ */
+export function splitOriginal(text: string, maxBytes = 4000): { units: Unit[]; words: string[] } {
+  const marked = text.replace(pauseMarkRegex(), (_m, long: string | undefined, secs: string | undefined) => ` ${MARK}${pauseMsFromMatch(long, secs)} `);
+  const paragraphs = marked
+    .split(/\n\s*\n/)
+    .map((p) => p.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  const size = (s: string) => {
+    let n = 0;
+    for (let i = 0; i < s.length; i++) n += s.charCodeAt(i) < 0x80 ? 1 : s.charCodeAt(i) < 0x800 ? 2 : 3;
+    return n;
+  };
+
+  const units: Unit[] = [];
+  const all: string[] = [];
+  let cur: string[] = [];
+  let curText = '';
+  const flush = (pauseMs: number) => {
+    if (!cur.length) return;
+    units.push({ text: curText.trim(), first: all.length - cur.length, words: cur, pauseMs });
+    cur = [];
+    curText = '';
+  };
+
+  for (const para of paragraphs) {
+    if (cur.length) curText += '\n\n'; // paragraful nou ramane in acelasi text: vocea face singura pauza de paragraf
+    const tokens = para.split(' ');
+    tokens.forEach((tok, i) => {
+      if (tok.startsWith(MARK)) {
+        const ms = Number(tok.slice(MARK.length)) || 0;
+        if (cur.length) flush(ms);
+        else if (units.length) units[units.length - 1].pauseMs += ms;
+        return;
+      }
+      all.push(tok);
+      cur.push(tok);
+      curText += (curText && !curText.endsWith('\n\n') ? ' ' : '') + tok;
+      const bytes = size(curText);
+      if ((bytes >= maxBytes && isSentenceEnd(tok, tokens[i + 1])) || bytes >= maxBytes + 700) flush(600);
+    });
+  }
+  flush(PAUSE.paragraph);
+  return { units, words: all };
+}
+
 export function splitUnits(text: string, options: SplitOptions = {}): { units: Unit[]; words: string[] } {
   const clauses = options.clauses !== false;
   const marked = text.replace(pauseMarkRegex(), (_m, long: string | undefined, secs: string | undefined) => ` ${MARK}${pauseMsFromMatch(long, secs)} `);

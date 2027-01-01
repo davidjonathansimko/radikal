@@ -177,7 +177,7 @@ export async function POST(request: NextRequest) {
   // Vocea aleasa din admin pentru acest audio (doar nume permise, de barbat); gol = cea implicita.
   const voiceName = allowedVoice(language, body?.voice);
   // Cum se rostesc virgulele: propozitia intreaga cu pauze cerute vocii (implicit) sau taiata la fiecare virgula.
-  const commas: CommaMode = body?.commas === 'clauses' ? 'clauses' : 'sentence';
+  const commas: CommaMode = body?.commas === 'clauses' ? 'clauses' : body?.commas === 'original' ? 'original' : 'sentence';
 
   if (!slug || !rawText) {
     return NextResponse.json({ error: 'Lipsesc `slug` sau `text`.' }, { status: 400 });
@@ -226,7 +226,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Cu o voce sau un mod de virgule ales, hash-ul difera: la fel de text, alta setare => se regenereaza (fara setari alese hash-ul ramane ca inainte).
-  const textHash = hashText(`${text}${voiceName ? `|voice:${voiceName}` : ''}${commas === 'clauses' ? '|commas:clauses' : ''}`, language);
+  const textHash = hashText(`${text}${voiceName ? `|voice:${voiceName}` : ''}${commas !== 'sentence' ? `|commas:${commas}` : ''}`, language);
   // Continut DINAMIC => audio cu momentele exacte ale cuvintelor. Static => fisier simplu, ca inainte.
   const dynamicMode = body?.dynamic === true;
   // ---- 3) Daca textul este NESCHIMBAT, nu regeneram nimic -----------
