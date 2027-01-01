@@ -1,4 +1,4 @@
-import { levelTempo, syllablesOf, trimClip, clipFromPcm, splitUnits, type Unit } from '@/lib/audioTimings';
+import { levelTempo, syllablesOf, trimClip, clipFromPcm, splitUnits, pausesIn, capPauses, countCommaPauses, withCommaPauses, splitClauses, type Unit } from '@/lib/audioTimings';
 import { timeStretch } from '@/lib/timeStretch';
 
 const RATE = 24000;
@@ -44,15 +44,17 @@ describe('timeStretch', () => {
   });
 });
 
-describe('levelTempo: fragmentele repezi se aduc la ritmul textului', () => {
+describe('levelTempo: fragmentele prea repezi se incetinesc, cele lente nu se grabesc niciodata', () => {
   const words = (n: number) => Array.from({ length: n }, () => 'Haus');
   const unit = (n: number): Unit => ({ text: words(n).join(' '), first: 0, words: words(n), pauseMs: 300 });
 
-  it('numara silabele', () => {
-    expect(syllablesOf(['Die', 'Haus', '—', '12'])).toBe(1 + 1 + 2);
+  it('numara silabele (numerele se rostesc lung: 53 = dreiundfünfzig)', () => {
+    expect(syllablesOf(['Die', 'Haus', '—', '12'])).toBe(1 + 1 + 1);
+    expect(syllablesOf(['Kapitel', '53,', 'Vers', '5'])).toBe(3 + 4 + 1 + 1);
+    expect(syllablesOf(['Jesaja'])).toBe(3);
   });
 
-  it('un fragment scurt citit prea repede e incetinit, cele normale raman la fel', () => {
+  it('un fragment citit prea repede e incetinit, cele normale raman la fel', () => {
     // 3 fragmente normale de 8 silabe in 1.6 s (5 silabe/s) si unul de 8 silabe in 1.0 s (8 silabe/s)
     const units = [unit(8), unit(8), unit(8), unit(8)];
     const clips = [1.6, 1.6, 1.6, 1.0].map((s) => clipFromPcm(voice(s)));
@@ -63,10 +65,19 @@ describe('levelTempo: fragmentele repezi se aduc la ritmul textului', () => {
     expect(out[3].pcm.length / RATE).toBeLessThanOrEqual(1.0 * 1.3 + 0.01);
   });
 
-  it('fara destule fragmente de comparat (text scurt) nu schimba nimic', () => {
+  it('un fragment lent (solemn) NU se grabeste', () => {
+    const units = [unit(8), unit(8), unit(8), unit(8)];
+    const clips = [1.6, 1.6, 1.6, 2.4].map((s) => clipFromPcm(voice(s)));
+    const out = levelTempo(units, clips);
+    expect(out[3]).toBe(clips[3]);
+  });
+
+  it('fara destule fragmente de comparat (text scurt) nu schimba ritmul', () => {
     const units = [unit(8), unit(8)];
     const clips = [1.6, 1.0].map((s) => clipFromPcm(voice(s)));
-    expect(levelTempo(units, clips)).toBe(clips);
+    const out = levelTempo(units, clips);
+    expect(out[0]).toBe(clips[0]);
+    expect(out[1]).toBe(clips[1]);
   });
 
   it('fragmentele de 1-3 silabe (ex. „Doch,”) nu se ating', () => {
@@ -81,3 +92,53 @@ describe('levelTempo: fragmentele repezi se aduc la ritmul textului', () => {
     expect(trimClip(voice(0.5)).pcm.length).toBeGreaterThan(0);
   });
 });
+
+describe('pauze in interiorul unei propozitii', () => {
+  const silence = (s: number) => new Int16Array(Math.round(s * RATE));
+  const sentence = (gapS: number) => {
+    const a = voice(0.6);
+    const b = silence(gapS);
+    const c = voice(0.6);
+    const pcm = new Int16Array(a.length + b.length + c.length);
+    pcm.set(a, 0);
+    pcm.set(b, a.length);
+    pcm.set(c, a.length + b.length);
+    return clipFromPcm(pcm);
+  };
+
+  it('pausesIn numara pauzele de cel putin 260 ms', () => {
+    expect(pausesIn(sentence(0.4))).toBe(1);
+    expect(pausesIn(sentence(0.1))).toBe(0);
+    expect(pausesIn(clipFromPcm(voice(1)))).toBe(0);
+  });
+
+  it('capPauses scurteaza pauza lunga la maximul cerut si pastreaza vorbirea', () => {
+    const long = sentence(0.55);
+    const out = capPauses(long, 340);
+    expect(Math.abs((out.pcm.length - long.pcm.length) / RATE + 0.21)).toBeLessThan(0.03);
+    expect(pausesIn(out, 300)).toBe(1);
+    expect(pausesIn(out, 400)).toBe(0);
+    const short = sentence(0.3);
+    expect(capPauses(short, 340)).toBe(short);
+  });
+
+  it('virgulele se transforma in cereri de pauza; cifrele din „1,2” nu', () => {
+    expect(countCommaPauses('Er kam, sah, siegte.')).toBe(2);
+    expect(withCommaPauses('Er kam, sah: „ja“, gut.')).toBe('Er kam, [pause short] sah: [pause short] „ja“, [pause short] gut.');
+    expect(countCommaPauses('Judas 1,2 steht dort.')).toBe(0);
+    expect(countCommaPauses('Er kam,')).toBe(0);
+  });
+
+  it('splitClauses taie dupa virgula si pastreaza semnul', () => {
+    expect(splitClauses('Er kam, sah und siegte, ging.')).toEqual(['Er kam,', 'sah und siegte,', 'ging.']);
+  });
+
+  it('cu pauze explicite (Chirp) propozitia ramane intreaga; fara ele, virgula o taie', () => {
+    const text = 'Die Christen müssen glauben, dass derselbe Gott, der vergibt, auch heilen kann.';
+    expect(splitUnits(text, { clauses: false }).units).toHaveLength(1);
+    expect(splitUnits(text).units.length).toBeGreaterThan(3);
+    const two = splitUnits('Erster Satz, mit Komma. Zweiter Satz.', { clauses: false }).units;
+    expect(two.map((u) => u.text)).toEqual(['Erster Satz, mit Komma.', 'Zweiter Satz.']);
+  });
+});
+

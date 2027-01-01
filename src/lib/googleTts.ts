@@ -2,6 +2,7 @@
 
 import { countTtsChars } from '@/lib/ttsUsage';
 import { tierOfName } from '@/lib/ttsVoices';
+import { withCommaPauses } from '@/lib/audioTimings';
 
 interface Voice {
   languageCode: string;
@@ -9,6 +10,8 @@ interface Voice {
   ssmlGender: string;
   ssml: boolean;
 }
+
+const isChirpName = (name: string) => /Chirp3/i.test(name);
 
 const PROFILES: Record<string, { main: Voice; fallback: Voice }> = {
   de: {
@@ -39,17 +42,25 @@ function customVoice(name: string): Voice {
   return { languageCode, name, ssmlGender: 'MALE', ssml: !studio && !chirp };
 }
 
-async function call(voice: Voice, text: string, speakingRate: number, apiKey: string): Promise<Response> {
+/** Vocea care se foloseste (aleasa din admin sau implicita limbii) accepta pauze explicite prin marcaj (`[pause short]`)? Doar Chirp 3 HD. */
+export function supportsPauseMarkup(language: string, voiceName = ''): boolean {
+  const profile = PROFILES[language] ?? PROFILES.de;
+  return isChirpName(voiceName || profile.main.name);
+}
+
+async function call(voice: Voice, text: string, speakingRate: number, apiKey: string, commaPauses: boolean): Promise<Response> {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 25000);
   const studio = /Studio/i.test(voice.name);
+  // Chirp: dupa fiecare virgula se cere o pauza explicita (fara ea, vocea o face doar uneori). Alte voci primesc textul simplu.
+  const markup = commaPauses && isChirpName(voice.name);
   try {
     return await fetch(`https://texttospeech.googleapis.com/v1/text:synthesize?key=${apiKey}`, {
       method: 'POST',
       signal: ac.signal,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        input: voice.ssml ? { ssml: `<speak>${escapeXml(text)}</speak>` } : { text },
+        input: markup ? { markup: withCommaPauses(text) } : voice.ssml ? { ssml: `<speak>${escapeXml(text)}</speak>` } : { text },
         voice: { languageCode: voice.languageCode, name: voice.name, ssmlGender: voice.ssmlGender },
         audioConfig: {
           audioEncoding: 'LINEAR16',
@@ -69,17 +80,17 @@ async function call(voice: Voice, text: string, speakingRate: number, apiKey: st
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** WAV (LINEAR16, 24 kHz) pentru un text scurt. `voiceName` = vocea aleasa din admin (altfel cea implicita). Reincearca la cota depasita (cu asteptare lunga) sau eroare de retea. */
-export async function synthesizeWav(text: string, language: string, speakingRate: number, apiKey: string, voiceName = ''): Promise<Buffer> {
+export async function synthesizeWav(text: string, language: string, speakingRate: number, apiKey: string, voiceName = '', commaPauses = false): Promise<Buffer> {
   const profile = PROFILES[language] ?? PROFILES.de;
   let voice = voiceName ? customVoice(voiceName) : profile.main;
   let lastError = '';
   for (let attempt = 0; attempt < 6; attempt++) {
     try {
-      const res = await call(voice, text, speakingRate, apiKey);
+      const res = await call(voice, text, speakingRate, apiKey, commaPauses);
       if (res.ok) {
         const data = (await res.json()) as { audioContent?: string };
         if (data.audioContent) {
-          countTtsChars(tierOfName(voice.name), text.length);
+          countTtsChars(tierOfName(voice.name), commaPauses && isChirpName(voice.name) ? withCommaPauses(text).length : text.length);
           return Buffer.from(data.audioContent, 'base64');
         }
         lastError = 'raspuns gol';

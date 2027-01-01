@@ -7,8 +7,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
-import { splitUnits, joinClips, encodeMp3, SAMPLE_RATE } from '@/lib/audioTimings';
-import { synthesizeUnits } from '@/lib/ttsUnits';
+import { joinClips, encodeMp3, SAMPLE_RATE } from '@/lib/audioTimings';
+import { splitForVoice, synthesizeUnits } from '@/lib/ttsUnits';
 import { speechText, stripPauseMarkers } from '@/lib/speechText';
 import { getAdminClient, getUserFromRequest } from '@/lib/serverSupabase';
 import { allowedVoice } from '@/lib/ttsVoices';
@@ -54,7 +54,7 @@ function setMemoryCache(key: string, audioContent: string, slug?: string | null)
 // (WaveNet -> Neural2) automatically invalidates old cached audio.
 function generateCacheKey(text: string, language: string, voiceGender: string, speakingRate: number, voiceName = '', hifi = false): string {
   // `q2`: audio nou (64 kbps, fara corectia de difuzor) — vechiul cache de 32 kbps suna ascutit si nu se mai foloseste.
-  const input = `${text}|${language}|${voiceGender}|${speakingRate}|${voiceName}|q5`;
+  const input = `${text}|${language}|${voiceGender}|${speakingRate}|${voiceName}|q6`;
   return crypto.createHash('sha256').update(input).digest('hex');
 }
 
@@ -250,7 +250,7 @@ function buildSSML(text: string): string {
 
 // Fiecare propozitie se transforma separat in voce si se lipeste cu pauze reale (punct, virgula, paragraf).
 async function synthesizeWithPauses(text: string, language: string, speakingRate: number, apiKey: string, voiceName = ''): Promise<{ audio: string; units: number }> {
-  const { units } = splitUnits(speechText(text, language));
+  const { units } = splitForVoice(speechText(text, language), language, voiceName);
   if (units.length === 0) throw new Error('empty');
   const clips = await synthesizeUnits(units, { language, rate: speakingRate, apiKey, voiceName });
   const body = joinClips(clips, units.map((u) => u.pauseMs));

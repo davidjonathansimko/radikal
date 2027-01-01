@@ -77,6 +77,7 @@ export default function BlogAudioGenerator({
   const [busy, setBusy] = useState(false);
   /** Regenerare chiar daca textul e neschimbat (ocoleste si memoria de voce): pentru audio facut gresit. */
   const [force, setForce] = useState(false);
+  const [commas, setCommas] = useState<'sentence' | 'clauses'>('sentence');
   /** Vocea aleasa pentru fiecare limba (gol = implicita). Se aplica doar la generarea de acum. */
   const [voices, setVoices] = useState<Record<string, string>>({});
   const [usage, setUsage] = useState<TtsUsage | null>(null);
@@ -276,6 +277,7 @@ export default function BlogAudioGenerator({
               sourceLanguage: own ? code : language,
               dynamic,
               force,
+              commas,
               voice: voices[code] || undefined,
             }),
           });
@@ -295,7 +297,7 @@ export default function BlogAudioGenerator({
       setBusy(false);
       setProgress('');
     }
-  }, [slug, title, text, language, charCount, totalChars, totalRequests, selected, scripts, getToken, refresh, dynamic, force, voices, usage, loadUsage]);
+  }, [slug, title, text, language, charCount, totalChars, totalRequests, selected, scripts, getToken, refresh, dynamic, force, commas, voices, usage, loadUsage]);
 
   // --- Stergere ------------------------------------------------------
   const remove = useCallback(
@@ -538,6 +540,22 @@ export default function BlogAudioGenerator({
         </button>
       </div>
 
+      <label className="mb-2 flex items-start gap-2 text-xs text-white/70">
+        <select
+          value={commas}
+          onChange={(e) => setCommas(e.target.value === 'clauses' ? 'clauses' : 'sentence')}
+          disabled={busy}
+          className="mt-0.5 rounded border border-white/20 bg-transparent px-2 py-1 text-xs text-white"
+          aria-label="Cum se rostesc virgulele"
+        >
+          <option value="sentence" className="text-black">Propoziția întreagă (natural)</option>
+          <option value="clauses" className="text-black">Tăiat la fiecare virgulă (pauze exacte)</option>
+        </select>
+        <span>
+          Virgulele
+          <span className="block text-[11px] text-white/45">Implicit, propoziția se rostește întreagă, cu pauză cerută vocii la fiecare virgulă (intonație continuă). Dacă pe ureche sună mai bine tăiat, alege a doua variantă. Se aplică la următoarea generare.</span>
+        </span>
+      </label>
       <label className="mb-2 flex cursor-pointer items-start gap-2 text-xs text-white/70">
         <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} disabled={busy} className="mt-0.5" />
         <span>

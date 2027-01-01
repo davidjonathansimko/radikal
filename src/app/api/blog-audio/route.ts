@@ -22,8 +22,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
-import { splitUnits, assemble, joinClips, encodeMp3, type AudioTimings, type Clip } from '@/lib/audioTimings';
-import { synthesizeUnits } from '@/lib/ttsUnits';
+import { assemble, joinClips, encodeMp3, type AudioTimings, type Clip } from '@/lib/audioTimings';
+import { splitForVoice, synthesizeUnits, type CommaMode } from '@/lib/ttsUnits';
 import { allowedVoice } from '@/lib/ttsVoices';
 import { persistTtsUsage, readTtsUsage } from '@/lib/ttsUsage';
 import { speechText } from '@/lib/speechText';
@@ -176,6 +176,8 @@ export async function POST(request: NextRequest) {
   const speakingRate: number = typeof body?.speakingRate === 'number' ? body.speakingRate : 1.0;
   // Vocea aleasa din admin pentru acest audio (doar nume permise, de barbat); gol = cea implicita.
   const voiceName = allowedVoice(language, body?.voice);
+  // Cum se rostesc virgulele: propozitia intreaga cu pauze cerute vocii (implicit) sau taiata la fiecare virgula.
+  const commas: CommaMode = body?.commas === 'clauses' ? 'clauses' : 'sentence';
 
   if (!slug || !rawText) {
     return NextResponse.json({ error: 'Lipsesc `slug` sau `text`.' }, { status: 400 });
@@ -223,8 +225,8 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // Cu o voce aleasa, hash-ul difera: la fel de text, alta voce => se regenereaza (fara voce aleasa hash-ul ramane ca inainte).
-  const textHash = hashText(voiceName ? `${text}|voice:${voiceName}` : text, language);
+  // Cu o voce sau un mod de virgule ales, hash-ul difera: la fel de text, alta setare => se regenereaza (fara setari alese hash-ul ramane ca inainte).
+  const textHash = hashText(`${text}${voiceName ? `|voice:${voiceName}` : ''}${commas === 'clauses' ? '|commas:clauses' : ''}`, language);
   // Continut DINAMIC => audio cu momentele exacte ale cuvintelor. Static => fisier simplu, ca inainte.
   const dynamicMode = body?.dynamic === true;
   // ---- 3) Daca textul este NESCHIMBAT, nu regeneram nimic -----------
@@ -269,14 +271,14 @@ export async function POST(request: NextRequest) {
     if (!apiKey) {
       return NextResponse.json({ error: 'GOOGLE_CLOUD_TTS_API_KEY lipsește.' }, { status: 503 });
     }
-    const { units } = splitUnits(text);
+    const { units } = splitForVoice(text, language, voiceName, commas);
     if (!units.length) {
       return NextResponse.json({ error: 'Textul este gol.' }, { status: 400 });
     }
 
     let clips: Clip[];
     try {
-      clips = await synthesizeUnits(units, { language, rate: speakingRate, apiKey, voiceName, prepare: (t) => speechText(t, language), parallel: TTS_PARALLEL });
+      clips = await synthesizeUnits(units, { language, rate: speakingRate, apiKey, voiceName, commas, prepare: (t) => speechText(t, language), parallel: TTS_PARALLEL });
     } catch (e) {
       await persistTtsUsage(db);
       return NextResponse.json({ error: e instanceof Error ? e.message : 'Generarea vocii a eșuat.' }, { status: 502 });
@@ -298,13 +300,13 @@ export async function POST(request: NextRequest) {
     if (!apiKey) {
       return NextResponse.json({ error: 'GOOGLE_CLOUD_TTS_API_KEY lipsește.' }, { status: 503 });
     }
-    const { units } = splitUnits(speechText(text, language));
+    const { units } = splitForVoice(speechText(text, language), language, voiceName, commas);
     if (!units.length) {
       return NextResponse.json({ error: 'Textul este gol.' }, { status: 400 });
     }
     let clips: Clip[];
     try {
-      clips = await synthesizeUnits(units, { language, rate: Math.max(0.5, speakingRate * STATIC_PACE), apiKey, voiceName, parallel: TTS_PARALLEL });
+      clips = await synthesizeUnits(units, { language, rate: Math.max(0.5, speakingRate * STATIC_PACE), apiKey, voiceName, commas, parallel: TTS_PARALLEL });
     } catch (e) {
       await persistTtsUsage(db);
       return NextResponse.json({ error: e instanceof Error ? e.message : 'Generarea vocii a eșuat.' }, { status: 502 });
